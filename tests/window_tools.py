@@ -1,0 +1,394 @@
+"""Helpers for the tests of the real window (tests/test_window_e2e.py). Windows only.
+
+They start the built window program, find its window and the programs it
+started, look at what is listening, and end it. Everything is asked of Windows
+directly, so the tests need no extra package.
+
+Two things to know:
+
+- The window is found by its window class, "Tauri Window". The "main window"
+  Windows reports for the program is a hidden helper of the one-copy add-on.
+- The page the window has loaded is read through the browser part's own
+  debugging port, which the tests switch on for their starts only (the setting
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS). See docs/desktop-window.md.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import ctypes
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+import urllib.request
+from ctypes import wintypes
+from dataclasses import dataclass
+from pathlib import Path
+
+from tools.checks import ROOT
+
+EXE = ROOT / "window" / "src-tauri" / "target" / "release" / "Household.exe"
+PROGRAM = "Household.exe"
+WINDOW_CLASS = "Tauri Window"
+MESSAGE_CLASS = "#32770"  # a standard Windows message box
+ENGINE_PROGRAMS = ("python.exe", "pythonw.exe")
+THIS_PC = "127.0.0.1"
+# Where the window's size and position are remembered. Its place cannot be
+# redirected, so the tests keep the owner's copy safe (owner_window_place_kept).
+STATE_FILE = Path(os.environ.get("APPDATA", "")) / "HouseholdApp" / ".window-state.json"
+
+_WM_CLOSE = 0x0010
+_WM_GETTEXT = 0x000D
+_WM_GETTEXTLENGTH = 0x000E
+
+if sys.platform == "win32":
+    _user32 = ctypes.WinDLL("user32", use_last_error=True)
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _iphlpapi = ctypes.WinDLL("iphlpapi")
+    _ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    _user32.EnumWindows.argtypes = [_ENUM, wintypes.LPARAM]
+    _user32.EnumChildWindows.argtypes = [wintypes.HWND, _ENUM, wintypes.LPARAM]
+    _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    _user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    _user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    _user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    _user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+    _user32.MoveWindow.argtypes = [wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.BOOL]
+    _user32.PostMessageW.argtypes = [
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+    ]  # fmt: skip
+    _user32.SendMessageTimeoutW.argtypes = [
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p,
+        wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
+    ]  # fmt: skip
+    _user32.GetForegroundWindow.restype = wintypes.HWND
+    _kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # Report real pixels, not ones scaled for a high-resolution screen.
+    _user32.SetProcessDPIAware()
+
+
+# -- waiting -------------------------------------------------------------------
+
+
+def wait_until(check, seconds: float, what: str):
+    """Call `check` until it returns something true; fail with `what` after `seconds`."""
+    end = time.monotonic() + seconds
+    while True:
+        found = check()
+        if found:
+            return found
+        if time.monotonic() >= end:
+            raise AssertionError(f"After {seconds:g} seconds: {what}")
+        time.sleep(0.1)
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind((THIS_PC, 0))
+        return probe.getsockname()[1]
+
+
+def accepts_connections(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(0.3)
+        return probe.connect_ex((THIS_PC, port)) == 0
+
+
+# -- programs ------------------------------------------------------------------
+
+
+class _ProcessEntry(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wintypes.DWORD),
+        ("cntUsage", wintypes.DWORD),
+        ("th32ProcessID", wintypes.DWORD),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", wintypes.DWORD),
+        ("cntThreads", wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase", wintypes.LONG),
+        ("dwFlags", wintypes.DWORD),
+        ("szExeFile", wintypes.WCHAR * 260),
+    ]
+
+
+def programs() -> dict[int, tuple[int, str]]:
+    """Every running program: its id, mapped to its parent's id and its name."""
+    snapshot = _kernel32.CreateToolhelp32Snapshot(0x2, 0)
+    entry = _ProcessEntry()
+    entry.dwSize = ctypes.sizeof(entry)
+    found = {}
+    try:
+        more = _kernel32.Process32FirstW(wintypes.HANDLE(snapshot), ctypes.byref(entry))
+        while more:
+            found[entry.th32ProcessID] = (entry.th32ParentProcessID, entry.szExeFile)
+            more = _kernel32.Process32NextW(wintypes.HANDLE(snapshot), ctypes.byref(entry))
+    finally:
+        _kernel32.CloseHandle(snapshot)
+    return found
+
+
+def started_by(pid: int) -> dict[int, str]:
+    """The programs started by one program, and by those, and so on: id mapped to name."""
+    table = programs()
+    found: dict[int, str] = {}
+    queue = [pid]
+    while queue:
+        parent = queue.pop()
+        for child, (its_parent, name) in table.items():
+            if its_parent == parent and child not in found and child != pid:
+                found[child] = name
+                queue.append(child)
+    return found
+
+
+def still_running(family: dict[int, str]) -> dict[int, str]:
+    """Those of `family` (id mapped to name) that are running now."""
+    table = programs()
+    return {pid: name for pid, name in family.items() if table.get(pid, (0, ""))[1] == name}
+
+
+def app_is_open() -> bool:
+    return any(name == PROGRAM for _, name in programs().values())
+
+
+# -- what is listening ---------------------------------------------------------
+
+
+class _Listener4(ctypes.Structure):
+    _fields_ = [
+        ("state", wintypes.DWORD),
+        ("local_address", ctypes.c_ubyte * 4),
+        ("local_port", wintypes.DWORD),
+        ("remote_address", wintypes.DWORD),
+        ("remote_port", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+    ]
+
+
+class _Listener6(ctypes.Structure):
+    _fields_ = [
+        ("local_address", ctypes.c_ubyte * 16),
+        ("local_scope", wintypes.DWORD),
+        ("local_port", wintypes.DWORD),
+        ("remote_address", ctypes.c_ubyte * 16),
+        ("remote_scope", wintypes.DWORD),
+        ("remote_port", wintypes.DWORD),
+        ("state", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+    ]
+
+
+def listeners(pids) -> list[tuple[str, int]]:
+    """The (address, port) pairs that the given programs are listening on."""
+    wanted, found = set(pids), []
+    for family, row_type in ((socket.AF_INET, _Listener4), (socket.AF_INET6, _Listener6)):
+        size = wintypes.DWORD(0)
+        owner_pid_listener = 3
+        _iphlpapi.GetExtendedTcpTable(
+            None, ctypes.byref(size), False, family, owner_pid_listener, 0
+        )
+        table = ctypes.create_string_buffer(size.value + 4096)
+        size = wintypes.DWORD(len(table))
+        failed = _iphlpapi.GetExtendedTcpTable(
+            table, ctypes.byref(size), False, family, owner_pid_listener, 0
+        )
+        assert not failed, f"Windows would not list what is listening (code {failed})"
+        count = struct.unpack_from("<L", table)[0]
+        for row in (row_type * count).from_buffer(table, 4):
+            if row.pid in wanted:
+                address = socket.inet_ntop(family, bytes(row.local_address))
+                found.append((address, socket.ntohs(row.local_port & 0xFFFF)))
+    return sorted(found)
+
+
+# -- windows -------------------------------------------------------------------
+
+
+def _pid_of(window: int) -> int:
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
+    return pid.value
+
+
+def class_of(window: int) -> str:
+    name = ctypes.create_unicode_buffer(256)
+    _user32.GetClassNameW(window, name, 256)
+    return name.value
+
+
+def visible_windows(pids) -> list[int]:
+    """The visible top-level windows that belong to the given programs."""
+    wanted, found = set(pids), []
+
+    @_ENUM
+    def each(window, _):
+        if _pid_of(window) in wanted and _user32.IsWindowVisible(window):
+            found.append(window)
+        return True
+
+    _user32.EnumWindows(each, 0)
+    return found
+
+
+def windows_of(pid: int, class_name: str) -> list[int]:
+    return [window for window in visible_windows([pid]) if class_of(window) == class_name]
+
+
+def text_of(window: int) -> str:
+    """A window's own text (its title, or the words on a label)."""
+    answer = ctypes.c_size_t()
+    _user32.SendMessageTimeoutW(window, _WM_GETTEXTLENGTH, 0, None, 0x2, 2000, ctypes.byref(answer))
+    words = ctypes.create_unicode_buffer(answer.value + 1)
+    _user32.SendMessageTimeoutW(
+        window, _WM_GETTEXT, len(words), ctypes.addressof(words), 0x2, 2000, ctypes.byref(answer)
+    )
+    return words.value
+
+
+def message_text(message_box: int) -> str:
+    """Everything a message box says."""
+    parts = []
+
+    @_ENUM
+    def each(child, _):
+        parts.append(text_of(child))
+        return True
+
+    _user32.EnumChildWindows(message_box, each, 0)
+    return "\n".join(part for part in parts if part)
+
+
+def box(window: int) -> tuple[int, int, int, int]:
+    """Where a window is and how big: x, y, width, height, in screen pixels."""
+    rect = wintypes.RECT()
+    _user32.GetWindowRect(window, ctypes.byref(rect))
+    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
+
+def content_size(window: int) -> tuple[int, int]:
+    """The size of a window's content area, in the pixels the app is designed in.
+
+    On a screen set to 150%, Windows draws each design pixel as 1.5 screen pixels.
+    """
+    rect = wintypes.RECT()
+    _user32.GetClientRect(window, ctypes.byref(rect))
+    scale = _user32.GetDpiForWindow(window) / 96
+    return round(rect.right / scale), round(rect.bottom / scale)
+
+
+def move(window: int, x: int, y: int, width: int, height: int) -> None:
+    _user32.MoveWindow(window, x, y, width, height, True)
+
+
+def ask_to_close(window: int) -> None:
+    """What clicking a window's X does, and what OK does on a message box."""
+    _user32.PostMessageW(window, _WM_CLOSE, 0, 0)
+
+
+def in_front() -> int:
+    return _user32.GetForegroundWindow()
+
+
+# -- the window program --------------------------------------------------------
+
+
+@dataclass
+class Running:
+    """One start of the window program."""
+
+    process: subprocess.Popen
+    debug_port: int
+
+    @property
+    def pid(self) -> int:
+        return self.process.pid
+
+    def windows(self) -> list[int]:
+        return windows_of(self.pid, WINDOW_CLASS)
+
+    def window(self, seconds: float = 10) -> int:
+        """The one app window, once it is open."""
+        found = wait_until(self.windows, seconds, "the window program has opened no window.")
+        assert len(found) == 1, f"expected 1 app window, found {len(found)}"
+        return found[0]
+
+    def messages(self) -> list[int]:
+        return windows_of(self.pid, MESSAGE_CLASS)
+
+    def started(self) -> dict[int, str]:
+        return started_by(self.pid)
+
+    def engine(self) -> dict[int, str]:
+        return {pid: name for pid, name in self.started().items() if name in ENGINE_PROGRAMS}
+
+    def engine_port(self, seconds: float = 10) -> int:
+        """The port the engine started by this program is listening on."""
+
+        def listening():
+            return listeners(self.engine())
+
+        found = wait_until(listening, seconds, "the engine is listening on nothing.")
+        assert len(found) == 1, f"the engine listens in more than one place: {found}"
+        return found[0][1]
+
+    def pages(self) -> list[dict]:
+        """The pages the browser part has open: each has a `url` and a `title`."""
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with direct.open(f"http://{THIS_PC}:{self.debug_port}/json/list", timeout=2) as answer:
+                listed = json.load(answer)
+        except OSError:
+            return []
+        return [entry for entry in listed if entry.get("type") == "page"]
+
+    def has_ended(self, seconds: float = 0) -> bool:
+        try:
+            self.process.wait(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
+    def end_by_force(self) -> None:
+        """End the program abruptly, as a crash or Task Manager would."""
+        self.process.kill()
+
+    def end(self) -> None:
+        """Make sure this start is over. Windows ends everything it started with it."""
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait(timeout=10)
+
+
+def start(exe: Path, data_dir: Path, **settings: str) -> Running:
+    """Start the window program with its data, and the browser part's files, in `data_dir`."""
+    environment = {k: v for k, v in os.environ.items() if k != "HOUSEHOLD_START_KEY"}
+    debug_port = free_port()
+    environment["HOUSEHOLD_DATA_DIR"] = str(data_dir)
+    environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={debug_port}"
+    environment.update(settings)
+    process = subprocess.Popen([str(exe)], env=environment, cwd=exe.parent)
+    return Running(process, debug_port)
+
+
+@contextlib.contextmanager
+def owner_window_place_kept():
+    """Put the owner's remembered window size and position back when the tests are done."""
+    kept = STATE_FILE.read_bytes() if STATE_FILE.is_file() else None
+    folder_was_there = STATE_FILE.parent.is_dir()
+    try:
+        yield
+    finally:
+        if kept is not None:
+            STATE_FILE.write_bytes(kept)
+        else:
+            STATE_FILE.unlink(missing_ok=True)
+            if not folder_was_there and STATE_FILE.parent.is_dir():
+                with contextlib.suppress(OSError):
+                    STATE_FILE.parent.rmdir()

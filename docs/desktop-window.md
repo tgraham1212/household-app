@@ -19,8 +19,84 @@ page inside the window can use nothing on the PC but the engine's local API
   `window/package.json` (the build commands), `rust-toolchain.toml` (the Rust version),
   `tools/checks/window.py` (the rules below)
 - **Runs:** on your PC, each time the app is started from the Start menu
-- **Tests:** `tests/test_window_rules.py` (the rules), and the unit tests inside each Rust
+- **Tests:** `tests/test_window_rules.py` (the rules), `tests/test_window_e2e.py` (the real
+  window, with its helpers in `tests/window_tools.py`), and the unit tests inside each Rust
   file (`cargo test`)
+
+## What happens at a start
+
+```
+ Household.exe
+   |
+   |  1. Another copy running?  --yes-->  ask it to come forward; end
+   |  2. Join a Windows "job" set to end all its members when the job closes
+   |  3. Find the app folder; check the engine's Python and the built screen exist
+   |  4. Ask Windows for a free port on 127.0.0.1
+   |  5. Make a start-up key: 32 random bytes from Windows
+   |  6. Start the engine on that port, with no console window
+   |        (the key is passed in the environment, not on the command line)
+   |  7. Wait until the engine accepts a connection (limit 15 seconds)
+   |  8. Open the window on  http://127.0.0.1:PORT/enter?key=KEY
+   |        the engine swaps the key for a session and sends the window on to the screen
+   |  9. Watch the engine; if it stops, say so and end
+   v
+ window closed, crash, or Task Manager  ->  the job closes  ->  Windows ends the engine
+                                                                and the browser part
+```
+
+- **Finding the app folder.** The window program looks in the folder it sits in, then in
+  each folder above, for the first one holding `pyproject.toml` and `openspec/`. No path is
+  stored inside the program, so moving the project folder only means making the Start menu
+  entry again.
+- **The port.** A new one is chosen by Windows at each start, so the app never collides with
+  another program, and the address of one start is useless at the next.
+- **The key.** Other programs on the PC can read the command line of a running program, but
+  not its environment. The key and what the engine does with it are described in
+  `docs/local-api.md`.
+- **Stopping.** The job is a feature of Windows itself: when the window program ends, for
+  any reason, Windows ends every program in the job. Nothing depends on the window program
+  getting the chance to tidy up (requirement 5.13). The engine is ended abruptly, which is
+  safe for its database (SQLite) because the engine only makes short writes.
+
+On this PC the window is up, showing the screen, 1 to 3 seconds after the start. The app
+uses about 415 MB of memory in total: about 27 MB for the window program, the rest for the
+engine and the browser part.
+
+## Where the window keeps its files
+
+| What | Where | Holds |
+|---|---|---|
+| The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` | Ten numbers and yes/no values. No figures. |
+| The browser part's working files | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` (8 MB after a first start, growing to about 35 MB) | Copies of the screen's own files, the session cookie of the current start, and the browser part's settings. Answers from the engine are marked "do not store" (requirement 2.8), so no figures. |
+
+Both can be deleted while the app is closed; the window makes them again. Deleting the first
+makes the window open at its first-start size.
+
+When the setting `HOUSEHOLD_DATA_DIR` is present, the browser part's folder is placed inside
+that folder instead (under `window\`). The tests use this, so they never touch your own
+folder. The size-and-position file cannot be moved that way; the tests save your copy first
+and put it back afterwards.
+
+## How the real window is tested
+
+`tests/test_window_e2e.py` starts the built program for real: a window opens on the screen
+for a few seconds per test. Each test uses a throwaway data folder. `tests/window_tools.py`
+holds the helpers, which ask Windows directly which programs the window program started,
+what they are listening on, and where its window is.
+
+- The tests are **skipped, with the reason shown** (`uv run pytest -rs`), when the program
+  has not been built or when the app is open. They cannot run beside an open copy, because a
+  second copy hands over to the first. On GitHub the setting `HOUSEHOLD_REQUIRE_WINDOW=1`
+  turns the skip into a failure, so the checks there cannot pass without them.
+- To see which page the window has loaded, the tests switch on the browser part's own
+  debugging port for their starts, through the setting WebView2 reads for extra switches
+  (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`).
+
+**A limit this shows.** Any program that starts the window program can hand the browser part
+switches in the same way, a debugging port among them, and so could read what the window
+shows. That takes a program already running under your Windows account, which can read your
+profile files directly. The window does not defend against such a program, and neither does
+any other part of the app.
 
 ## Building it
 

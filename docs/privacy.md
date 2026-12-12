@@ -32,6 +32,8 @@ so one mistake is not enough.
 | Profiles (one database file each) | `%APPDATA%\HouseholdApp\profiles\` |
 | Which profile is open | `%APPDATA%\HouseholdApp\settings.json` |
 | Secrets, such as an aggregator token | Windows Credential Manager, under the name `HouseholdApp` |
+| The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
+| The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
 
 To see the folder, paste `%APPDATA%\HouseholdApp` into the File Explorer address bar.
 
