@@ -37,7 +37,7 @@ The engine SHALL report its version and the name of the open profile on request.
 The engine SHALL limit its data-changing requests to the owner's local records (profiles, categories, settings).
 
 **Rationale:** Editing a category or creating a profile is allowed; nothing the screen can ask for reaches a financial account.
-**Traces to:** 1, 5
+**Traces to:** 5, 1
 **Verified by:** Test: `tests/test_app_shell.py::test_changing_routes_are_local_only`
 
 #### Scenario: The engine's requests are listed

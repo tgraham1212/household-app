@@ -1,0 +1,71 @@
+# Runs on GitHub for every push and pull request (requirements 6.5 and 2.7).
+# A pull request is merged only when both jobs are green.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install the engine's packages
+        run: uv sync --locked
+
+      - name: Install the screen's packages
+        run: npm --prefix ui ci
+
+      - name: Code style
+        run: uv run ruff check
+
+      - name: Screen tests
+        run: npm --prefix ui test
+
+      - name: Build the screen
+        run: npm --prefix ui run build
+
+      - name: Engine tests and project-standard checks
+        run: uv run pytest
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the full history, not only the latest commit
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scan the full history for secrets
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .

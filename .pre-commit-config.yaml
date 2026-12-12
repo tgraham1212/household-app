@@ -1,0 +1,30 @@
+# Checks that run on this PC before a commit is recorded and before a push leaves.
+# Switch them on once with:  pre-commit install
+# See docs/privacy.md.
+
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: secret-scan
+        name: Secret scan (gitleaks)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: code-style
+        name: Code style (ruff)
+        entry: uv run ruff check
+        language: system
+        types: [python]
+
+      - id: no-push-to-main
+        name: Refuse a push straight to main
+        entry: uv run python tools/hooks/no_push_to_main.py
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true

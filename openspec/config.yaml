@@ -1,70 +1,59 @@
 schema: spec-driven
 
-context:
+# Project standards. Every change follows these; each is backed by an
+# automated check that must pass. Described for people in docs/requirements.md.
+context: |
+  Household is a personal, read-only home finance app that runs on the owner's Windows PC.
+  Stack: Python engine (FastAPI, SQLite, pytest, ruff, uv) in engine/, TypeScript + React
+  screen (Vite, Vitest) in ui/. The owner is not a software engineer: write artifacts and
+  documents in plain language.
 
-  Project standards (every change follows these; existing gaps are tracked by the baselines in
-  tests/baselines/, which may only shrink):
-  - Color: colours are defined and adjusted in OKLCH (reference: https://oklch.fyi/). Fix a
+  Project standards (every change follows these; the checks must pass, with no exceptions list):
+  - Read-only: the app reads financial data and has no way to act on an account. Data sources
+    build on engine/household/sources/base.py and expose fetch_ operations only. Outside
+    services are contacted only through engine/household/net.py (GET only), and only hosts in
+    engine/household/allowed_hosts.py, each added with a reason. Checked by
+    tests/test_read_only.py and tests/test_privacy.py. See docs/read-only.md.
+  - Privacy: personal data lives outside the project folder (%APPDATA%\HouseholdApp\), secrets
+    live in Windows Credential Manager through engine/household/secrets.py, and development,
+    tests and screenshots use the synthetic demo profile only. A change that imports real data
+    waits until the profile-protection change (encryption and backup) is archived.
+    See docs/privacy.md.
+  - Money: amounts are whole minor units plus a currency code (engine/household/money.py),
+    never floating point.
+  - Colour: colours are defined and adjusted in OKLCH (reference: https://oklch.fyi/). Fix a
     contrast problem by changing lightness (L) and keeping hue and chroma; derive new colours
-    from existing hues (tools/team_palette.py has the OKLCH helpers). Text needs 4.5:1 and focus
-    rings and chart lines 3:1, in both modes, checked by tests/test_colour_contrast.py, which
-    also makes every new colour token be checked or exempted with a reason.
-  - Calculations: every formula and calculation is documented in Calculations.txt (formula,
-    data sources, dependencies, plain-English description, assumptions and decisions). A
-    change that alters a calculation updates its section in the same change; a new
-    calculation module gets a section and is added to tests/test_calculations_doc.py.
+    from existing hues. Text needs 4.5:1 and focus rings and chart lines 3:1, in light and
+    dark modes. The tokens and the contrast test are delivered by the living-style-guide
+    change; until then no colour is defined in the screen.
+  - Calculations: every formula and calculation is documented in docs/calculations.md as a
+    "Calc N" section (module, formula, data sources, plain-English description, assumptions
+    and decisions). A change that alters a calculation updates its section in the same change;
+    a new module in engine/household/calculations/ gets a section. Checked by
+    tests/test_calculations_doc.py.
   - Feature docs: a feature or subsystem whose flow is worth explaining gets docs/<feature>.md,
-    a living document with a generated diagram. The doc opens with what the feature does, then
-    Code, Runs and Tests bullets naming its files; a "## Diagram" section shows
-    images/<feature>/diagram.svg, says how to read it and gives the redraw command; the body
-    answers where the data comes from, where it is stored, how it is calculated (citing
-    Calculations.txt sections as "Calc N") and where it shows on the site; it ends with
-    "## Keeping This Document Current". The diagram is drawn by tools/<feature>_diagram.py
-    (Python writing SVG, never edited by hand), and its wording matches the doc. Each doc is
-    registered in tests/test_feature_docs.py with the code files whose changes must update
-    it; a change that touches one of those files updates the doc and redraws its diagram in
-    the same change. The test fails on a stale diagram, an unregistered doc, or a cited path
-    or Calc section that does not exist. Nomenclature and APA style apply.
-  - Requirements: every requirement follows the requirements standard (NASA Systems
-    Engineering Handbook, Appendix C; the project-standards spec, 10.x; docs/requirements.md).
-    One positive statement with one SHALL (never SHALL NOT), no banned terms (openspec/glossary.md),
-    a unit and tolerance on every value, a one-line **Rationale:** where the reason is not evident.
-    Each heading starts with a hierarchical ID: needs (openspec/specs/needs/spec.md) are 1, 2, 3;
-    a derived requirement is its primary parent's ID plus the next unused number (1.1, 1.1.2).
-    Each requirement carries **Traces to:** (parent IDs, primary first; more than three is
-    reported) and **Verified by:** (Test: `tests/<file>.py::<function>`, Analysis, Inspection
-    with a row in openspec/inspection-checklist.md, Demonstration, or Gap: what would verify it),
-    plus **TBR:** with a target date for anything not yet settled. IDs are never reused
-    (openspec/retired-requirements.md). tests/test_requirements.py enforces this; its baselines
-    may only shrink. Editing a spec means redoing its dated standard review in the inspection
-    checklist and redrawing the diagrams (python -X utf8 tools/requirements_diagram.py).
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+    a living document. It opens with what the feature does, then Code, Runs and Tests bullets
+    naming its files; the body answers where the data comes from, where it is stored, how it
+    is calculated (citing docs/calculations.md sections as "Calc N") and where it shows on the
+    screen; it ends with "## Keeping This Document Current". Each doc is registered in
+    docs/feature-docs.toml with the code files whose changes must update it; a change that
+    touches one of those files updates the doc in the same change. Checked by
+    tests/test_feature_docs.py, which fails on an unregistered doc or a cited path that does
+    not exist.
+  - Requirements: every requirement follows docs/requirements.md (adapted from the NASA
+    Systems Engineering Handbook, Appendix C). One positive statement with one SHALL (never
+    SHALL NOT), a unit on every value, a one-line **Rationale:** where the reason is not
+    evident. Each heading starts with a hierarchical ID: needs (openspec/specs/needs/spec.md)
+    are 1, 2, 3; a derived requirement is its primary parent's ID plus the next unused number
+    (1.1, 1.1.2). Each requirement carries **Traces to:** (parent IDs, primary first) and
+    **Verified by:** (Test: `path::name`, Analysis, Inspection with a quoted row in
+    docs/inspection-checklist.md, Demonstration, or Gap: what would verify it, with a **TBR:**
+    line and target date). IDs are never reused (openspec/retired-requirements.md). Checked by
+    tests/test_requirements.py.
+  - Workflow: one branch and one pull request per change; main is never pushed to directly;
+    CI (.github/workflows/ci.yml) must be green before merging.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+rules:
+  tasks:
+    - Each task group lands its own tests and documents; there is no final "tests and docs" group.
+    - Each task states how it is verified.

@@ -1,0 +1,84 @@
+"""Requirements 2.1, 2.2 and 2.6: data stays outside the project and on this PC."""
+
+import subprocess
+
+import pytest
+from household import config
+from household.allowed_hosts import ALLOWED_HOSTS
+from household.profiles import ProfileStore
+
+from tools.checks import ENGINE, ROOT, read_only
+
+DATA_FILE_NAMES = [
+    "home.db",
+    "home.db-journal",
+    "home.sqlite",
+    "home.sqlite3",
+    "statement.csv",
+    "export.ofx",
+    "export.qfx",
+    "export.qif",
+    "budget.xlsx",
+    "statement.pdf",
+    ".env",
+    ".env.local",
+]
+
+
+def _project_files() -> set[str]:
+    listed = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return set(listed.stdout.splitlines())
+
+
+def test_data_folder_is_outside_project(monkeypatch):
+    monkeypatch.delenv(config.DATA_DIR_SETTING, raising=False)
+    root = config.project_root()
+    assert root == ROOT
+
+    default = config.data_dir()
+    assert default.name == "HouseholdApp"
+    assert root not in default.parents
+
+    monkeypatch.setenv(config.DATA_DIR_SETTING, str(root / "data"))
+    with pytest.raises(config.ConfigError, match="inside the project folder"):
+        config.data_dir()
+
+
+def test_creating_a_profile_adds_no_project_files(store):
+    before = _project_files()
+    store.create("home")
+    assert store.path("home").is_file()
+    assert ROOT not in store.path("home").parents
+    assert _project_files() == before
+
+
+@pytest.mark.parametrize("name", DATA_FILE_NAMES)
+def test_data_file_types_are_ignored(name):
+    for location in (name, f"engine/{name}", f"docs/deep/folder/{name}"):
+        result = subprocess.run(
+            ["git", "check-ignore", "--quiet", location], cwd=ROOT, check=False
+        )
+        assert result.returncode == 0, f"{location} is not ignored by version control"
+
+
+def test_outbound_hosts_match_allow_list():
+    assert ALLOWED_HOSTS == {}, "this change contacts no outside host"
+    assert read_only.scan_hosts(ENGINE, set(ALLOWED_HOSTS)) == []
+
+
+def test_host_check_names_an_unlisted_host(tmp_path):
+    (tmp_path / "prices.py").write_text('URL = "https://api.example-bank.test/v1/prices"\n')
+    findings = read_only.scan_hosts(tmp_path, allowed=set())
+    assert len(findings) == 1
+    assert "api.example-bank.test" in findings[0]
+    assert read_only.scan_hosts(tmp_path, allowed={"api.example-bank.test"}) == []
+
+
+def test_default_store_uses_the_data_folder(data_dir):
+    assert ProfileStore().folder == data_dir.resolve() / "profiles"
