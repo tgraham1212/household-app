@@ -56,14 +56,14 @@
 
 - [x] 8.1 Apply the look to `ui/src/App.tsx` per design Decision 11 (header with no sections, version and profile in a panel); verify `ui/src/App.test.tsx` passes unchanged and `uv run household` shows the styled screen with the demo profile
 - [x] 8.2 Add the rows "Keyboard focus ring" and "Style guide opens with one command" to `docs/inspection-checklist.md`; verify `uv run pytest tests/test_requirements.py` passes
-- [ ] 8.3 Demonstrate requirement 7.15 with the owner: run `npm --prefix ui run storybook`, confirm the guide opens within 60 seconds and lists the tokens and every component, and record the date and result in `docs/inspection-checklist.md`
+- [x] 8.3 Demonstrate requirement 7.15 with the owner: run `npm --prefix ui run storybook`, confirm the guide opens within 60 seconds and lists the tokens and every component, and record the date and result in `docs/inspection-checklist.md`
 - [x] 8.4 Inspect requirement 7.12 in the open guide: press Tab through the header entry and the month stepper, confirm each control shows the focus ring, and record the date and result in `docs/inspection-checklist.md`
-- [ ] 8.5 Ask the owner to compare the catalogue with rounds 3 to 5 of the mock-ups and note any difference; verify each noted difference is fixed or recorded in `docs/style-guide.md` as accepted
+- [x] 8.5 Ask the owner to compare the catalogue with rounds 3 to 5 of the mock-ups and note any difference; verify each noted difference is fixed or recorded in `docs/style-guide.md` as accepted
 
 ## 9. Integration check
 
 - [x] 9.1 Run `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run build-storybook`; verify all exit 0, including the named-test-exists check for every requirement of this change
-- [ ] 9.2 With the PC's network disconnected, start the app with `uv run household` and open the built screen; verify it appears in its typefaces with its icon (requirement 5.7, second scenario)
+- [x] 9.2 With the PC's network disconnected, start the app with `uv run household` and open the built screen; verify it appears in its typefaces with its icon (requirement 5.7, second scenario)
 - [x] 9.3 Run `openspec validate living-style-guide --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" row of `docs/inspection-checklist.md`
 
 ## Workflow follow-up
