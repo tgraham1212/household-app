@@ -1,0 +1,49 @@
+// Requirements 4.4 and 4.5: amounts are written from whole minor units.
+
+import { expect, test } from "vitest";
+
+import { formatMoney, formatWholeUnits, minorDigits } from "./money";
+
+test("formats from whole minor units", () => {
+  expect(formatMoney(123456, "USD")).toBe("$1,234.56");
+  expect(formatMoney(-500, "USD")).toBe("−$5.00"); // a true minus sign
+  expect(formatMoney(0, "USD")).toBe("$0.00");
+  expect(formatMoney(5, "USD")).toBe("$0.05");
+  expect(formatMoney(99999999, "EUR")).toBe("€999,999.99");
+
+  // The largest whole number the screen can hold exactly, and its neighbour.
+  expect(formatMoney(9007199254740991, "USD")).toBe("$90,071,992,547,409.91");
+  expect(formatMoney(9007199254740899, "USD")).toBe("$90,071,992,547,408.99");
+});
+
+test("currencies with other decimal places follow the engine's rules", () => {
+  expect(minorDigits("USD")).toBe(2);
+  expect(formatMoney(1500, "JPY")).toBe("¥1,500");
+  expect(formatMoney(1234567, "KWD")).toBe("1,234.567 KWD");
+  expect(formatMoney(-250, "CHF")).toBe("−2.50 CHF");
+});
+
+test("a number that is not whole is refused", () => {
+  expect(() => formatMoney(12.34, "USD")).toThrow(/whole number of minor units/);
+  expect(() => formatWholeUnits(0.5, "USD")).toThrow(/whole number of minor units/);
+  expect(() => formatMoney(Number.NaN, "USD")).toThrow(RangeError);
+  expect(() => formatMoney(2 ** 53, "USD")).toThrow(RangeError);
+});
+
+test("whole-unit form rounds half away from zero", () => {
+  expect(formatWholeUnits(123449, "USD")).toBe("1,234");
+  expect(formatWholeUnits(123450, "USD")).toBe("1,235");
+  expect(formatWholeUnits(123456, "USD")).toBe("1,235");
+  expect(formatWholeUnits(-123449, "USD")).toBe("−1,234");
+  expect(formatWholeUnits(-123450, "USD")).toBe("−1,235");
+
+  // An amount that rounds to nothing carries no sign.
+  expect(formatWholeUnits(-49, "USD")).toBe("0");
+  expect(formatWholeUnits(49, "USD")).toBe("0");
+  expect(formatWholeUnits(50, "USD")).toBe("1");
+
+  // A currency with no minor units has nothing to round.
+  expect(formatWholeUnits(1500, "JPY")).toBe("1,500");
+  expect(formatWholeUnits(1499, "KWD")).toBe("1");
+  expect(formatWholeUnits(1500, "KWD")).toBe("2");
+});
