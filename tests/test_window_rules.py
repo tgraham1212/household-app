@@ -7,6 +7,9 @@ been broken on purpose, to prove the rule can fail and names what is wrong.
 import json
 import os
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -267,3 +270,76 @@ def test_code_hidden_after_the_unit_tests_is_named(copy):
 
     assert _named(findings, "address.rs:", "end of the file")
     assert _named(findings, "address.rs:", "https://example.invalid")
+
+
+# -- the Start menu entry (requirement 5.12) ------------------------------------
+
+SHORTCUT_SCRIPT = window.WINDOW.parent / "tools" / "window_shortcut.ps1"
+PROGRAM = window.SRC_TAURI / "target" / "release" / "Household.exe"
+
+_READ_ENTRY = (
+    "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:SHORTCUT_TO_READ); "
+    "$s.TargetPath; $s.WorkingDirectory; $s.IconLocation"
+)
+
+
+def _powershell(*arguments, **settings):
+    return subprocess.run(  # noqa: S603 - a fixed program, with arguments this test made
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", *arguments],  # noqa: S607
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env={**os.environ, **settings},
+    )
+
+
+def _shortcut(folder, *switches):
+    return _powershell("-File", str(SHORTCUT_SCRIPT), "-Folder", str(folder), *switches)
+
+
+def test_shortcut_points_at_the_window_program(tmp_path):
+    """The entry is made in a throwaway folder, read back, and removed again."""
+    if sys.platform != "win32":
+        pytest.skip("The Start menu entry is a Windows shortcut.")
+    if not PROGRAM.is_file():
+        problem = "The window program is not built. Build it with: npm --prefix window run build"
+        if os.environ.get(REQUIRE_WINDOW) == "1":
+            pytest.fail(problem)
+        pytest.skip(problem)
+    folder = tmp_path / "start menu"
+    project = window.WINDOW.parent
+
+    made = _shortcut(folder, "-Desktop")
+    assert made.returncode == 0, made.stdout + made.stderr
+    entries = [folder / "Household.lnk", folder / "Desktop" / "Household.lnk"]
+    for entry in entries:
+        assert entry.is_file(), f"{entry} was not created"
+        read = _powershell("-Command", _READ_ENTRY, SHORTCUT_TO_READ=str(entry))
+        assert read.returncode == 0, read.stdout + read.stderr
+        target, working_folder, icon = read.stdout.splitlines()
+        assert Path(target) == PROGRAM
+        assert Path(working_folder) == project
+        assert icon == f"{PROGRAM},0"
+
+    removed = _shortcut(folder, "-Remove")
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert list(folder.iterdir()) == []
+
+
+def test_shortcut_is_not_made_before_the_program_is_built(tmp_path):
+    """Without a built program the script says how to build it and creates nothing."""
+    if sys.platform != "win32":
+        pytest.skip("The Start menu entry is a Windows shortcut.")
+    copy_of_tools = tmp_path / "project" / "tools"
+    copy_of_tools.mkdir(parents=True)
+    shutil.copy(SHORTCUT_SCRIPT, copy_of_tools / SHORTCUT_SCRIPT.name)
+    folder = tmp_path / "start menu"
+
+    result = _powershell(
+        "-File", str(copy_of_tools / SHORTCUT_SCRIPT.name), "-Folder", str(folder)
+    )
+
+    assert result.returncode == 1
+    assert "npm --prefix window run build" in result.stdout
+    assert not folder.exists()

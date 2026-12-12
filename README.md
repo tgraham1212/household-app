@@ -20,6 +20,13 @@ spending, investments and assets, and shows them in many ways.
 | pre-commit | Runs checks before each commit | `uv tool install pre-commit` |
 | gitleaks | Scans for secrets before each commit | `winget install Gitleaks.Gitleaks` |
 | GitHub CLI | Talks to GitHub | `winget install GitHub.cli` |
+| Rust | Builds the window the app opens in | `winget install Rustlang.Rustup` |
+| Visual Studio Build Tools 2022, with "Desktop development with C++" | Rust needs its linker on Windows | `winget install Microsoft.VisualStudio.2022.BuildTools` |
+
+After installing the Build Tools, open "Visual Studio Installer" from the Start menu, choose
+Modify, and tick "Desktop development with C++". The window is shown by Microsoft's
+WebView2, which is part of Windows 11. The first build installs the exact Rust version named
+in `rust-toolchain.toml`.
 
 ## First-time setup
 
@@ -29,20 +36,33 @@ Run these once, from the project folder:
 uv sync                                  # install the engine's packages
 npm --prefix ui ci                       # install the screen's packages
 npm --prefix ui run build                # build the screen
+npm --prefix window ci                   # install the window's build tool
+npm --prefix window run build            # build the window program (about 2 minutes the first time)
+npm --prefix window run shortcut         # add Household to the Start menu
 pre-commit install                       # switch on the commit and push checks
 ```
+
+Add `-- -Desktop` to the shortcut command for a desktop icon as well, and run it with
+`-- -Remove` to take both away again. See [docs/desktop-window.md](docs/desktop-window.md).
+
+## Everyday use
+
+Choose **Household** in the Start menu. The app opens in its own window, and closing the
+window stops it. After a change to the screen or the window program, build them again
+(`npm --prefix ui run build`, `npm --prefix window run build`).
 
 ## Everyday commands
 
 ```powershell
-uv run household                         # start the app and open its screen
+uv run household                         # the developer's way in: start the app in a browser tab
 uv run household demo                    # rebuild the synthetic demo profile
 uv run household profile list            # list profiles
 uv run household profile create home     # create an empty profile named "home"
 uv run household profile open home       # choose which profile the app opens
 ```
 
-To stop the app, press Ctrl+C in the window where it is running.
+To stop an app started with `uv run household`, press Ctrl+C in the terminal where it is
+running.
 
 ## The style guide
 
@@ -62,8 +82,17 @@ uv run pytest                            # engine tests and project-standard che
 uv run ruff check                        # code style
 npm --prefix ui test                     # screen tests, including the colour rules
 npm --prefix ui run build-storybook      # confirm the style guide still builds
+cargo fmt --manifest-path window/src-tauri/Cargo.toml --check                           # window code layout
+cargo clippy --manifest-path window/src-tauri/Cargo.toml --all-targets -- -D warnings   # window code faults
+cargo test --manifest-path window/src-tauri/Cargo.toml                                  # window unit tests
+uv run python -m tools.window_watch      # watch the window for connections to outside addresses
 pre-commit run --all-files               # everything that runs before a commit
 ```
+
+`uv run pytest` also starts the real window several times, once the window program is
+built; close the app first. Those tests take about three and a half minutes, most of it
+spent watching two starts for connections to other computers. Without a built window
+program they are skipped and say so.
 
 ## Where things live
 
@@ -71,6 +100,7 @@ pre-commit run --all-files               # everything that runs before a commit
 |---|---|
 | `engine/` | The Python engine: local API, storage, profiles, money, data-source rules |
 | `ui/` | The screen (TypeScript + React) |
+| `window/` | The window program (Rust + Tauri) that starts the engine and shows the screen |
 | `tools/` | Scripts and the checks behind the project standards |
 | `tests/` | Engine tests and project-standard tests |
 | `docs/` | Plain-language documents for each part of the app |
