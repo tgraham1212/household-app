@@ -59,13 +59,13 @@
 ## 9. CI and GitHub
 
 - [x] 9.1 Add `.github/workflows/ci.yml` (Windows runner: ruff, pytest, UI tests and build, gitleaks over full history); verify the same commands all exit 0 locally, including the named-test-exists check from task 3.2
-- [ ] 9.2 Ask the owner to confirm, then sign in with `gh auth login` and create the private repository; verify `gh repo view --json visibility` reports PRIVATE and record it in `docs/inspection-checklist.md`
-- [ ] 9.3 Push `main`, then open this change's remaining work as a pull request from a branch; verify the CI run on the pull request is green and record the run in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+- [x] 9.2 Ask the owner to confirm, then sign in with `gh auth login` and create the private repository; verify `gh repo view --json visibility` reports PRIVATE and record it in `docs/inspection-checklist.md`
+- [x] 9.3 Push `main`, then open this change's remaining work as a pull request from a branch; verify the CI run on the pull request is green and record the run in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
 
 ## 10. Integration check
 
 - [x] 10.1 From a fresh clone in a temporary folder, follow `README.md` to install, build the demo profile and start the app; verify the status screen shows `demo`, a second profile can be created and switched to, and `git status` in the clone shows no data files
-- [ ] 10.2 Run `openspec validate project-foundation --strict` and the full test suite; verify both pass
+- [x] 10.2 Run `openspec validate project-foundation --strict` and the full test suite; verify both pass
 
 ## Workflow follow-up
 

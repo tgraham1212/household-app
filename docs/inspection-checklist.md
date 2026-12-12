@@ -11,9 +11,9 @@ Re-check a row whenever the thing it covers changes.
 
 | Row | Requirement | How to check | Last checked | Result |
 |---|---|---|---|---|
-| GitHub repository visibility | 2.4 | `gh repo view --json visibility` reports `PRIVATE` | Not yet checked | Pending: the repository is created in task 9.2 |
-| CI secret scan | 2.7 | The "Secret scan" job is green on the latest pull request | Not yet checked | Pending: first run is in task 9.3 |
-| CI run on pull request | 6.5 | The "Checks" job is green on the latest pull request | Not yet checked | Pending: first run is in task 9.3 |
+| GitHub repository visibility | 2.4 | `gh repo view --json visibility` reports `PRIVATE` | 2026-12-11 | Passed: visibility is PRIVATE |
+| CI secret scan | 2.7 | The "Secret scan" job is green on the latest pull request | 2026-12-11 | Passed: green on pull request 1, full history scanned |
+| CI run on pull request | 6.5 | The "Checks" job is green on the latest pull request | 2026-12-11 | Passed: green on pull request 1 (code style, screen tests and build, 61 engine tests) |
 
 ## Demonstrations
 
