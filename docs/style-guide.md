@@ -9,10 +9,40 @@ and changed in one place.
 - **Code:** `ui/src/tokens/tokens.ts` (the token list), `ui/src/tokens/checks.ts` (colour
   rules), `ui/src/tokens/generate.ts` and `ui/scripts/write-tokens.ts` (generated files),
   `ui/src/tokens/hex.ts` (tokens as plain colour values), `ui/src/tokens/icon.ts` (the app
-  icon's drawing), `tools/checks/style.py` (checks on the screen's files)
+  icon's drawing), `tools/checks/style.py` (checks on the screen's files),
+  `ui/.storybook/main.ts` and `ui/.storybook/preview.ts` (the living style guide's settings),
+  `ui/src/tokens/Tokens.stories.tsx` (the tokens page)
 - **Runs:** the colour rules run with the screen's tests (`npm --prefix ui test`); the file
-  checks run with the engine's tests (`uv run pytest`); both run on every push
-- **Tests:** `ui/src/tokens/tokens.test.ts`, `tests/test_visual_style.py`
+  checks run with the engine's tests (`uv run pytest`); both run on every push, and the
+  style guide is built on every push (`.github/workflows/ci.yml`)
+- **Tests:** `ui/src/tokens/tokens.test.ts`, `ui/src/stories.test.tsx`,
+  `tests/test_visual_style.py`
+
+## Opening the living style guide
+
+```powershell
+npm --prefix ui run storybook
+```
+
+This opens the guide in your browser at `http://127.0.0.1:6006`. It is built with Storybook,
+the standard tool for this job. The list on the left has a **Tokens** page and one entry per
+component; each entry shows the component with invented figures, and its **Controls** panel
+lets you change what it is given and watch it respond. The **Accessibility** panel reports
+problems such as a control with no spoken name.
+
+The guide does not need the app or the engine, and it reads no profile. It stays on this PC
+(requirement 7.16): it answers only on 127.0.0.1, sends no usage reports and does not check
+for updates. To stop it, press Ctrl+C in the window where it is running.
+
+Every entry is also drawn by the screen's tests, so a broken entry fails
+`npm --prefix ui test` without anyone opening the guide.
+
+**A notice you will see when it starts.** Storybook reads each component's types to fill in
+its Controls panel. The project uses TypeScript 7.0, which does not yet offer the interface
+Storybook needs for that, so Storybook prints a notice and falls back to an older reader
+(the `react-docgen` package). The guide works normally. When TypeScript 7.1 is released,
+update the `typescript` package and remove `react-docgen` from `ui/package.json`; the notice
+then goes away.
 
 ## The look
 

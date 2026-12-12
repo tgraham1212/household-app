@@ -4,6 +4,8 @@ The colour arithmetic itself (contrast, colour blindness) is tested in
 ui/src/tokens/tokens.test.ts.
 """
 
+import json
+
 from tools.checks import style
 
 
@@ -40,3 +42,20 @@ def test_colour_check_names_a_stated_colour(tmp_path):
     assert "(#1a2b3c)" in findings[0]
     assert "(red)" in findings[2]
     assert "(white)" in findings[3]
+
+
+def test_catalogue_stays_on_this_pc():
+    assert style.catalogue_local_findings() == []
+
+
+def test_catalogue_check_names_an_open_address_and_reporting(tmp_path):
+    scripts = {"storybook": "storybook dev --host 0.0.0.0 --port 6006"}
+    (tmp_path / "package.json").write_text(json.dumps({"scripts": scripts}))
+    (tmp_path / ".storybook").mkdir()
+    (tmp_path / ".storybook" / "main.ts").write_text("export default { core: {} };\n")
+
+    findings = style.catalogue_local_findings(tmp_path)
+
+    assert len(findings) == 2
+    assert "--host 127.0.0.1" in findings[0]
+    assert "disableTelemetry" in findings[1]

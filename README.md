@@ -44,12 +44,24 @@ uv run household profile open home       # choose which profile the app opens
 
 To stop the app, press Ctrl+C in the window where it is running.
 
+## The style guide
+
+```powershell
+npm --prefix ui run storybook            # open the living style guide in the browser
+npm --prefix ui run tokens               # rewrite the generated files after changing a token
+```
+
+The style guide shows every colour, typeface and component of the app with invented figures.
+It does not need the app to be running. To stop it, press Ctrl+C. See
+[docs/style-guide.md](docs/style-guide.md).
+
 ## Checking the work
 
 ```powershell
 uv run pytest                            # engine tests and project-standard checks
 uv run ruff check                        # code style
-npm --prefix ui test                     # screen tests
+npm --prefix ui test                     # screen tests, including the colour rules
+npm --prefix ui run build-storybook      # confirm the style guide still builds
 pre-commit run --all-files               # everything that runs before a commit
 ```
 

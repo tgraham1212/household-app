@@ -51,6 +51,9 @@ code = [
     "ui/src/tokens/hex.ts",
     "ui/src/tokens/icon.ts",
     "ui/scripts/write-tokens.ts",
+    "ui/src/tokens/Tokens.stories.tsx",
+    "ui/.storybook/main.ts",
+    "ui/.storybook/preview.ts",
     "tools/checks/style.py",
 ]
 

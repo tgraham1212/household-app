@@ -16,17 +16,17 @@
 
 ## 3. The catalogue (Storybook)
 
-- [ ] 3.1 Set up Storybook in `ui/.storybook/` with usage reporting switched off, and add the `storybook` command (address fixed to 127.0.0.1) and the `build-storybook` command to `ui/package.json`; verify `npm --prefix ui run build-storybook` exits 0
-- [ ] 3.2 Add the catalogue-stays-on-this-PC check to `tools/checks/style.py` with `tests/test_visual_style.py::test_catalogue_stays_on_this_pc` and a broken-sample test; verify both pass
-- [ ] 3.3 Add the tokens page (colour swatches with measured contrast, type sizes, spacing) generated from the token list, and `ui/src/stories.test.tsx` with the test `every catalogue entry draws without error`; verify the test passes and the page shows every colour token
-- [ ] 3.4 Add a "Build the style guide" step to `.github/workflows/ci.yml` after "Build the screen"; verify the same command exits 0 locally and that `docs/privacy.md` (which describes the workflow) is still accurate
-- [ ] 3.5 Write `docs/style-guide.md` (what the guide is, how to open it, how to add a token, how to fix a failed colour check), register it in `docs/feature-docs.toml` with the token, check and Storybook settings files, and add the style guide command to `README.md`; verify `uv run pytest tests/test_feature_docs.py` passes and the documented command runs as written
+- [x] 3.1 Set up Storybook in `ui/.storybook/` with usage reporting switched off, and add the `storybook` command (address fixed to 127.0.0.1) and the `build-storybook` command to `ui/package.json`; verify `npm --prefix ui run build-storybook` exits 0
+- [x] 3.2 Add the catalogue-stays-on-this-PC check to `tools/checks/style.py` with `tests/test_visual_style.py::test_catalogue_stays_on_this_pc` and a broken-sample test; verify both pass
+- [x] 3.3 Add the tokens page (colour swatches with measured contrast, type sizes, spacing) generated from the token list, and `ui/src/stories.test.tsx` with the test `every catalogue entry draws without error`; verify the test passes and the page shows every colour token
+- [x] 3.4 Add a "Build the style guide" step to `.github/workflows/ci.yml` after "Build the screen"; verify the same command exits 0 locally and that `docs/privacy.md` (which describes the workflow) is still accurate
+- [x] 3.5 Write `docs/style-guide.md` (what the guide is, how to open it, how to add a token, how to fix a failed colour check), register it in `docs/feature-docs.toml` with the token, check and Storybook settings files, and add the style guide command to `README.md`; verify `uv run pytest tests/test_feature_docs.py` passes and the documented command runs as written
 
 ## 4. Typefaces and outside resources
 
-- [ ] 4.1 Add `ui/src/base.css` (page background, text colour, typefaces, equal-width figure class) and load it, the tokens and the font weights of design Decision 2 from `ui/src/main.tsx`; verify `npm --prefix ui run build` puts font files in `ui/dist/` and `npm --prefix ui test` still passes
-- [ ] 4.2 Widen `tools/checks/ui.py` to stylesheets, `ui/index.html` and `ui/.storybook/`, and add `tests/test_app_shell.py::test_ui_loads_no_outside_resources` with a broken-sample test (a stylesheet naming an outside font address); verify both pass
-- [ ] 4.3 Point `ui/index.html` at the generated `favicon.svg`; verify the built page names the icon by a relative path
+- [x] 4.1 Add `ui/src/base.css` (page background, text colour, typefaces, equal-width figure class) and load it, the tokens and the font weights of design Decision 2 from `ui/src/main.tsx`; verify `npm --prefix ui run build` puts font files in `ui/dist/` and `npm --prefix ui test` still passes
+- [x] 4.2 Widen `tools/checks/ui.py` to stylesheets, `ui/index.html` and `ui/.storybook/`, and add `tests/test_app_shell.py::test_ui_loads_no_outside_resources` with a broken-sample test (a stylesheet naming an outside font address); verify both pass
+- [x] 4.3 Point `ui/index.html` at the generated `favicon.svg`; verify the built page names the icon by a relative path
 
 ## 5. Figures
 

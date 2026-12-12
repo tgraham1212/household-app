@@ -1,0 +1,65 @@
+/* Page-wide styles: the background, text colour and typefaces every screen
+   starts from. Everything else is styled by its own component. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-surface);
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius);
+}
+
+table {
+  border-collapse: collapse;
+}
+
+/* Keyboard focus is always visible (requirement 7.12). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Equal-width digits, so columns of figures line up (requirement 7.8). */
+.figures {
+  font-variant-numeric: tabular-nums;
+}

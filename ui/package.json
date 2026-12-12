@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "tokens": "node scripts/write-tokens.ts"
+    "tokens": "node scripts/write-tokens.ts",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6006 --open --disable-telemetry --no-version-updates",
+    "build-storybook": "storybook build --disable-telemetry"
   },
   "dependencies": {
     "@fontsource/encode-sans-semi-condensed": "^5.3.1",
@@ -28,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
+    "react-docgen": "^8.0.5",
     "storybook": "^11.0.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

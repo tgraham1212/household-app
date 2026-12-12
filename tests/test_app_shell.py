@@ -111,3 +111,34 @@ def test_ui_check_names_a_stray_request(tmp_path):
     findings = ui.single_client_findings(tmp_path)
     assert len(findings) == 1
     assert "Chart.tsx:1" in findings[0]
+
+
+def test_ui_loads_no_outside_resources():
+    assert ui.outside_resource_findings() == []
+
+
+def test_ui_check_names_an_outside_font(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / ".storybook").mkdir()
+    (tmp_path / "src" / "ok.css").write_text(
+        "@font-face { src: url(./files/zilla.woff2); }\n.a { background: url('/tile.svg'); }\n"
+    )
+    (tmp_path / "src" / "fonts.css").write_text(
+        '@import url("https://fonts.googleapis.com/css2?family=Zilla+Slab");\n'
+        "@font-face { src: url(//fonts.gstatic.com/zilla.woff2); }\n"
+    )
+    (tmp_path / "index.html").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n'
+        '<link rel="icon" href="/favicon.svg" />\n'
+        '<script src="https://cdn.test/app.js"></script>\n'
+    )
+    (tmp_path / ".storybook" / "preview.ts").write_text('const cdn = "https://cdn.test/x.css";\n')
+
+    findings = ui.outside_resource_findings(tmp_path)
+
+    assert [finding.split(": ")[0].split("/")[-1] for finding in findings] == [
+        "fonts.css:1",
+        "fonts.css:2",
+        "index.html:3",
+        "preview.ts:1",
+    ]
