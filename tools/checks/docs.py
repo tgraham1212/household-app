@@ -21,6 +21,9 @@ _ROOT_FILES = {
     ".pre-commit-config.yaml",
     "rust-toolchain.toml",
 }
+# Folders that a build makes. Version control does not hold them, so a fresh copy of
+# the project has none, and a document may still say what a build puts there.
+_BUILD_OUTPUT = ("window/src-tauri/target/",)
 
 
 # -- requirement 6.3: calculations ----------------------------------------------
@@ -64,6 +67,8 @@ def cited_paths(text: str) -> list[str]:
     paths = []
     for token in _BACKTICKED.findall(text):
         token = token.split("::", 1)[0].rstrip(".,;:")
+        if token.startswith(_BUILD_OUTPUT):
+            continue
         if token in _ROOT_FILES or (token.startswith(_TOP_LEVEL) and "*" not in token):
             paths.append(token)
     return paths

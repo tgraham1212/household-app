@@ -489,7 +489,44 @@ class Running:
             pages = self.pages()
             return pages if [page["url"] for page in pages] == [address] else None
 
-        return wait_until(loaded, seconds, f"the window has not loaded {address}")
+        try:
+            return wait_until(loaded, seconds, f"the window has not loaded {address}")
+        except AssertionError as failed:
+            raise AssertionError(f"{failed} {self.debugging_port_report()}") from None
+
+    def debugging_port_report(self) -> str:
+        """Why `pages` may be empty: what the debugging port answers, and how the browser
+        part was started. Only for the message of a failed test."""
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        found = []
+        for what in ("json/list", "json/version"):
+            try:
+                with direct.open(f"http://{THIS_PC}:{self.debug_port}/{what}", timeout=2) as answer:
+                    found.append(f"/{what} answered {answer.read(500)!r}")
+            except OSError as error:
+                found.append(f"/{what} gave {error!r}")
+        asked = (
+            "Get-CimInstance Win32_Process -Filter "
+            f"\"Name='msedgewebview2.exe' AND ParentProcessId={self.pid}\" | "
+            "ForEach-Object { $_.CommandLine }"
+        )
+        lines = subprocess.run(  # noqa: S603 - a fixed program and a fixed question
+            ["powershell", "-NoProfile", "-Command", asked],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.splitlines()
+        for line in lines:
+            program = line.split('"')[1] if line.count('"') >= 2 else line[:120]
+            switches = [word for word in line.split() if word.startswith("--remote-debugging")]
+            found.append(f"browser part {program} started with {switches or 'no debugging switch'}")
+            folder = line.split('--user-data-dir="', 1)[-1].split('"', 1)[0]
+            port_file = Path(folder) / "DevToolsActivePort"
+            note = port_file.read_text(errors="replace").split() if port_file.is_file() else "none"
+            found.append(f"its DevToolsActivePort file: {note}")
+        if not lines:
+            found.append("no browser part was found under the window program")
+        return "[debugging port " + str(self.debug_port) + ": " + "; ".join(found) + "]"
 
     def has_ended(self, seconds: float = 0) -> bool:
         try:

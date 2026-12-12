@@ -35,6 +35,16 @@ def test_check_names_a_cited_path_that_does_not_exist(tmp_path):
     assert findings == ["docs/feature.md cites engine/gone.py, which does not exist."]
 
 
+def test_check_accepts_a_cited_path_that_a_build_makes(tmp_path):
+    # A fresh copy of the project, as on GitHub, holds no build output.
+    registry = '[docs."feature.md"]\ncode = ["engine/real.py"]\n'
+    document = (
+        "The build makes `window/src-tauri/target/release/Household.exe` "
+        "in `window/src-tauri/target/`."
+    )
+    assert _project(tmp_path, document + CLOSING, registry) == []
+
+
 def test_check_names_a_registered_file_that_does_not_exist(tmp_path):
     registry = '[docs."feature.md"]\ncode = ["engine/gone.py"]\n'
     findings = _project(tmp_path, "Text." + CLOSING, registry)
