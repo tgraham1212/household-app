@@ -8,6 +8,7 @@ already open; with HOUSEHOLD_REQUIRE_WINDOW=1 (set on GitHub) they fail instead.
 Build the program with:  npm --prefix window run build
 """
 
+import json
 import os
 import sys
 import time
@@ -89,11 +90,7 @@ def test_window_opens_on_the_engine(start):
     port = running.engine_port()
     engine_address = f"http://{tools.THIS_PC}:{port}/"
 
-    def loaded():
-        pages = running.pages()
-        return pages if pages and pages[0]["url"] == engine_address else None
-
-    pages = tools.wait_until(loaded, 10, f"the window has not loaded {engine_address}")
+    pages = running.shows(engine_address, seconds=10)
     assert time.monotonic() - began <= 10, "the window and its screen were up within 10 seconds"
     assert tools.text_of(window) == "Household"
     assert len(running.windows()) == 1
@@ -131,6 +128,124 @@ def test_engine_stops_however_the_window_ends(start, ending):
         f"still running: {tools.still_running(family)}; "
         f"port {port} answering: {tools.accepts_connections(port)}",
     )
+
+
+# -- requirement 5.14 ----------------------------------------------------------
+
+
+def test_second_start_hands_over_to_the_first(start):
+    first = start()
+    window = first.window()
+    # A start is over once the screen is up; only then is there a window to bring forward.
+    first.shows(f"http://{tools.THIS_PC}:{first.engine_port()}/")
+    tools.minimize(window)
+    tools.wait_until(lambda: tools.is_minimized(window), 5, "the window did not minimize.")
+
+    second = start()
+
+    assert second.has_ended(seconds=5), "the second copy ended"
+    assert second.process.returncode == 0
+    tools.wait_until(
+        lambda: not tools.is_minimized(window), 5, "the open window did not come back up."
+    )
+    tools.wait_until(lambda: tools.in_front() == window, 5, "the open window is not in front.")
+    copies = [name for _, name in tools.programs().values() if name == tools.PROGRAM]
+    assert len(copies) == 1
+    assert len(first.windows()) == 1
+    # One engine: the first copy's. (It shows as two programs, because the
+    # Python in a virtual environment is a small starter for the real one.)
+    assert len(tools.listeners(first.engine())) == 1
+    assert second.started() == {}
+
+
+# -- requirement 5.17 ----------------------------------------------------------
+
+
+def test_window_reopens_where_it_was_left(start):
+    # Scenario: The app is started for the first time
+    assert not tools.STATE_FILE.exists()
+    first = start()
+    window = first.window()
+    first.shows(f"http://{tools.THIS_PC}:{first.engine_port()}/")
+    assert tools.content_size(window) == (1280, 800)
+
+    # Scenario: The owner shrinks the window
+    assert tools.smallest_content_size(window) == (1100, 700)
+
+    # Scenario: The window is moved, closed and reopened
+    tools.move(window, 180, 140, 1320, 840)
+    assert tools.box(window) == (180, 140, 1320, 840)
+    tools.ask_to_close(window)
+    assert first.has_ended(seconds=5)
+
+    again = start()  # the remembered place is cleared before each test, not each start
+    # It is there from the moment it appears: the window does not open elsewhere and jump.
+    assert tools.box(again.window()) == (180, 140, 1320, 840)
+
+
+def test_window_opens_on_a_screen_when_its_remembered_place_is_gone(start):
+    """A place remembered from a second screen that is no longer attached is not used."""
+    tools.STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    remembered = {
+        "width": 1304, "height": 801, "x": 30000, "y": 30000, "prev_x": 30000, "prev_y": 30000,
+        "maximized": False, "visible": True, "decorated": True, "fullscreen": False,
+    }  # fmt: skip
+    tools.STATE_FILE.write_text(json.dumps({"main": remembered}))
+
+    window = start().window()
+
+    assert tools.is_on_a_screen(window), f"the window opened at {tools.box(window)}"
+
+
+# -- requirement 5.18 ----------------------------------------------------------
+
+
+def _one_message(running, seconds, what):
+    found = tools.wait_until(running.messages, seconds, what)
+    assert len(found) == 1
+    return found[0]
+
+
+def test_failed_start_shows_a_message(start, stand_in_program):
+    # Scenario: The engine does not start
+    began = time.monotonic()
+    running = start(stand_in_program, WINDOW_PROBE_MODE="silent")
+    family = tools.wait_until(running.started, 10, "the stand-in engine was not started.")
+    message = _one_message(running, 25, "no message appeared for an engine that never answers.")
+    waited = time.monotonic() - began
+    assert 15 <= waited <= 20, f"the message came after {waited:.1f} seconds"
+    said = tools.message_text(message)
+    assert "The Household engine did not start." in said
+    assert "It had not answered after 15 seconds." in said
+    assert "The stand-in engine is staying silent, as the test asked." in said, "its last words"
+    assert tools.text_of(message) == "Household"
+    assert running.windows() == [], "0 app windows are shown"
+
+    tools.ask_to_close(message)
+
+    assert running.has_ended(seconds=5)
+    assert running.process.returncode == 1
+    tools.wait_until(
+        lambda: not tools.still_running(family), 5, f"left running: {tools.still_running(family)}"
+    )
+
+    # Scenario: The engine stops while the window is open
+    running = start(stand_in_program)
+    running.window()
+    tools.wait_until(running.pages, 10, "the window loaded no page.")
+    for pid in running.engine():
+        tools.end_program(pid)
+
+    message = _one_message(running, 5, "no message appeared after the engine stopped.")
+    assert "The Household engine has stopped" in tools.message_text(message)
+    assert not running.has_ended(), "the window program waits for the message to be closed"
+
+    tools.ask_to_close(message)
+
+    assert running.has_ended(seconds=5)
+    assert running.process.returncode == 1
+
+
 
 
 # -- the stand-in engine: what a page in the window can do ---------------------

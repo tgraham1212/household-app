@@ -68,6 +68,7 @@ if sys.platform == "win32":
     ]  # fmt: skip
     _user32.GetForegroundWindow.restype = wintypes.HWND
     _kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    _kernel32.OpenProcess.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     # Report real pixels, not ones scaled for a high-resolution screen.
     _user32.SetProcessDPIAware()
@@ -283,6 +284,44 @@ def content_size(window: int) -> tuple[int, int]:
     return round(rect.right / scale), round(rect.bottom / scale)
 
 
+class _SizeLimits(ctypes.Structure):
+    _fields_ = [
+        ("reserved", wintypes.POINT),
+        ("maximized_size", wintypes.POINT),
+        ("maximized_position", wintypes.POINT),
+        ("smallest", wintypes.POINT),
+        ("largest", wintypes.POINT),
+    ]
+
+
+def smallest_content_size(window: int) -> tuple[int, int]:
+    """How small the content area gets when the window's edge is dragged inward as far as it goes.
+
+    Windows asks a window for its limits at the start of every drag (the message
+    WM_GETMINMAXINFO) and stops the drag there. This asks the same question.
+    Resizing from a program is not held to the limit, so it cannot show it.
+    """
+    limits, answer = _SizeLimits(), ctypes.c_size_t()
+    _user32.SendMessageTimeoutW(
+        window, 0x0024, 0, ctypes.addressof(limits), 0x2, 2000, ctypes.byref(answer)
+    )
+    _, _, width, height = box(window)
+    inside = wintypes.RECT()
+    _user32.GetClientRect(window, ctypes.byref(inside))
+    scale = _user32.GetDpiForWindow(window) / 96
+    return (
+        round((limits.smallest.x - (width - inside.right)) / scale),
+        round((limits.smallest.y - (height - inside.bottom)) / scale),
+    )
+
+
+def is_on_a_screen(window: int) -> bool:
+    """True when the whole window lies within the screens attached to this PC."""
+    left, top, width, height = (_user32.GetSystemMetrics(index) for index in (76, 77, 78, 79))
+    x, y, wide, high = box(window)
+    return left <= x and top <= y and x + wide <= left + width and y + high <= top + height
+
+
 def move(window: int, x: int, y: int, width: int, height: int) -> None:
     _user32.MoveWindow(window, x, y, width, height, True)
 
@@ -294,6 +333,23 @@ def ask_to_close(window: int) -> None:
 
 def in_front() -> int:
     return _user32.GetForegroundWindow()
+
+
+def minimize(window: int) -> None:
+    """Send a window down to the taskbar."""
+    _user32.ShowWindow(wintypes.HWND(window), 6)
+
+
+def is_minimized(window: int) -> bool:
+    return bool(_user32.IsIconic(wintypes.HWND(window)))
+
+
+def end_program(pid: int) -> None:
+    """End one program abruptly, by its id."""
+    handle = _kernel32.OpenProcess(0x0001, False, pid)
+    if handle:
+        _kernel32.TerminateProcess(wintypes.HANDLE(handle), 1)
+        _kernel32.CloseHandle(handle)
 
 
 # -- the window program --------------------------------------------------------
@@ -347,6 +403,15 @@ class Running:
         except OSError:
             return []
         return [entry for entry in listed if entry.get("type") == "page"]
+
+    def shows(self, address: str, seconds: float = 10) -> list[dict]:
+        """Wait until the window has loaded `address`, and nothing else; return its pages."""
+
+        def loaded():
+            pages = self.pages()
+            return pages if [page["url"] for page in pages] == [address] else None
+
+        return wait_until(loaded, seconds, f"the window has not loaded {address}")
 
     def has_ended(self, seconds: float = 0) -> bool:
         try:

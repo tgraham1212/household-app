@@ -41,11 +41,11 @@
 
 ## 6. One copy, the window's place, and failed starts
 
-- [ ] 6.1 Register the one-copy add-on first and bring the open window forward when a second copy starts; add `test_second_start_hands_over_to_the_first`; verify it passes
-- [ ] 6.2 Register the window-place add-on and set the minimum content area to 1100 by 700 pixels; add `test_window_reopens_where_it_was_left` covering the three scenarios of requirement 5.17, saving and restoring the owner's own `.window-state.json` around the test; verify it passes and the owner's file is unchanged afterwards
-- [ ] 6.3 Check the case of a remembered position on a screen that is no longer attached, by starting with the saved position set far off-screen; verify the window appears on a visible screen, or record the fix (delete `.window-state.json`) in `docs/desktop-window.md`
-- [ ] 6.4 Write the message function and the five messages of design Decision 10, capture the engine's last 20 lines of error output, and add the watch that ends the window program when the engine stops; add unit tests for the wording of each message and `test_failed_start_shows_a_message` covering both scenarios of requirement 5.18 with the stand-in engine; verify `cargo test` and the new test pass
-- [ ] 6.5 Add "When a start fails" to `docs/desktop-window.md`, listing each message and what to do; verify each documented message matches the program's wording
+- [x] 6.1 Register the one-copy add-on first and bring the open window forward when a second copy starts; add `test_second_start_hands_over_to_the_first`; verify it passes
+- [x] 6.2 Register the window-place add-on and set the minimum content area to 1100 by 700 pixels; add `test_window_reopens_where_it_was_left` covering the three scenarios of requirement 5.17, saving and restoring the owner's own `.window-state.json` around the test; verify it passes and the owner's file is unchanged afterwards
+- [x] 6.3 Check the case of a remembered position on a screen that is no longer attached, by starting with the saved position set far off-screen; verify the window appears on a visible screen, or record the fix (delete `.window-state.json`) in `docs/desktop-window.md`
+- [x] 6.4 Write the message function and the five messages of design Decision 10, capture the engine's last 20 lines of error output, and add the watch that ends the window program when the engine stops; add unit tests for the wording of each message and `test_failed_start_shows_a_message` covering both scenarios of requirement 5.18 with the stand-in engine; verify `cargo test` and the new test pass
+- [x] 6.5 Add "When a start fails" to `docs/desktop-window.md`, listing each message and what to do; verify each documented message matches the program's wording
 
 ## 7. The outside connection
 

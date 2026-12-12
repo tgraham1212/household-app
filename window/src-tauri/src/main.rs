@@ -67,6 +67,9 @@ fn open(app: &mut tauri::App) -> Result<(), Problem> {
         .inner_size(1280.0, 800.0)
         .min_inner_size(1100.0, 700.0)
         .theme(Some(tauri::Theme::Dark))
+        // Hidden until it has been put where it was last left and its request
+        // rule is in place; shown below.
+        .visible(false)
         // The window shows this start's engine and nothing else (requirement 5.15).
         .on_navigation(move |url| address::is_engine_address(url, port))
         .on_new_window(|_url, _features| NewWindowResponse::Deny);
@@ -82,6 +85,10 @@ fn open(app: &mut tauri::App) -> Result<(), Problem> {
             "The window could not be limited to the engine's address: {error}"
         ))
     })?;
+    window
+        .show()
+        .map_err(|error| Problem::Other(format!("Windows would not show the window: {error}")))?;
+    let _ = window.set_focus();
 
     engine.watch();
     Ok(())

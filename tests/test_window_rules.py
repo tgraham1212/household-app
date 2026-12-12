@@ -10,7 +10,7 @@ import shutil
 
 import pytest
 
-from tools.checks import window
+from tools.checks import DOCS, window
 
 REQUIRE_WINDOW = "HOUSEHOLD_REQUIRE_WINDOW"
 
@@ -72,6 +72,23 @@ def test_package_list_is_what_cargo_builds():
         f"window/{window.PACKAGE_LIST} differs from what cargo builds. "
         f"Make it again with: {window.WRITE_COMMAND}"
     )
+
+
+def test_documented_messages_are_the_programs_own_words():
+    """docs/desktop-window.md lists what each failure message means; the wording must match."""
+    source = (window.SRC_TAURI / "src" / "message.rs").read_text(encoding="utf-8")
+    document = (DOCS / "desktop-window.md").read_text(encoding="utf-8")
+    openings = [
+        "Household could not find its app folder.",
+        "Household could not find the engine's Python.",
+        "Household could not find its screen.",
+        "The Household engine did not start.",
+        "The Household engine has stopped, so this window has nothing more to show.",
+        "Household could not start.",
+    ]
+    for opening in openings:
+        assert opening in source, f"the program no longer says: {opening}"
+        assert f'"{opening}"' in document, f"docs/desktop-window.md does not list: {opening}"
 
 
 # -- requirement 5.16 on broken copies -----------------------------------------

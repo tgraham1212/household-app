@@ -107,6 +107,41 @@ Each test was also run against a copy of the program with one protection taken a
 | A permission file added | The page changed the window's title and read the app version; the test and the rule check both failed, the check naming the file. |
 | The new-window rule | No window opened and the test passed: Tauri refuses new windows by default when a program gives no rule. The rule is kept so that the behaviour is the program's own choice and does not rest on a default. |
 
+## One copy at a time
+
+Starting the app while it is already open does not start a second one. The second copy
+tells the first, and ends within a moment; the first brings its window back up from the
+taskbar and to the front (requirement 5.14). This is per Windows user, and it is why the
+real-window tests refuse to run while the app is open.
+
+## The window's size and position
+
+- At a first start the window's content area is 1280 by 800 pixels.
+- It cannot be dragged smaller than 1100 by 700 pixels.
+- When it is closed, its size and position are remembered, and the next start opens it
+  there (requirement 5.17). The window is kept hidden until it has been placed, so it does
+  not appear in one spot and jump to another.
+- A remembered position that is no longer on any attached screen (a second screen that has
+  been unplugged, say) is not used: the window keeps its remembered size and opens on a
+  screen that is there. Checked on 2026-12-12 and kept as a test.
+- To go back to the first-start size and position, close the app and delete
+  `%APPDATA%\HouseholdApp\.window-state.json`.
+
+## When a start fails
+
+The window program never leaves you with an empty or frozen window. When it cannot do its
+job it shows a standard Windows message, titled Household, and ends when the message is
+closed (requirement 5.18). Nothing it started is left running.
+
+| The message begins | What it means | What to do |
+|---|---|---|
+| "Household could not find its app folder." | The program is not inside the project folder. It was moved or copied out, or the project folder was renamed while a Start menu entry still points at the old place. | In the project folder, run `npm --prefix window run build`, then `npm --prefix window run shortcut`. |
+| "Household could not find the engine's Python." | The engine's packages are not installed in the project folder. | In the project folder, run `uv sync`. |
+| "Household could not find its screen." | The screen has not been built. | In the project folder, run `npm --prefix ui run build`. |
+| "The Household engine did not start." | The engine was started and either stopped at once or had not answered after 15 seconds. The message quotes the engine's own last words (up to 20 lines), which name the cause. | Read the quoted lines. Starting the engine by hand shows the same error with more room: `uv run household`. |
+| "The Household engine has stopped, so this window has nothing more to show." | The engine ended while the window was open. | Close the message and start Household again. If it keeps happening, start with `uv run household` and read what it prints. |
+| "Household could not start." | Anything else: Windows refused something the program needs, such as a free port or the window itself. The detail Windows gave is quoted. | Start Household again. If the message returns, the quoted detail says what Windows refused. |
+
 ## Where the window keeps its files
 
 | What | Where | Holds |
