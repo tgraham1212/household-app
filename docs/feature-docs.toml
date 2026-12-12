@@ -16,6 +16,7 @@ code = [
     "engine/household/config.py",
     "engine/household/secrets.py",
     "engine/household/allowed_hosts.py",
+    "engine/household/api/session.py",
     ".github/workflows/ci.yml",
 ]
 
@@ -39,6 +40,7 @@ code = [
 [docs."local-api.md"]
 code = [
     "engine/household/api/__init__.py",
+    "engine/household/api/session.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",
 ]

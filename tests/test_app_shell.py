@@ -1,23 +1,38 @@
-"""Requirements 5.1 to 5.5: the engine, its local API and the screen's one data client."""
+"""Requirements 5.1 to 5.10: the engine, its local API, its session key and the screen's one
+data client."""
 
+import base64
 import re
 import threading
 import time
 
 import household
+import household.api
 import pytest
 from fastapi.testclient import TestClient
 from household import demo, launcher
-from household.api import create_app
+from household.api import create_app, session
 
 from tools.checks import DOCS, ui
 
 LOCAL_RECORD_PATHS = ("/api/profiles", "/api/categories", "/api/settings")
 
 
+def _client(app) -> TestClient:
+    return TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
+
+
+def _enter(client: TestClient, key: str):
+    return client.get("/enter", params={"key": key})
+
+
 @pytest.fixture
 def client(data_dir):
-    return TestClient(create_app(), base_url="http://127.0.0.1")
+    """A client that has come in through /enter, as the window does."""
+    app = create_app()
+    entered = _client(app)
+    assert _enter(entered, app.state.session.start_key).status_code == 303
+    return entered
 
 
 def test_status_reports_version_and_profile(client, store):
@@ -51,8 +66,201 @@ def test_profiles_can_be_listed_created_and_opened(client):
 
 
 def test_requests_for_another_host_name_are_refused(data_dir):
-    outsider = TestClient(create_app(), base_url="http://evil.example")
+    app = create_app()
+    outsider = TestClient(app, base_url="http://evil.example", follow_redirects=False)
     assert outsider.get("/api/status").status_code == 400
+    # The name is checked before the key: even the true key gets nowhere.
+    assert outsider.get("/enter", params={"key": app.state.session.start_key}).status_code == 400
+    assert _enter(_client(app), app.state.session.start_key).status_code == 303
+
+
+# -- requirements 5.8 and 5.9: the session key ----------------------------------
+
+
+def test_requests_without_the_session_key_are_refused(data_dir, store, tmp_path, monkeypatch):
+    screen = tmp_path / "screen"
+    screen.mkdir()
+    (screen / "index.html").write_text("<title>Household</title>the screen")
+    monkeypatch.setattr(household.api, "_built_screen", lambda: screen)
+    app = create_app()
+
+    # Without the key: no API answer, no screen file, and nothing is changed.
+    stranger = _client(app)
+    for method, path in [
+        ("GET", "/api/status"),
+        ("GET", "/api/profiles"),
+        ("POST", "/api/profiles"),
+        ("PUT", "/api/profiles/open"),
+        ("GET", "/"),
+        ("GET", "/index.html"),
+    ]:
+        refused = stranger.request(method, path, json={"name": "home"})
+        assert refused.status_code == 401, f"{method} {path}"
+        assert refused.text == session.REFUSAL
+        assert household.__version__ not in refused.text
+        assert "the screen" not in refused.text
+    assert store.list() == []
+
+    # With the key: answered as the local API describes.
+    window = _client(app)
+    assert _enter(window, app.state.session.start_key).status_code == 303
+    assert window.get("/api/status").json()["version"] == household.__version__
+    assert "the screen" in window.get("/").text
+
+    # A made-up key, and the key of an earlier start, are refused.
+    forged = _client(app)
+    forged.cookies.set(session.COOKIE, session.new_key())
+    assert forged.get("/api/status").status_code == 401
+
+    later_start = create_app()
+    assert _enter(_client(later_start), later_start.state.session.start_key).status_code == 303
+    stale = _client(later_start)
+    stale.cookies.set(session.COOKIE, window.cookies.get(session.COOKIE))
+    assert stale.get("/api/status").status_code == 401
+
+
+def test_start_up_key_works_once(data_dir):
+    app = create_app()
+    start_key = app.state.session.start_key
+
+    # A wrong or missing key is refused, and does not use up the true one.
+    for wrong in (session.new_key(), start_key[:-1], ""):
+        refused = _enter(_client(app), wrong)
+        assert refused.status_code == 401
+        assert "set-cookie" not in refused.headers
+
+    window = _client(app)
+    entered = _enter(window, start_key)
+    assert entered.status_code == 303
+    assert entered.headers["location"] == "/"
+    cookie = entered.headers["set-cookie"]
+    name, value = cookie.split(";")[0].split("=", 1)
+    assert name == session.COOKIE
+    assert value != start_key, "the session key is a new value, not the key from the address"
+    attributes = {part.strip().lower() for part in cookie.split(";")[1:]}
+    assert "httponly" in attributes, "page scripts cannot read the session key"
+    assert "samesite=strict" in attributes, "it goes only with requests from the engine's pages"
+    assert "path=/" in attributes
+    assert not any(a.startswith(("expires", "max-age")) for a in attributes)
+
+    # The second presentation is refused, even from the window that used it.
+    for again in (_client(app), window):
+        refused = _enter(again, start_key)
+        assert refused.status_code == 401
+        assert "set-cookie" not in refused.headers
+    assert window.get("/api/status").status_code == 200
+
+    # Each start has its own key, made from at least 32 random bytes.
+    other = create_app().state.session.start_key
+    assert other != start_key
+    for key in (start_key, other):
+        assert len(base64.urlsafe_b64decode(key + "=" * (-len(key) % 4))) >= 32
+
+    # A key supplied by whoever starts the engine is used, if it is long enough.
+    supplied = "0123456789abcdef" * 4
+    chosen = create_app(start_key=supplied)
+    assert _enter(_client(chosen), supplied).status_code == 303
+    for weak in ("short", "a" * 42, "a" * 42 + "/", "a b" * 20):
+        with pytest.raises(session.SessionKeyError, match="32 random bytes"):
+            create_app(start_key=weak)
+
+
+# -- requirement 5.10: the page rules -------------------------------------------
+
+
+def _policy(response) -> dict[str, list[str]]:
+    directives = {}
+    for part in response.headers["content-security-policy"].split(";"):
+        name, *sources = part.split()
+        directives[name] = sources
+    return directives
+
+
+def test_pages_carry_a_content_security_policy(client, tmp_path, monkeypatch):
+    screen = tmp_path / "screen"
+    screen.mkdir()
+    (screen / "index.html").write_text("<title>Household</title>")
+    monkeypatch.setattr(household.api, "_built_screen", lambda: screen)
+    app = create_app()
+    window = _client(app)
+    assert _enter(window, app.state.session.start_key).status_code == 303
+
+    page = window.get("/")
+    assert page.status_code == 200
+    policy = _policy(page)
+    assert policy["default-src"] == ["'self'"], "everything comes from the engine itself"
+    assert policy["script-src"] == ["'self'"], "no inline scripts"
+    assert policy["connect-src"] == ["'self'"], "the page talks to the engine only"
+    assert policy["object-src"] == ["'none'"]
+    assert policy["frame-ancestors"] == ["'none'"]
+
+    # The policy names no address at all: only "the engine itself", "nothing",
+    # inline style attributes, and data: for small images and fonts.
+    allowed = {"'self'", "'none'", "'unsafe-inline'", "data:"}
+    for name, sources in policy.items():
+        assert set(sources) <= allowed, f"{name} names {sources}"
+    assert "'unsafe-inline'" not in policy["style-src"]
+    assert [n for n, sources in policy.items() if "'unsafe-inline'" in sources] == [
+        "style-src-attr"
+    ]
+
+    # Every answer carries it, refusals included.
+    for response in (client.get("/api/status"), _client(app).get("/")):
+        assert _policy(response) == policy
+
+
+# -- requirement 5.9, the launcher's side ---------------------------------------
+
+
+@pytest.fixture
+def started(data_dir, monkeypatch):
+    """Run launcher.start without serving: record the server, the browser and the timer."""
+    seen = {"opened": []}
+
+    def run(server):
+        seen["start_key"] = server.config.app.state.session.start_key
+
+    class Timer:
+        def __init__(self, delay, function, args=()):
+            self.function, self.args = function, args
+
+        def start(self):
+            self.function(*self.args)
+
+    monkeypatch.setattr(launcher.uvicorn.Server, "run", run)
+    monkeypatch.setattr(launcher.threading, "Timer", Timer)
+    monkeypatch.setattr(launcher.webbrowser, "open", seen["opened"].append)
+    monkeypatch.delenv(launcher.START_KEY_SETTING, raising=False)
+    return seen
+
+
+def test_launcher_opens_the_browser_with_a_key_it_made(started, capsys):
+    launcher.main(["--port", "8399"])
+    key = started["start_key"]
+    assert started["opened"] == [f"http://127.0.0.1:8399/enter?key={key}"]
+    assert key not in capsys.readouterr().out, "the key is not left in the terminal"
+
+
+def test_launcher_prints_the_way_in_when_no_browser_is_opened(started, capsys):
+    launcher.main(["--port", "8399", "--no-browser"])
+    assert started["opened"] == []
+    assert f"http://127.0.0.1:8399/enter?key={started['start_key']}" in capsys.readouterr().out
+
+
+def test_launcher_uses_a_supplied_key_and_keeps_it_quiet(started, capsys, monkeypatch):
+    supplied = "0123456789abcdef" * 4
+    monkeypatch.setenv(launcher.START_KEY_SETTING, supplied)
+    launcher.main(["--port", "8399", "--no-browser"])
+    assert started["start_key"] == supplied
+    assert supplied not in capsys.readouterr().out
+    assert launcher.START_KEY_SETTING not in launcher.os.environ
+
+
+def test_launcher_refuses_a_short_supplied_key(started, monkeypatch):
+    monkeypatch.setenv(launcher.START_KEY_SETTING, "too-short")
+    with pytest.raises(SystemExit, match="32 random bytes"):
+        launcher.main(["--no-browser"])
+    assert "start_key" not in started, "the engine did not start"
 
 
 def test_engine_binds_loopback_only(data_dir):

@@ -1,10 +1,12 @@
-"""Requirements 2.1, 2.2 and 2.6: data stays outside the project and on this PC."""
+"""Requirements 2.1, 2.2, 2.6 and 2.8: data stays outside the project and on this PC."""
 
 import subprocess
 
 import pytest
+from fastapi.testclient import TestClient
 from household import config
 from household.allowed_hosts import ALLOWED_HOSTS
+from household.api import create_app
 from household.profiles import ProfileStore
 
 from tools.checks import ENGINE, ROOT, read_only
@@ -82,3 +84,24 @@ def test_host_check_names_an_unlisted_host(tmp_path):
 
 def test_default_store_uses_the_data_folder(data_dir):
     assert ProfileStore().folder == data_dir.resolve() / "profiles"
+
+
+def test_api_answers_are_marked_not_to_be_stored(data_dir):
+    """Requirement 2.8: a browser's disk cache gets no copy of an API answer."""
+    app = create_app()
+    window = TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
+    stranger = TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
+
+    answers = [
+        stranger.get("/api/status"),  # refused: no session key
+        window.get("/enter", params={"key": app.state.session.start_key}),
+        window.get("/api/status"),
+        window.get("/api/profiles"),
+        window.post("/api/profiles", json={"name": "home"}),
+        window.post("/api/profiles", json={"name": "home"}),  # refused: exists
+        window.put("/api/profiles/open", json={"name": "missing"}),  # refused: missing
+        window.get("/api/no-such-request"),
+    ]
+    assert [a.status_code for a in answers] == [401, 303, 200, 200, 201, 409, 404, 404]
+    for answer in answers:
+        assert answer.headers["cache-control"] == "no-store", answer.request.url

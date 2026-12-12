@@ -5,7 +5,8 @@ not left to care and memory: several independent safeguards each block a leak on
 so one mistake is not enough.
 
 - **Code:** `engine/household/config.py` (where data lives), `engine/household/secrets.py`
-  (secrets), `engine/household/allowed_hosts.py` (outside connections), `.gitignore`,
+  (secrets), `engine/household/allowed_hosts.py` (outside connections),
+  `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
   `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`
 - **Runs:** before every commit and push on your PC, and on GitHub for every push
   (`.github/workflows/ci.yml`)
@@ -22,6 +23,7 @@ so one mistake is not enough.
 | 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |
 | 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
 | 7 | Outside connections are limited to an allow list, which is empty today | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
+| 8 | Every answer that can hold data is marked "do not store" | A browser, and the window's browser part, keeps a cache of what it loads in its own folder on disk. Figures are never copied into it. See `docs/local-api.md`. | 2.8 |
 
 ## Where your data is
 
