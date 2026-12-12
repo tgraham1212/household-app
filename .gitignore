@@ -1,0 +1,41 @@
+# --- Personal data: never commit (requirement 2.2) -------------------------
+# Profile databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
+# Bank and brokerage statements and exports
+*.csv
+*.ofx
+*.qfx
+*.qif
+*.xlsx
+*.xls
+*.pdf
+# Environment and secret files
+.env*
+*.pem
+*.key
+
+# --- Local tool settings ----------------------------------------------------
+.claude/settings.local.json
+
+# --- Python -----------------------------------------------------------------
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Screen (Node) ----------------------------------------------------------
+node_modules/
+ui/dist/
+*.tsbuildinfo
+
+# --- Editors and operating system -------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

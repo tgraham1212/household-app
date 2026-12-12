@@ -1,0 +1,70 @@
+schema: spec-driven
+
+context:
+
+  Project standards (every change follows these; existing gaps are tracked by the baselines in
+  tests/baselines/, which may only shrink):
+  - Color: colours are defined and adjusted in OKLCH (reference: https://oklch.fyi/). Fix a
+    contrast problem by changing lightness (L) and keeping hue and chroma; derive new colours
+    from existing hues (tools/team_palette.py has the OKLCH helpers). Text needs 4.5:1 and focus
+    rings and chart lines 3:1, in both modes, checked by tests/test_colour_contrast.py, which
+    also makes every new colour token be checked or exempted with a reason.
+  - Calculations: every formula and calculation is documented in Calculations.txt (formula,
+    data sources, dependencies, plain-English description, assumptions and decisions). A
+    change that alters a calculation updates its section in the same change; a new
+    calculation module gets a section and is added to tests/test_calculations_doc.py.
+  - Feature docs: a feature or subsystem whose flow is worth explaining gets docs/<feature>.md,
+    a living document with a generated diagram. The doc opens with what the feature does, then
+    Code, Runs and Tests bullets naming its files; a "## Diagram" section shows
+    images/<feature>/diagram.svg, says how to read it and gives the redraw command; the body
+    answers where the data comes from, where it is stored, how it is calculated (citing
+    Calculations.txt sections as "Calc N") and where it shows on the site; it ends with
+    "## Keeping This Document Current". The diagram is drawn by tools/<feature>_diagram.py
+    (Python writing SVG, never edited by hand), and its wording matches the doc. Each doc is
+    registered in tests/test_feature_docs.py with the code files whose changes must update
+    it; a change that touches one of those files updates the doc and redraws its diagram in
+    the same change. The test fails on a stale diagram, an unregistered doc, or a cited path
+    or Calc section that does not exist. Nomenclature and APA style apply.
+  - Requirements: every requirement follows the requirements standard (NASA Systems
+    Engineering Handbook, Appendix C; the project-standards spec, 10.x; docs/requirements.md).
+    One positive statement with one SHALL (never SHALL NOT), no banned terms (openspec/glossary.md),
+    a unit and tolerance on every value, a one-line **Rationale:** where the reason is not evident.
+    Each heading starts with a hierarchical ID: needs (openspec/specs/needs/spec.md) are 1, 2, 3;
+    a derived requirement is its primary parent's ID plus the next unused number (1.1, 1.1.2).
+    Each requirement carries **Traces to:** (parent IDs, primary first; more than three is
+    reported) and **Verified by:** (Test: `tests/<file>.py::<function>`, Analysis, Inspection
+    with a row in openspec/inspection-checklist.md, Demonstration, or Gap: what would verify it),
+    plus **TBR:** with a target date for anything not yet settled. IDs are never reused
+    (openspec/retired-requirements.md). tests/test_requirements.py enforces this; its baselines
+    may only shrink. Editing a spec means redoing its dated standard review in the inspection
+    checklist and redrawing the diagrams (python -X utf8 tools/requirements_diagram.py).
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

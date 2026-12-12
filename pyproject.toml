@@ -1,0 +1,51 @@
+[project]
+name = "household"
+dynamic = ["version"]
+description = "Read-only home and personal finance app that runs on the owner's PC."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "keyring>=25",
+]
+
+[project.scripts]
+household = "household.launcher:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "engine/household/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["engine/household"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["ui"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = [
+    "S101",  # assert is how pytest tests are written
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S603", "S607", "S108"]
+"tools/**" = ["S603", "S607"]
