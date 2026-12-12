@@ -2,10 +2,10 @@
 
 ## 1. Branch and tools
 
-- [ ] 1.1 Create the branch `desktop-window` from an up-to-date `main` and commit this change's planning files to it; verify `git branch --show-current` prints `desktop-window` and `git status` is clean
-- [ ] 1.2 Confirm the tools from the trial are in place: `rustc --version` and `cargo --version` print 1.100.1 or newer, and the C: drive has at least 6 GB free; verify by the printed versions and free space, and stop to tell the owner if space is short
-- [ ] 1.3 Add `rust-toolchain.toml` at the project root naming the installed Rust version with the `rustfmt` and `clippy` components; verify `cargo fmt --version` and `cargo clippy --version` run from the project folder and report that version
-- [ ] 1.4 Add `window/src-tauri/target/` and `window/src-tauri/gen/` to `.gitignore`; verify `git check-ignore window/src-tauri/target/release/Household.exe` reports it ignored, and that `docs/privacy.md` (which describes `.gitignore`) is still accurate
+- [x] 1.1 Create the branch `desktop-window` from an up-to-date `main` and commit this change's planning files to it; verify `git branch --show-current` prints `desktop-window` and `git status` is clean
+- [x] 1.2 Confirm the tools from the trial are in place: `rustc --version` and `cargo --version` print 1.100.1 or newer, and the C: drive has at least 6 GB free; verify by the printed versions and free space, and stop to tell the owner if space is short
+- [x] 1.3 Add `rust-toolchain.toml` at the project root naming the installed Rust version with the `rustfmt` and `clippy` components; verify `cargo fmt --version` and `cargo clippy --version` run from the project folder and report that version
+- [x] 1.4 Add `window/src-tauri/target/` and `window/src-tauri/gen/` to `.gitignore`; verify `git check-ignore window/src-tauri/target/release/Household.exe` reports it ignored, and that `docs/privacy.md` (which describes `.gitignore`) is still accurate
 
 ## 2. Session key and answer protections (engine)
 
