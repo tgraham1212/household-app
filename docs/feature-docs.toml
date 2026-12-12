@@ -43,6 +43,17 @@ code = [
     "ui/src/api/client.ts",
 ]
 
+[docs."style-guide.md"]
+code = [
+    "ui/src/tokens/tokens.ts",
+    "ui/src/tokens/checks.ts",
+    "ui/src/tokens/generate.ts",
+    "ui/src/tokens/hex.ts",
+    "ui/src/tokens/icon.ts",
+    "ui/scripts/write-tokens.ts",
+    "tools/checks/style.py",
+]
+
 [docs."requirements.md"]
 code = [
     "tools/checks/requirements.py",

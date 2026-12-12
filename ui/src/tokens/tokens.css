@@ -1,0 +1,44 @@
+/* Generated from tokens.ts by `npm run tokens`. Do not edit by hand. */
+:root {
+  --color-surface: oklch(0.165 0.014 165);
+  --color-surface-band: oklch(0.205 0.018 165);
+  --color-surface-selected: oklch(0.29 0.022 120);
+  --color-rule-hair: oklch(0.29 0.018 165);
+  --color-rule-grid: oklch(0.26 0.016 165);
+  --color-rule-axis: oklch(0.44 0.02 165);
+  --color-text: oklch(0.94 0.02 95);
+  --color-text-quiet: oklch(0.76 0.025 130);
+  --color-accent: oklch(0.86 0.085 92);
+  --color-gain: oklch(0.86 0.1 175);
+  --color-loss: oklch(0.7 0.16 32);
+  --color-mark-muted: oklch(0.52 0.025 165);
+  --color-diverge-cool: oklch(0.78 0.1 235);
+  --color-diverge-warm: oklch(0.76 0.13 55);
+  --color-category-1: oklch(0.56 0.106 250.2);
+  --color-category-2: oklch(0.681 0.105 190);
+  --color-category-3: oklch(0.5592 0.1046 69.9);
+  --color-category-4: oklch(0.599 0.105 220);
+  --color-category-5: oklch(0.62 0.105 95);
+  --color-category-6: oklch(0.53 0.105 340);
+  --color-category-7: oklch(0.694 0.105 24.5);
+  --shade-min: 10%;
+  --shade-max: 40%;
+  --font-heading: "Zilla Slab", Georgia, serif;
+  --font-body: "Encode Sans Semi Condensed", system-ui, sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 30px;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 18px;
+  --space-7: 22px;
+  --space-8: 28px;
+  --radius: 0px;
+}

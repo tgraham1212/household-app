@@ -73,7 +73,7 @@ in progress, and fails when a requirement:
 | Feature documents stay current | `docs/feature-docs.toml` | `tests/test_feature_docs.py` |
 | Read-only by construction | `docs/read-only.md` | `tests/test_read_only.py` |
 | Privacy guardrails | `docs/privacy.md` | `tests/test_privacy.py` |
-| Colours are defined in OKLCH with contrast checks | `openspec/config.yaml` | Arrives with the living style guide change |
+| Colours are OKLCH tokens with contrast checks, in one dark theme | `docs/style-guide.md` | `ui/src/tokens/tokens.test.ts`, `tests/test_visual_style.py` |
 
 ## Keeping This Document Current
 

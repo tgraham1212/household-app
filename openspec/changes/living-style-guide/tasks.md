@@ -2,17 +2,17 @@
 
 ## 1. Branch and packages
 
-- [ ] 1.1 Create the branch `living-style-guide` from an up-to-date `main` and commit this change's planning files to it; verify `git branch --show-current` prints `living-style-guide` and `git status` is clean
-- [ ] 1.2 In `ui/`, install `recharts`, `culori`, `@fontsource/zilla-slab` and `@fontsource/encode-sans-semi-condensed`, and as development packages Storybook 11 with its React + Vite setup, its documentation and accessibility add-ons, and the types for `culori`; verify `npm --prefix ui ci`, `npm --prefix ui test` and `npm --prefix ui run build` all exit 0 and the lock file is updated
-- [ ] 1.3 Add `ui/storybook-static/` to `.gitignore`; verify `git check-ignore ui/storybook-static/index.html` reports it ignored, and that `docs/privacy.md` (which describes `.gitignore`) is still accurate
+- [x] 1.1 Create the branch `living-style-guide` from an up-to-date `main` and commit this change's planning files to it; verify `git branch --show-current` prints `living-style-guide` and `git status` is clean
+- [x] 1.2 In `ui/`, install `recharts`, `culori`, `@fontsource/zilla-slab` and `@fontsource/encode-sans-semi-condensed`, and as development packages Storybook 11 with its React + Vite setup, its documentation and accessibility add-ons, and the types for `culori`; verify `npm --prefix ui ci`, `npm --prefix ui test` and `npm --prefix ui run build` all exit 0 and the lock file is updated
+- [x] 1.3 Add `ui/storybook-static/` to `.gitignore`; verify `git check-ignore ui/storybook-static/index.html` reports it ignored, and that `docs/privacy.md` (which describes `.gitignore`) is still accurate
 
 ## 2. Tokens and colour checks
 
-- [ ] 2.1 Write `ui/src/tokens/tokens.ts` with the colours, typefaces, sizes, spacing and pairings of design Decision 2, converting the 7 category colours to OKLCH values that reproduce their hex values; verify a test shows each category token converts back to its listed hex value
-- [ ] 2.2 Write `ui/src/tokens/tokens.test.ts` with the five tests named in requirements 7.2 to 7.6; verify all pass, and that each fails when its token is temporarily changed (a text colour darkened, a category colour pushed outside sRGB, two neighbouring category colours made alike, a ninth category added)
-- [ ] 2.3 Add the `npm run tokens` script that writes `ui/src/tokens/tokens.css` and `ui/public/favicon.svg` from the token list, the helper that returns a token as a hex colour, and a test that the committed files match the list; verify the test passes and fails after a hand edit to `tokens.css`
-- [ ] 2.4 Add `tools/checks/style.py` with the colours-come-from-tokens check and `tests/test_visual_style.py::test_screen_colours_come_from_tokens`, plus a test that runs the check on a broken sample; verify both pass and the sample's finding names the file and line
-- [ ] 2.5 Reword the colour standard in `openspec/config.yaml` per design Decision 3 and update the colour row in `docs/requirements.md`; verify `openspec list --json` prints no parse warning and `uv run pytest tests/test_feature_docs.py` passes
+- [x] 2.1 Write `ui/src/tokens/tokens.ts` with the colours, typefaces, sizes, spacing and pairings of design Decision 2, converting the 7 category colours to OKLCH values that reproduce their hex values; verify a test shows each category token converts back to its listed hex value
+- [x] 2.2 Write `ui/src/tokens/tokens.test.ts` with the five tests named in requirements 7.2 to 7.6; verify all pass, and that each fails when its token is temporarily changed (a text colour darkened, a category colour pushed outside sRGB, two neighbouring category colours made alike, a ninth category added)
+- [x] 2.3 Add the `npm run tokens` script that writes `ui/src/tokens/tokens.css` and `ui/public/favicon.svg` from the token list, the helper that returns a token as a hex colour, and a test that the committed files match the list; verify the test passes and fails after a hand edit to `tokens.css`
+- [x] 2.4 Add `tools/checks/style.py` with the colours-come-from-tokens check and `tests/test_visual_style.py::test_screen_colours_come_from_tokens`, plus a test that runs the check on a broken sample; verify both pass and the sample's finding names the file and line
+- [x] 2.5 Reword the colour standard in `openspec/config.yaml` per design Decision 3 and update the colour row in `docs/requirements.md`; verify `openspec list --json` prints no parse warning and `uv run pytest tests/test_feature_docs.py` passes
 
 ## 3. The catalogue (Storybook)
 

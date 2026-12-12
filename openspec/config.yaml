@@ -23,9 +23,13 @@ context: |
     never floating point.
   - Colour: colours are defined and adjusted in OKLCH (reference: https://oklch.fyi/). Fix a
     contrast problem by changing lightness (L) and keeping hue and chroma; derive new colours
-    from existing hues. Text needs 4.5:1 and focus rings and chart lines 3:1, in light and
-    dark modes. The tokens and the contrast test are delivered by the living-style-guide
-    change; until then no colour is defined in the screen.
+    from existing hues. The app has one theme, dark; tokens are named by the job they do, so a
+    light theme can be added later as a second set of values. Text needs 4.5:1 and chart marks
+    and focus rings 3:1 against every background they are used on. Every colour is a token in
+    ui/src/tokens/tokens.ts, with its uses listed in that file's pairings; screen files state
+    no colour of their own. Checked by ui/src/tokens/tokens.test.ts (contrast, sRGB range,
+    colour blindness) and tests/test_visual_style.py (colours come from tokens).
+    See docs/style-guide.md.
   - Calculations: every formula and calculation is documented in docs/calculations.md as a
     "Calc N" section (module, formula, data sources, plain-English description, assumptions
     and decisions). A change that alters a calculation updates its section in the same change;
