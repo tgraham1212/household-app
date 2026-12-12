@@ -1,0 +1,218 @@
+# visual-style Specification
+
+## Purpose
+
+Defines the app's look and the living style guide that documents it: the named colours and
+type every screen draws on, the contrast and colour-blindness rules those colours must meet,
+how figures are shown, and the core components every later screen is assembled from.
+
+## Requirements
+
+### Requirement: 7.1 Colours come from named tokens
+The screen SHALL take every colour it shows from the style guide's named colour tokens.
+
+**Rationale:** One list of colours can be checked once and changed in one place.
+**Traces to:** 7, 6
+**Verified by:** Test: `tests/test_visual_style.py::test_screen_colours_come_from_tokens`
+
+#### Scenario: A screen file states a colour directly
+- **WHEN** a screen file other than the token list contains a colour value such as `#1a2b3c`
+- **THEN** the automated check fails and names the file and the line
+
+### Requirement: 7.2 Colour tokens are OKLCH values a standard screen can show
+Every colour token SHALL be defined by OKLCH lightness, chroma and hue values that fall inside the sRGB colour range.
+
+**Rationale:** OKLCH lets lightness be adjusted without shifting the hue, and a colour outside sRGB is displayed differently from how it was chosen.
+**Traces to:** 7, 6
+**Verified by:** Test: `ui/src/tokens/tokens.test.ts::every colour token is an OKLCH value inside sRGB`
+
+#### Scenario: A token is too vivid for a standard screen
+- **WHEN** a colour token's chroma places it outside the sRGB range
+- **THEN** the automated check fails and names the token
+
+### Requirement: 7.3 Text is readable on its background
+Every text colour SHALL reach a contrast ratio of at least 4.5:1 against every background colour it is used on.
+
+**Traces to:** 7, 6
+**Verified by:** Test: `ui/src/tokens/tokens.test.ts::text reaches 4.5 to 1 on every background it is used on`
+
+#### Scenario: A text colour is too faint
+- **WHEN** a text colour has a contrast ratio below 4.5:1 against one of its backgrounds
+- **THEN** the automated check fails and names the text colour, the background and the ratio
+
+#### Scenario: Text on a shaded table cell
+- **WHEN** a figure sits on the strongest cell shading the style guide allows
+- **THEN** the figure's contrast ratio against that shading is at least 4.5:1
+
+### Requirement: 7.4 Chart marks and focus rings stand out
+Every chart mark colour and focus ring colour SHALL reach a contrast ratio of at least 3:1 against every background colour it is used on.
+
+**Traces to:** 7, 6
+**Verified by:** Test: `ui/src/tokens/tokens.test.ts::chart marks and focus rings reach 3 to 1`
+
+#### Scenario: A category colour is too dark
+- **WHEN** a category colour has a contrast ratio below 3:1 against the chart background
+- **THEN** the automated check fails and names the colour, the background and the ratio
+
+### Requirement: 7.5 Category colours are a short fixed list
+The style guide SHALL provide at most 8 category colours, given to categories in one fixed order.
+
+**Rationale:** More than 8 colours cannot be told apart reliably, and a fixed order keeps a category's colour the same on every screen.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/tokens/tokens.test.ts::category colours are a fixed list of at most 8`
+
+#### Scenario: The category colours are listed
+- **WHEN** the category colour list is read
+- **THEN** it holds between 1 and 8 colours in a set order
+
+#### Scenario: A category appears on two charts
+- **WHEN** the third category in the order is drawn on two different charts
+- **THEN** it has the same colour on both
+
+### Requirement: 7.6 Category colours work for colour-blind readers
+Each pair of neighbouring category colours SHALL differ by at least 8 units of OKLab colour difference (ΔE × 100) under simulated protanopia, deuteranopia and tritanopia.
+
+**Rationale:** Neighbouring colours sit side by side in stacked charts, where a colour-blind reader must still tell them apart.
+**Traces to:** 7, 6
+**Verified by:** Test: `ui/src/tokens/tokens.test.ts::neighbouring category colours stay apart for colour-blind readers`
+
+#### Scenario: Two neighbours merge for a colour-blind reader
+- **WHEN** two neighbouring category colours differ by fewer than 8 units under one of the 3 simulations
+- **THEN** the automated check fails and names both colours and the simulation
+
+### Requirement: 7.7 Gains and losses are told apart without colour
+Every gain or loss figure SHALL show a plus or minus sign in addition to its colour.
+
+**Rationale:** Colour alone fails for colour-blind readers and in a black-and-white printout.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/components/Change.test.tsx::a gain or loss carries a sign as well as a colour`
+
+#### Scenario: A gain
+- **WHEN** a change of 4.2 percent upward is shown
+- **THEN** the figure reads `+4.2%` in the gain colour
+
+#### Scenario: A loss
+- **WHEN** a change of 4.2 percent downward is shown
+- **THEN** the figure reads `−4.2%` in the loss colour
+
+#### Scenario: No change
+- **WHEN** a change of 0.0 percent is shown
+- **THEN** the figure reads `0.0%` in the ordinary text colour with no sign
+
+### Requirement: 7.8 Figures line up
+The screen SHALL show every monetary figure and percentage in equal-width digits.
+
+**Rationale:** Columns of figures line up digit under digit, so amounts can be compared by eye.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/components/Money.test.tsx::figures use equal-width digits`
+
+#### Scenario: A column of amounts
+- **WHEN** `$1,111.11` and `$8,888.88` are shown one above the other, right-aligned
+- **THEN** each digit of the first sits directly above a digit of the second
+
+### Requirement: 7.9 Totals are set apart
+Every data table SHALL set its total row apart from the rows above it with a double rule.
+
+**Rationale:** The double rule is the bookkeeper's mark for a final total, and shows at a glance which row is a sum.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/components/DataTable.test.tsx::the total row is set apart as a total`
+
+#### Scenario: A table with a total
+- **WHEN** a table of 7 category rows and 1 total row is shown
+- **THEN** the total row is the last row and carries the double rule
+
+#### Scenario: A table without a total
+- **WHEN** a table is shown with no total row
+- **THEN** no row carries the double rule
+
+### Requirement: 7.10 The header says what is open
+The app header SHALL show the app icon, the app name, the name of the open profile and a read-only label.
+
+**Rationale:** The owner can always see which profile's figures are on screen, and that nothing here can move money.
+**Traces to:** 7, 3, 1
+**Verified by:** Test: `ui/src/components/AppHeader.test.tsx::shows icon, name, open profile and read-only label`
+
+#### Scenario: The demo profile is open
+- **WHEN** the header is shown while `demo` is open
+- **THEN** it shows the icon, `Household` and `demo profile, read-only`
+
+#### Scenario: No profile is open
+- **WHEN** the header is shown while no profile is open
+- **THEN** it shows the icon, `Household` and `no profile open, read-only`
+
+### Requirement: 7.11 Navigation has two levels
+The app header SHALL offer navigation in two levels, the app's sections and the views of the current section, marking the current item of each level.
+
+**Rationale:** The same data is viewed several ways; the first level picks the subject and the second picks the way of looking at it.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/components/AppHeader.test.tsx::marks the current section and the current view`
+
+#### Scenario: A view of a section is open
+- **WHEN** the `Year grid` view of the `Spending` section is open
+- **THEN** `Spending` is marked as the current section and `Year grid` as the current view
+
+#### Scenario: The app has no sections yet
+- **WHEN** the header is given 0 sections
+- **THEN** it shows the icon, the name and the profile line with no menu
+
+### Requirement: 7.12 Keyboard focus is visible
+Every link and control SHALL show a visible focus ring when it is reached with the keyboard.
+
+**Rationale:** Someone moving through the screen with the Tab key must be able to see where they are.
+**Traces to:** 7
+**Verified by:** Inspection: row "Keyboard focus ring" in `docs/inspection-checklist.md`.
+
+#### Scenario: Tabbing through the header
+- **WHEN** the owner presses Tab until a menu item is reached
+- **THEN** that item shows a ring in the focus colour
+
+### Requirement: 7.13 Chart series are named in words
+Every chart with 2 or more series SHALL name each series in a legend or a direct label.
+
+**Rationale:** A series identified by colour alone cannot be read by a colour-blind reader.
+**Traces to:** 7
+**Verified by:** Test: `ui/src/charts/charts.test.tsx::every series is named in words`
+
+#### Scenario: A stacked chart of 7 categories
+- **WHEN** a stacked chart of 7 categories is shown
+- **THEN** a legend names all 7 categories beside their colours
+
+#### Scenario: A chart of 1 series
+- **WHEN** a chart of 1 series is shown
+- **THEN** its title names the series and it has no legend
+
+### Requirement: 7.14 Every component is in the living style guide
+Every component of the style guide SHALL have an entry in the living style guide that shows it with invented sample data.
+
+**Rationale:** A component that is missing from the guide cannot be reviewed, and invented data keeps personal figures out of the guide.
+**Traces to:** 7, 2
+**Verified by:** Test: `tests/test_visual_style.py::test_every_component_has_a_catalogue_entry`, `ui/src/stories.test.tsx::every catalogue entry draws without error`
+
+#### Scenario: A component has no entry
+- **WHEN** a component exists with no entry in the living style guide
+- **THEN** the automated check fails and names the component
+
+#### Scenario: The entries are drawn
+- **WHEN** the automated tests draw every entry
+- **THEN** each entry draws with 0 errors
+
+### Requirement: 7.15 The living style guide opens with one command
+The living style guide SHALL open on the owner's PC from one command.
+
+**Traces to:** 7, 5
+**Verified by:** Demonstration: running the style guide command opens the guide in the browser (task 8.3).
+
+#### Scenario: Owner opens the guide
+- **WHEN** the owner runs the style guide command
+- **THEN** the guide opens within 60 seconds and lists the tokens and every component
+
+### Requirement: 7.16 The living style guide stays on this PC
+The living style guide SHALL run on this PC alone, answering on the loopback address (127.0.0.1) and sending 0 usage reports.
+
+**Rationale:** The guide is a development tool; other devices have no reason to reach it and its maker has no need to hear about it.
+**Traces to:** 7, 2
+**Verified by:** Test: `tests/test_visual_style.py::test_catalogue_stays_on_this_pc`
+
+#### Scenario: The guide's settings are checked
+- **WHEN** the guide's start command and settings are checked
+- **THEN** the command names 127.0.0.1 as its address and usage reporting is switched off
