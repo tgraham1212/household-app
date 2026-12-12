@@ -1,0 +1,51 @@
+# Registry of feature documents (requirement 6.4).
+#
+# Every document in docs/ is listed here with the code files it describes.
+# When a change touches one of those files, the document is updated in the
+# same change. tests/test_feature_docs.py fails when a document is missing
+# from this list or names a file that does not exist.
+
+# Documents that are records or references, not descriptions of a feature.
+exempt = ["calculations.md", "inspection-checklist.md"]
+
+[docs."privacy.md"]
+code = [
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "tools/hooks/no_push_to_main.py",
+    "engine/household/config.py",
+    "engine/household/secrets.py",
+    "engine/household/allowed_hosts.py",
+    ".github/workflows/ci.yml",
+]
+
+[docs."read-only.md"]
+code = [
+    "engine/household/sources/base.py",
+    "engine/household/net.py",
+    "engine/household/allowed_hosts.py",
+    "tools/checks/read_only.py",
+]
+
+[docs."profiles.md"]
+code = [
+    "engine/household/profiles.py",
+    "engine/household/storage/__init__.py",
+    "engine/household/storage/migrations/001_initial.sql",
+    "engine/household/demo.py",
+    "tools/seed_demo.py",
+]
+
+[docs."local-api.md"]
+code = [
+    "engine/household/api/__init__.py",
+    "engine/household/launcher.py",
+    "ui/src/api/client.ts",
+]
+
+[docs."requirements.md"]
+code = [
+    "tools/checks/requirements.py",
+    "tools/checks/docs.py",
+    "openspec/config.yaml",
+]

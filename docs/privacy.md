@@ -1,0 +1,71 @@
+# Privacy: Keeping Personal Data Off GitHub
+
+The app's code is stored on GitHub. Your financial data and credentials never are. This is
+not left to care and memory: several independent safeguards each block a leak on their own,
+so one mistake is not enough.
+
+- **Code:** `engine/household/config.py` (where data lives), `engine/household/secrets.py`
+  (secrets), `engine/household/allowed_hosts.py` (outside connections), `.gitignore`,
+  `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`
+- **Runs:** before every commit and push on your PC, and on GitHub for every push
+  (`.github/workflows/ci.yml`)
+- **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`
+
+## The safeguards, from strongest to weakest
+
+| # | Safeguard | What it stops | Requirement |
+|---|---|---|---|
+| 1 | Data lives in `%APPDATA%\HouseholdApp\`, outside the project folder | Version control can only publish files inside the project folder, so it never sees a profile. The app refuses to start if the data folder is set to somewhere inside the project. | 2.1 |
+| 2 | `.gitignore` lists database, statement and export file types | A bank statement or database copied into the project folder by hand is ignored. | 2.2 |
+| 3 | A secret scan (gitleaks) runs before every commit | A pasted token or key is caught before it is recorded, on your PC. | 2.3 |
+| 4 | The same scan runs on GitHub over the full history on every push | Catches a secret if the scan on the PC was skipped. | 2.7 |
+| 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |
+| 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
+| 7 | Outside connections are limited to an allow list, which is empty today | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
+
+## Where your data is
+
+| What | Where |
+|---|---|
+| Profiles (one database file each) | `%APPDATA%\HouseholdApp\profiles\` |
+| Which profile is open | `%APPDATA%\HouseholdApp\settings.json` |
+| Secrets, such as an aggregator token | Windows Credential Manager, under the name `HouseholdApp` |
+
+To see the folder, paste `%APPDATA%\HouseholdApp` into the File Explorer address bar.
+
+Only the synthetic demo profile is ever built from files in this project, and its contents
+are invented.
+
+## Limits you should know about
+
+- **GitHub's own secret scanning, push protection and branch protection** are offered on
+  free personal accounts for public repositories only. This repository must be private, so
+  safeguards 3 and 4 and the push hook below stand in for them.
+- **The checks on your PC can be bypassed** by adding `--no-verify` to a git command. Do not
+  use that flag. Safeguard 4 exists in case it is ever used anyway.
+- **Profile files are not yet encrypted.** That, and backups, arrive in the
+  `profile-protection` change, which must be finished before any real data is imported.
+
+## Pushing straight to main is refused
+
+Changes reach the `main` branch through a pull request whose checks have passed
+(requirement 6.6). A hook on your PC, `tools/hooks/no_push_to_main.py`, refuses a push to
+`main` before it leaves the PC. The one exception is the very first push, which creates
+`main` on GitHub.
+
+## If a secret is ever committed
+
+Treat the secret as exposed from that moment, even though the repository is private.
+
+1. **Revoke it first.** Sign in to the service that issued it and cancel or regenerate it.
+   This is what makes the leaked copy harmless; everything else is tidying up.
+2. Put the new secret in Windows Credential Manager through the app, not in a file.
+3. Ask for the commit to be removed from the repository's history. Removing a file in a
+   later commit is not enough, because the old commit still holds it.
+4. Record what happened in `docs/inspection-checklist.md`.
+
+## Keeping This Document Current
+
+Update this document in the same change as any edit to the files listed under **Code**
+above. The table of safeguards must match the requirements numbered 2.x in the
+`data-privacy` spec.

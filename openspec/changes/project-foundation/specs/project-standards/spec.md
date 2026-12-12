@@ -8,7 +8,7 @@ is checked automatically so the standard holds without relying on memory.
 ## ADDED Requirements
 
 ### Requirement: 6.1 Requirements follow one format
-Every requirement SHALL carry a numbered heading, one statement with one SHALL, a **Traces to:** line and a **Verified by:** line.
+Every requirement SHALL carry a numbered heading, one statement with one normative verb, a **Traces to:** line and a **Verified by:** line.
 
 **Rationale:** A uniform, traceable format shows why each requirement exists and how it is proven. Top-level needs carry no **Traces to:** line.
 **Traces to:** 6
