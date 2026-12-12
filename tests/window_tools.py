@@ -552,10 +552,18 @@ class Running:
             time.sleep(0.05)
 
 
+# WebView2 ignores switches given through the environment when the program that starts
+# it has administrator rights, as every program has on GitHub's machines. There the
+# debugging port is fixed for the whole machine by a Windows setting made in the CI
+# workflow, and this setting tells the tests which port that is.
+FIXED_DEBUGGING_PORT = "HOUSEHOLD_FIXED_DEBUGGING_PORT"
+
+
 def start(exe: Path, data_dir: Path, **settings: str) -> Running:
     """Start the window program with its data, and the browser part's files, in `data_dir`."""
     environment = {k: v for k, v in os.environ.items() if k != "HOUSEHOLD_START_KEY"}
-    debug_port = free_port()
+    fixed = os.environ.get(FIXED_DEBUGGING_PORT)
+    debug_port = int(fixed) if fixed else free_port()
     environment["HOUSEHOLD_DATA_DIR"] = str(data_dir)
     environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={debug_port}"
     environment.update(settings)

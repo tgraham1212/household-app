@@ -86,6 +86,7 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: window/src-tauri
+          cache-on-failure: true   # a failed test does not spoil a finished build
 
       - name: Window code layout
         run: cargo fmt --manifest-path window/src-tauri/Cargo.toml --check
@@ -113,6 +114,19 @@ jobs:
 
       - name: Give the machine a screen large enough for the window
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Let the tests read which page the window shows
+        # The tests read it through the browser part's debugging port. They ask for
+        # the port through the environment, which WebView2 ignores for a program
+        # with administrator rights, as every program has on this machine. So the
+        # port is set the way Microsoft documents for that case: a machine-wide
+        # Windows setting. It exists on this throwaway machine only.
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name 'Household.exe' -Value '--remote-debugging-port=9333'
+          Set-ItemProperty -Path $key -Name '*' -Value '--remote-debugging-port=9333'
+          "HOUSEHOLD_FIXED_DEBUGGING_PORT=9333" >> $env:GITHUB_ENV
 
       - name: Window rules and the real window
         run: uv run pytest tests/test_window_rules.py tests/test_window_e2e.py -rs
