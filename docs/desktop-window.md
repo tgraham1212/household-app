@@ -14,15 +14,17 @@ page inside the window can use nothing on the PC but the engine's local API
   `window/src-tauri/src/engine.rs` (starting, waiting for and stopping the engine),
   `window/src-tauri/src/address.rs` (which addresses the window may show),
   `window/src-tauri/src/requests.rs` (which requests the browser part may make),
+  `window/src-tauri/src/browser.rs` (the switches the browser part is started with),
   `window/src-tauri/src/app_folder.rs` (finding the app on disk),
   `window/src-tauri/src/message.rs` (the messages shown when a start fails),
   `window/src-tauri/Cargo.toml` and `window/src-tauri/tauri.conf.json` (settings),
   `window/package.json` (the build commands), `rust-toolchain.toml` (the Rust version),
-  `tools/checks/window.py` (the rules below)
+  `tools/checks/window.py` (the rules below), `tools/window_shortcut.ps1` (the Start menu
+  entry), `tools/window_watch.py` (the watch for outside connections)
 - **Runs:** on your PC, each time the app is started from the Start menu
-- **Tests:** `tests/test_window_rules.py` (the rules), `tests/test_window_e2e.py` (the real
-  window, with its helpers in `tests/window_tools.py`), and the unit tests inside each Rust
-  file (`cargo test`)
+- **Tests:** `tests/test_window_rules.py` (the rules and the Start menu entry),
+  `tests/test_window_e2e.py` (the real window, with its helpers in `tests/window_tools.py`),
+  and the unit tests inside each Rust file (`cargo test`)
 
 ## What happens at a start
 
@@ -38,6 +40,7 @@ page inside the window can use nothing on the PC but the engine's local API
    |        (the key is passed in the environment, not on the command line)
    |  7. Wait until the engine accepts a connection (limit 15 seconds)
    |  8. Open the window on  http://127.0.0.1:PORT/enter?key=KEY
+   |        the browser part is started with its own connections switched off
    |        the engine swaps the key for a session and sends the window on to the screen
    |  9. Watch the engine; if it stops, say so and end
    v
@@ -106,6 +109,31 @@ Each test was also run against a copy of the program with one protection taken a
 | The request filter | The window stayed, but 2 requests arrived elsewhere; the test failed. |
 | A permission file added | The page changed the window's title and read the app version; the test and the rule check both failed, the check naming the file. |
 | The new-window rule | No window opened and the test passed: Tauri refuses new windows by default when a program gives no rule. The rule is kept so that the behaviour is the program's own choice and does not rest on a default. |
+
+## The Start menu entry
+
+```powershell
+npm --prefix window run shortcut                 # add Household to the Start menu
+npm --prefix window run shortcut -- -Desktop     # and put an icon on the desktop
+npm --prefix window run shortcut -- -Remove      # take both away again
+```
+
+The command runs `tools/window_shortcut.ps1`. The entry is an ordinary Windows shortcut
+file named `Household`, in your own Start menu folder
+(`%APPDATA%\Microsoft\Windows\Start Menu\Programs\`). It points at the built window
+program inside the project folder and carries the house icon (requirement 5.12).
+
+- Nothing is written to the Windows registry and no administrator rights are needed.
+- The window program must be built first; without it the command says so and creates
+  nothing.
+- Run the command again after moving or renaming the project folder, because the
+  shortcut holds the full path of the program.
+- Removing the entry deletes the shortcut files only. Your profiles and settings stay.
+- To pin the app to the taskbar, start it, right-click its taskbar button and choose
+  "Pin to taskbar".
+
+`tests/test_window_rules.py` makes the entry in a throwaway folder, reads back where it
+points, and removes it again; your real Start menu is not touched by the tests.
 
 ## One copy at a time
 
@@ -178,6 +206,144 @@ shows. That takes a program already running under your Windows account, which ca
 profile files directly. The window does not defend against such a program, and neither does
 any other part of the app.
 
+## Connections to other computers
+
+The app has no need to contact any other computer, and requirement 2.10 says the running
+window opens no connection to one. The window program's own code cannot (the rules below).
+The browser part is another matter: WebView2 is a full browser made by Microsoft, and left
+to itself it contacts Microsoft whenever it starts. This section records what it was found
+to do, how each connection was stopped, and what is still not known.
+
+### What the browser part did on its own
+
+Found on 2026-12-12 with WebView2 version 158.0.4370.61, by watching the window program
+before any switch was added. Over 5 starts that shared one folder, each watched for 75
+seconds, it made 12 connections to other computers, of three kinds:
+
+| When | Made by | To | What it is | What it carries |
+|---|---|---|---|---|
+| About 1 second after a first-ever start, and after some later starts (3 of 5) | The browser part's network program | `config.edge.skype.com` | Microsoft Edge's configuration service. The browser part fetches settings that Microsoft can change from afar. | The browser part's version, the Windows version, the kind of PC (desktop, 64-bit), an identifier made for this copy of the browser part's files, and its install date. The field for a user was empty. Nothing of the app's. |
+| 3 to 4 seconds after every everyday start (4 of 4) | The browser part's main program | Microsoft's servers for Outlook and Office (addresses beginning 52.96, 52.97, 40.97, 40.99 and 40.104) | Microsoft's sign-in library, `oneauth.dll`, which the main program loads at that moment. | Not known. The connection is encrypted and is not made through the browser's ordinary network code, so the browser's own log does not show it. |
+| 61 seconds after every start (5 of 5) | The browser part's network program | `edge.microsoft.com/componentupdater` | Microsoft Edge's component updater, asking whether the browser's built-in lists have newer versions. | A list of those built-in parts and their versions. |
+
+A first-ever start is one where the browser part's folder does not exist yet. An everyday
+start is any later one, provided the start before it ran for more than about 10 seconds; by
+then the browser part has saved the state that makes the next start load the sign-in
+library. That is why the exploratory trial saw the second kind of connection at 7 starts of
+7, and why short test starts did not show it.
+
+The browser part also searched the local network for a proxy (a look-up of the name `wpad`)
+and opened sockets for name look-ups.
+
+**How each was named.** The first and third are named in full by the browser part's own
+network log (`--net-log` in the watch tool). The second is not in that log. It was tied to
+the sign-in library three ways: the servers at those addresses present a certificate for
+`outlook.com`, `*.office.com` and `substrate.office.com`; those names resolve to the same
+group of addresses; and `oneauth.dll` is loaded in the main program at exactly the starts
+that make the connection, and absent at those that do not. The browser part's folder held no
+account name afterwards: the sign-in fields in its settings were empty.
+
+**What is not known.** Which of those Microsoft site names the sign-in library asked for,
+and what it sent. Finding out would need Windows' network tracing, which needs administrator
+rights. It was not pursued, because the connection is stopped and the test below keeps
+watch for it.
+
+### What stops them
+
+The window program starts the browser part with five switches
+(`window/src-tauri/src/browser.rs`):
+
+| Switch | What it stops |
+|---|---|
+| `--disable-features=...,msOneAuthWAM,msForceOneAuthWAM` | The sign-in library is not loaded, so its connection is not made. Both features must be off; either one alone leaves it on. The first three features in the list are the ones Tauri switches off by default (the small menu Edge shows over selected text, in pages and in PDFs, and Microsoft's SmartScreen check of pages), repeated because giving any switch replaces Tauri's defaults. |
+| `--disable-background-networking` | The request to the configuration service. |
+| `--disable-component-update` | The component updater. |
+| `--no-proxy-server` | The search of the local network for a proxy. |
+| `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"` | Everything else that goes through the browser's network code: no site name can be turned into an address, so nothing can be reached by name. The engine is reached by its number. |
+
+With them, the watch shows **0 connections to other computers** over 5 starts of 75
+seconds on one folder, and the browser part's own network log names no address but the
+engine's.
+
+One line of that log needs a word. At each start the browser part asks Windows whether
+an address of Microsoft's on the newer kind of internet address (IPv6) could be reached.
+It does this by preparing a socket of the kind used for single messages, which sends
+nothing; on this PC Windows answered "unreachable". The watch shows nothing for it.
+
+### What was tried
+
+Each attempt was judged by the watch. An attempt that still showed a connection within its
+first 3 starts was stopped there; the one that worked was then watched over 5 full starts.
+
+| Attempt | Watched | Outside connections | What it showed |
+|---|---|---|---|
+| Nothing changed, a new folder for every start | 5 starts of 60 s | 5 | The configuration service at every start. The sign-in library does not show, because no start is an everyday start. |
+| Nothing changed, one folder | 5 starts of 75 s | 12 | All three kinds, as in the table above. |
+| The browser part's private mode | 3 starts of 16 s | 3 | No effect: the configuration service at start 1, the sign-in library at starts 2 and 3. Not kept. |
+| Feature `msImplicitSignin` off | 3 starts of 12 s | 3 | No effect. |
+| `--allow-browser-signin=false` | 3 starts of 12 s | 3 | No effect. |
+| Eight sign-in features off, `msOneAuthWAM` among them | 3 starts of 12 s | 3 | No effect. |
+| Feature `msLazyLoadOneAuthInWebView` on, with and without `msLoadOneAuthInBackground` off | 3 starts of 16 s, twice | 3 and 3 | No effect: the library still loads. |
+| `msOneAuthWAM` off alone; `msOneAuthWAMOnWCOS` off alone; `msForceOneAuthWAM` off alone | 3 starts of 16 s each | 3, 4, 3 | No effect. |
+| `msOneAuthWAM` and `msOneAuthWAMOnWCOS` off; `msOneAuthWAMOnWCOS` and `msForceOneAuthWAM` off | 3 starts of 16 s each | 3 and 3 | No effect. |
+| `msOneAuthWAM` and `msForceOneAuthWAM` off: once as a pair, twice with `msOneAuthWAMOnWCOS` off as well | 3 starts of 16 s, three times | 1, 1 and 1 | **The sign-in library is not loaded and its connection is gone.** The one left each time is the configuration service at start 1. |
+| `--disable-background-networking` | 3 starts of 12 s | 2 | The configuration service is gone. The sign-in library is not affected. |
+| `--host-resolver-rules` as above | 2 starts of 30 s, new folders | 0 | The configuration service is gone. |
+| `--no-proxy-server` | 2 starts of 30 s, new folders | 2 | The configuration service still connects; this switch is for the proxy search. |
+| A request from outside the program to switch the sign-in features back on (through the setting the tests use for extra switches) | 3 starts of 20 s, twice | 0 and 0 | The built-in switches held. |
+| All five switches, built into the window program | 5 starts of 75 s, one folder | **0** | None, and no sockets for single messages either. |
+
+### What the switches cost
+
+- **Microsoft can no longer adjust this copy of the browser part from afar.** The
+  configuration service is also how Microsoft switches off a faulty feature quickly. The
+  window shows only the engine's own pages, so the risk that matters is small. Updates to
+  WebView2 itself are not affected: Windows installs those through its own update service,
+  which the app neither starts nor stops.
+- **The browser's built-in lists are not refreshed** by this copy. They serve browsing the
+  web, which the window cannot do.
+- **Nothing in the window can sign in to a Microsoft account**, and no site name works in
+  it. The app uses neither.
+
+### Limits
+
+- **The switches are not promised by Microsoft.** Its documentation says browser switches
+  may be removed or changed at any time, and the feature names are internal ones. WebView2
+  updates itself, so a later version could rename a switch or add a connection. That is
+  what the test is for: it would fail. After an update of WebView2, a run of the tests or
+  of the watch shows where things stand.
+- **The watch sees what the window program starts**, for as long as it watches. It does
+  not see Windows services that those programs might ask to do something, and it does not
+  see what happens after it stops watching. One everyday start was watched for 10 minutes
+  (2026-12-12): 0 connections.
+- **A connection shorter than a twentieth of a second can be missed.** The watch asks
+  Windows for the list of open connections about 20 times a second. Encrypted connections
+  last far longer than that.
+- **Single messages (UDP) are listed, not judged.** Windows records which program opened a
+  socket for them but not where the messages went. With the switches in place the watch
+  lists none.
+
+### The watch tool
+
+```powershell
+uv run python -m tools.window_watch                   # 5 starts of 60 seconds on one folder
+uv run python -m tools.window_watch --seconds 75      # watch each start for longer
+uv run python -m tools.window_watch --fresh-folder    # a new folder for every start
+```
+
+It starts the built window program on the demo profile in a throwaway folder, lists every
+connection to another computer with the program that made it and the moment, and ends with
+a non-zero code when there was one. Close the app first. Two options help when it finds
+something: `--net-log FILE` has the browser part write its own network log, which names
+sites in full, and `--browser-arguments="..."` adds switches for one run.
+
+The same watch is the automated test of requirement 2.10,
+`tests/test_window_e2e.py::test_running_window_makes_no_outside_connection`: a first-ever
+start and then an everyday start, each watched for 75 seconds. It is the slowest test in
+the project, two and a half minutes. It was also run once against a copy of the program
+with the switches taken out (2026-12-12): it failed, naming the configuration service 1.0
+second after the start and the updater at 61.1 seconds.
+
 ## Building it
 
 The window program is built on your PC from the files in `window/`. It needs Rust and
@@ -231,7 +397,7 @@ on a copy broken on purpose (`tests/test_window_rules.py`).
   using them.
 - **The rules cover the window program's own code, not WebView2.** WebView2 is a full
   browser made by Microsoft and decides for itself what it connects to. That is a separate
-  requirement (2.10).
+  requirement (2.10), covered under "Connections to other computers" above.
 
 ## The list of built-in packages
 
@@ -264,4 +430,5 @@ with the committed list, so the list cannot be edited by hand unnoticed.
 ## Keeping This Document Current
 
 Update this document in the same change as any edit to the files listed under **Code**
-above. The table of rules must match what `tools/checks/window.py` checks.
+above. The table of rules must match what `tools/checks/window.py` checks, and the table
+of switches must match `window/src-tauri/src/browser.rs`.

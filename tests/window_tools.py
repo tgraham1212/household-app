@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import ipaddress
 import json
 import os
 import socket
@@ -162,18 +163,18 @@ def app_is_open() -> bool:
 # -- what is listening ---------------------------------------------------------
 
 
-class _Listener4(ctypes.Structure):
+class _Tcp4(ctypes.Structure):
     _fields_ = [
         ("state", wintypes.DWORD),
         ("local_address", ctypes.c_ubyte * 4),
         ("local_port", wintypes.DWORD),
-        ("remote_address", wintypes.DWORD),
+        ("remote_address", ctypes.c_ubyte * 4),
         ("remote_port", wintypes.DWORD),
         ("pid", wintypes.DWORD),
     ]
 
 
-class _Listener6(ctypes.Structure):
+class _Tcp6(ctypes.Structure):
     _fields_ = [
         ("local_address", ctypes.c_ubyte * 16),
         ("local_scope", wintypes.DWORD),
@@ -186,27 +187,104 @@ class _Listener6(ctypes.Structure):
     ]
 
 
+class _Udp4(ctypes.Structure):
+    _fields_ = [
+        ("local_address", ctypes.c_ubyte * 4),
+        ("local_port", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+    ]
+
+
+class _Udp6(ctypes.Structure):
+    _fields_ = [
+        ("local_address", ctypes.c_ubyte * 16),
+        ("local_scope", wintypes.DWORD),
+        ("local_port", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+    ]
+
+
+_LISTENING, _EVERY_CONNECTION, _UDP_BY_PROGRAM = 3, 5, 1
+
+
+def _rows(read, kind: int, row_types):
+    """Rows of one of Windows' network tables, as (address family, row) pairs."""
+    for family, row_type in zip((socket.AF_INET, socket.AF_INET6), row_types, strict=True):
+        size = wintypes.DWORD(0)
+        read(None, ctypes.byref(size), False, family, kind, 0)
+        table = ctypes.create_string_buffer(size.value + 8192)
+        size = wintypes.DWORD(len(table))
+        failed = read(table, ctypes.byref(size), False, family, kind, 0)
+        assert not failed, f"Windows would not list its network table (code {failed})"
+        count = struct.unpack_from("<L", table)[0]
+        for row in (row_type * count).from_buffer(table, 4):
+            yield family, row
+
+
+def _port(raw: int) -> int:
+    return socket.ntohs(raw & 0xFFFF)
+
+
 def listeners(pids) -> list[tuple[str, int]]:
     """The (address, port) pairs that the given programs are listening on."""
     wanted, found = set(pids), []
-    for family, row_type in ((socket.AF_INET, _Listener4), (socket.AF_INET6, _Listener6)):
-        size = wintypes.DWORD(0)
-        owner_pid_listener = 3
-        _iphlpapi.GetExtendedTcpTable(
-            None, ctypes.byref(size), False, family, owner_pid_listener, 0
-        )
-        table = ctypes.create_string_buffer(size.value + 4096)
-        size = wintypes.DWORD(len(table))
-        failed = _iphlpapi.GetExtendedTcpTable(
-            table, ctypes.byref(size), False, family, owner_pid_listener, 0
-        )
-        assert not failed, f"Windows would not list what is listening (code {failed})"
-        count = struct.unpack_from("<L", table)[0]
-        for row in (row_type * count).from_buffer(table, 4):
-            if row.pid in wanted:
-                address = socket.inet_ntop(family, bytes(row.local_address))
-                found.append((address, socket.ntohs(row.local_port & 0xFFFF)))
+    for family, row in _rows(_iphlpapi.GetExtendedTcpTable, _LISTENING, (_Tcp4, _Tcp6)):
+        if row.pid in wanted:
+            address = socket.inet_ntop(family, bytes(row.local_address))
+            found.append((address, _port(row.local_port)))
     return sorted(found)
+
+
+def is_outside(address: str) -> bool:
+    """True for an address that is not this PC itself."""
+    parsed = ipaddress.ip_address(address)
+    inner = getattr(parsed, "ipv4_mapped", None) or parsed
+    return not (inner.is_loopback or inner.is_unspecified)
+
+
+def outside_connections(pids) -> set[tuple[int, str, int]]:
+    """Connections the given programs have to other computers: (program id, address, port)."""
+    wanted, found = set(pids), set()
+    for family, row in _rows(_iphlpapi.GetExtendedTcpTable, _EVERY_CONNECTION, (_Tcp4, _Tcp6)):
+        if row.pid in wanted:
+            address = socket.inet_ntop(family, bytes(row.remote_address))
+            if is_outside(address):
+                found.add((row.pid, address, _port(row.remote_port)))
+    return found
+
+
+def message_sockets(pids) -> set[tuple[int, str, int]]:
+    """Sockets the given programs hold for single messages (UDP): (program id, address, port).
+
+    Windows does not record where such messages go, so these are listed as
+    they are: the address and port on this PC that the program opened.
+    """
+    wanted, found = set(pids), set()
+    for family, row in _rows(_iphlpapi.GetExtendedUdpTable, _UDP_BY_PROGRAM, (_Udp4, _Udp6)):
+        if row.pid in wanted:
+            address = socket.inet_ntop(family, bytes(row.local_address))
+            found.add((row.pid, address, _port(row.local_port)))
+    return found
+
+
+def watch(running: Running, seconds: float) -> dict:
+    """Watch one start of the window program for connections to other computers.
+
+    Looks about 20 times a second at every program the window program has
+    started. A connection that opens and closes between two looks is missed;
+    the encrypted connections a browser makes last far longer than that.
+    """
+    began = time.monotonic()
+    names: dict[int, str] = {running.pid: PROGRAM}
+    connections: dict[tuple[int, str, int], float] = {}
+    sockets: set[tuple[int, str, int]] = set()
+    while time.monotonic() - began < seconds and running.process.poll() is None:
+        names.update(running.started())
+        for found in outside_connections(names):
+            connections.setdefault(found, round(time.monotonic() - began, 1))
+        sockets |= message_sockets(names)
+        time.sleep(0.05)
+    return {"programs": names, "connections": connections, "message_sockets": sockets}
 
 
 # -- windows -------------------------------------------------------------------
@@ -426,9 +504,15 @@ class Running:
 
     def end(self) -> None:
         """Make sure this start is over. Windows ends everything it started with it."""
+        family = self.started()
         if self.process.poll() is None:
             self.process.kill()
         self.process.wait(timeout=10)
+        # Give Windows a moment to end what the program started, so that the
+        # files they held open can be removed.
+        end = time.monotonic() + 5
+        while still_running(family) and time.monotonic() < end:
+            time.sleep(0.05)
 
 
 def start(exe: Path, data_dir: Path, **settings: str) -> Running:

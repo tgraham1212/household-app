@@ -87,6 +87,7 @@ code = [
     "window/src-tauri/src/engine.rs",
     "window/src-tauri/src/address.rs",
     "window/src-tauri/src/requests.rs",
+    "window/src-tauri/src/browser.rs",
     "window/src-tauri/src/app_folder.rs",
     "window/src-tauri/src/message.rs",
     "window/src-tauri/Cargo.toml",
@@ -95,4 +96,6 @@ code = [
     "window/scripts/keep-windows-icons.mjs",
     "rust-toolchain.toml",
     "tools/checks/window.py",
+    "tools/window_shortcut.ps1",
+    "tools/window_watch.py",
 ]

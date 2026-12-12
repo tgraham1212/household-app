@@ -49,10 +49,10 @@
 
 ## 7. The outside connection
 
-- [ ] 7.1 Write `tools/window_watch.ps1` (design Decision 14, step 1) and register it under `docs/desktop-window.md`; verify that over 5 starts of the real window program it lists each outside connection with the program that made it
-- [ ] 7.2 Name the connection (step 2): which WebView2 program makes it, and the site name from the browser part's network log; if the log does not show it, ask the owner before running any tool that needs administrator rights; verify the findings (what was seen, how, and what remains unknown) are written into `docs/desktop-window.md`
-- [ ] 7.3 Try to stop it (step 3): private mode first, then the switch or setting for what 7.2 named, each judged by the watch over 5 starts, with every attempt and its result recorded; verify the record lists each attempt and the count of outside connections it left
-- [ ] 7.4 Close the gap (step 4). If stopped: build the setting in, and replace the gap on requirement 2.10 with its real verification. If not: put the facts and the three options to the owner, and apply the owner's decision to requirement 2.10 and to the limits in `docs/privacy.md`. Verify requirement 2.10 no longer carries an open TBR, `docs/privacy.md` states the outcome, and `openspec validate desktop-window --strict` and `uv run pytest tests/test_requirements.py` report nothing about 2.10
+- [x] 7.1 Write `tools/window_watch.py` (design Decision 14, step 1) and register it under `docs/desktop-window.md`; verify that over 5 starts of the real window program it lists each outside connection with the program that made it
+- [x] 7.2 Name the connection (step 2): which WebView2 program makes it, and the site name from the browser part's network log; if the log does not show it, ask the owner before running any tool that needs administrator rights; verify the findings (what was seen, how, and what remains unknown) are written into `docs/desktop-window.md`
+- [x] 7.3 Try to stop it (step 3): private mode first, then the switch or setting for what 7.2 named, each judged by the watch over 5 starts, with every attempt and its result recorded; verify the record lists each attempt and the count of outside connections it left
+- [x] 7.4 Close the gap (step 4). If stopped: build the setting in, and replace the gap on requirement 2.10 with its real verification. If not: put the facts and the three options to the owner, and apply the owner's decision to requirement 2.10 and to the limits in `docs/privacy.md`. Verify requirement 2.10 no longer carries an open TBR, `docs/privacy.md` states the outcome, and `openspec validate desktop-window --strict` and `uv run pytest tests/test_requirements.py` report nothing about 2.10
 
 ## 8. The Start menu entry and the owner's use
 

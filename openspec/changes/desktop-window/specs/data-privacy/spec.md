@@ -41,9 +41,12 @@ The running window SHALL open 0 network connections to addresses outside the PC.
 
 **Rationale:** A connection the window makes on its own counts against need 2, whatever it carries.
 **Traces to:** 2, 5
-**Verified by:** Gap: a 60-second watch of every program the window starts shows 0 outside connections.
-**TBR:** In the trial the Microsoft WebView2 component made 1 outside connection per start; task group 7 stops it or brings the choice to the owner. Target 2027-01-31.
+**Verified by:** Test: `tests/test_window_e2e.py::test_running_window_makes_no_outside_connection`
 
-#### Scenario: The window is watched from its start
-- **WHEN** the app is started and every program the window program starts is watched for 60 seconds
+#### Scenario: A first-ever start is watched
+- **WHEN** the app is started with no files kept from an earlier start, and every program the window program starts is watched for 75 seconds
+- **THEN** 0 connections are opened to any address other than 127.0.0.1
+
+#### Scenario: An everyday start is watched
+- **WHEN** the app is started again with the files the first start left, and every program the window program starts is watched for 75 seconds
 - **THEN** 0 connections are opened to any address other than 127.0.0.1

@@ -1,4 +1,4 @@
-"""Tests of the real window: requirements 5.11 and 5.13 to 5.18.
+"""Tests of the real window: requirements 2.10, 5.11 and 5.13 to 5.18.
 
 These start the built window program (window/src-tauri/target/release/Household.exe),
 so windows open on the screen for a few seconds while they run. They are
@@ -341,3 +341,32 @@ def test_page_calls_to_the_pc_are_refused(probe):
         "msedgewebview2.exe",
         "conhost.exe",
     }
+
+
+# -- requirement 2.10 ----------------------------------------------------------
+
+# The latest connection the browser part was found to make on its own came 61
+# seconds after a start (docs/desktop-window.md), so each start is watched past that.
+WATCHED_FOR = 75
+
+
+def test_running_window_makes_no_outside_connection(start):
+    """A first-ever start and then an everyday start, each watched from its beginning.
+
+    The browser part behaves differently once the folder it keeps its files in
+    exists, so both kinds of start are watched. This test takes two and a half
+    minutes.
+    """
+    for kind in ("first-ever", "everyday"):
+        # An ordinary start, without the debugging port the other tests open.
+        running = start(WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="")
+        seen = tools.watch(running, WATCHED_FOR)
+        assert running.process.poll() is None, f"the {kind} start ended while it was watched"
+        running.end()
+
+        connections = [
+            f"{seen['programs'].get(pid, '?')} to {address} port {port}, {when} s after the start"
+            for (pid, address, port), when in seen["connections"].items()
+        ]
+        assert connections == [], f"the {kind} start connected to other computers: {connections}"
+        assert "msedgewebview2.exe" in seen["programs"].values(), "the browser part was watched"

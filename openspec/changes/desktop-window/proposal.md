@@ -78,7 +78,7 @@ a tray icon, a second window, real feature screens, and any real data.
   `tests/test_window_rules.py` (project-standard checks on the window program's code),
   `tests/test_window_e2e.py` with a stand-in engine under `tests/` (tests that run the real
   window), `tools/window_shortcut.ps1` (creates and removes the Start menu entry),
-  `tools/window_watch.ps1` (lists any outside connection the running window makes),
+  `tools/window_watch.py` (lists any outside connection the running window makes),
   `rust-toolchain.toml` (pins the Rust version), `docs/desktop-window.md`.
 - **Changed files:** `engine/household/api/__init__.py` (session key, "do not store",
   page rules), `engine/household/launcher.py` (takes or makes the key; the developer route

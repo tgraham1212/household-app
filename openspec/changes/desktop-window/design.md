@@ -77,7 +77,7 @@ window/
     tauri.conf.json       name, identifier, icon; no windows listed (the code opens the one window)
     build.rs
     icons/                made from the house drawing
-    src/                  six small Rust files
+    src/                  seven small Rust files
 rust-toolchain.toml       at the project root: the exact Rust version, with rustfmt and clippy
 ```
 
@@ -354,7 +354,7 @@ Requirement 2.10 records this as a gap with a date.
 
 The work, in order:
 
-1. **Reproduce** with the real window program and `tools/window_watch.ps1`, a kept version
+1. **Reproduce** with the real window program and `tools/window_watch.py`, a kept version
    of the trial's watch: it lists every outside connection made by the programs the window
    starts over 60 seconds, and which of them made it.
 2. **Name it.** Start the browser part with its own network log switched on and look for the
@@ -376,11 +376,15 @@ The work, in order:
 A browser tab has the browser's own background traffic too, so this is probably not new
 exposure; but in a window of our own it is ours to account for.
 
+*Outcome (2026-12-12): stopped.* The watch found three kinds of connection, not one: Microsoft Edge's configuration service about a second after a first start, the browser's component updater 61 seconds after every start, and the trial's connection, which is Microsoft's sign-in library (`oneauth.dll`) loading in the browser part's main program at every everyday start and connecting to Microsoft's Outlook and Office servers. That library does not use the browser's network code, which is why the trial's four attempts could not touch it. It is kept from loading by switching off two of the browser part's features together (`msOneAuthWAM` and `msForceOneAuthWAM`); the other two connections are stopped by ordinary switches, and a rule that lets no site name resolve backs them up. Private mode had no effect and is not used. The switches live in a seventh source file, `browser.rs`; they are added to Tauri's default features, as Decision 6 requires, and Tauri's switch for playing sound without a click is left out because the screen has no sound. Requirement 2.10 is now verified by a test that watches a first-ever and an everyday start for 75 seconds each (60 would miss the updater), and its scenario is reworded to say so. What the sign-in library sent, and to which of Microsoft's site names, was not found out: that needs administrator tools, and the connection is gone. The full record of attempts is in `docs/desktop-window.md`.
+
+*Changed while building:* the watch is `tools/window_watch.py`, in Python and not PowerShell, so that the test of requirement 2.10 runs the same code as the tool.
+
 ### 15. Documents
 
 - New `docs/desktop-window.md`, registered in `docs/feature-docs.toml` with the window
   program's source files, its settings, `tools/checks/window.py`, `tools/window_shortcut.ps1`
-  and `tools/window_watch.ps1`: what the window program does, the start-up sequence, what the
+  and `tools/window_watch.py`: what the window program does, the start-up sequence, what the
   window allows, where it keeps files, how to build it, how to add a package to it, what to
   do when a start fails.
 - `docs/local-api.md`: the session key and `/enter`; the address is no longer always port

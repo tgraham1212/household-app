@@ -10,6 +10,7 @@
 
 mod address;
 mod app_folder;
+mod browser;
 mod engine;
 mod message;
 mod requests;
@@ -70,6 +71,8 @@ fn open(app: &mut tauri::App) -> Result<(), Problem> {
         // Hidden until it has been put where it was last left and its request
         // rule is in place; shown below.
         .visible(false)
+        // The browser part makes no connection of its own (requirement 2.10).
+        .additional_browser_args(&browser::switches())
         // The window shows this start's engine and nothing else (requirement 5.15).
         .on_navigation(move |url| address::is_engine_address(url, port))
         .on_new_window(|_url, _features| NewWindowResponse::Deny);

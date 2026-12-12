@@ -64,7 +64,10 @@ context: |
     window/packages.txt (every package built into the Windows program, made by
     `uv run python -m tools.checks.window --write`) holds no networking library. Rust code
     passes `cargo fmt --check` and `cargo clippy` with warnings as errors. Checked by
-    tests/test_window_rules.py. See docs/desktop-window.md.
+    tests/test_window_rules.py. The browser part (Microsoft's WebView2) is started with
+    the switches in window/src-tauri/src/browser.rs, so that it makes no connection of
+    its own to another computer; tests/test_window_e2e.py watches real starts for one.
+    See docs/desktop-window.md.
   - Workflow: one branch and one pull request per change; main is never pushed to directly;
     CI (.github/workflows/ci.yml) must be green before merging.
 

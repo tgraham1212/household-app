@@ -24,6 +24,8 @@ so one mistake is not enough.
 | 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
 | 7 | Outside connections are limited to an allow list, which is empty today | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
 | 8 | Every answer that can hold data is marked "do not store" | A browser, and the window's browser part, keeps a cache of what it loads in its own folder on disk. Figures are never copied into it. See `docs/local-api.md`. | 2.8 |
+| 9 | The window program holds no networking library, and its own code connects to this PC only | The program that starts the engine and shows the screen has no means to send anything to another computer. See `docs/desktop-window.md`. | 2.9 |
+| 10 | The window's browser part is started with its own connections to Microsoft switched off, and a test watches real starts for any connection | Left to itself, Microsoft's WebView2 contacts Microsoft at every start (a configuration service, a sign-in library, an updater). In the window it makes no connection to another computer. See "Connections to other computers" in `docs/desktop-window.md`. | 2.10 |
 
 ## Where your data is
 
@@ -47,6 +49,11 @@ are invented.
   safeguards 3 and 4 and the push hook below stand in for them.
 - **The checks on your PC can be bypassed** by adding `--no-verify` to a git command. Do not
   use that flag. Safeguard 4 exists in case it is ever used anyway.
+- **The window's browser part is Microsoft's, not the app's.** Its connections are
+  switched off with settings Microsoft does not promise to keep, and WebView2 updates
+  itself. Safeguard 10's test would fail if a connection came back; it is run with the
+  other tests and on GitHub. What was found, what stops it and what is still unknown
+  are in `docs/desktop-window.md`.
 - **Profile files are not yet encrypted.** That, and backups, arrive in the
   `profile-protection` change, which must be finished before any real data is imported.
 
