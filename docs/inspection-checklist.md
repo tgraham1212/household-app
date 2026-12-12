@@ -12,8 +12,8 @@ Re-check a row whenever the thing it covers changes.
 | Row | Requirement | How to check | Last checked | Result |
 |---|---|---|---|---|
 | GitHub repository visibility | 2.4 | `gh repo view --json visibility` reports `PRIVATE` | 2026-12-11 | Passed: visibility is PRIVATE |
-| CI secret scan | 2.7 | The "Secret scan" job is green on the latest pull request | 2026-12-11 | Passed: green on pull request 1, full history scanned |
-| CI run on pull request | 6.5 | The "Checks" job is green on the latest pull request | 2026-12-11 | Passed: green on pull request 1 (code style, screen tests and build, 61 engine tests) |
+| CI secret scan | 2.7 | The "Secret scan" job is green on the latest pull request | 2026-12-12 | Passed: green on pull request 3, full history scanned |
+| CI run on pull request | 6.5 | The "Checks" job is green on the latest pull request | 2026-12-12 | Passed: green on pull request 3 (code style, screen tests, screen build, style guide build, engine tests) |
 | Keyboard focus ring | 7.12 | In the living style guide, open the AppHeader entry "Spending, Year grid" and press Tab through its section tabs, its views and the month stepper's buttons; each shows a ring in the accent colour | 2026-12-12 | Passed: Tab was pressed through the entry in Edge. All 5 section tabs, all 5 views and the stepper's "Previous month" button showed a solid 2-pixel ring in the accent colour, 2 pixels clear of the control; "Next month" is switched off in that entry and was skipped, as it should be. In the MonthStepper entry both buttons showed the same ring. |
 
 ## Demonstrations

@@ -64,7 +64,7 @@
 
 - [x] 9.1 Run `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run build-storybook`; verify all exit 0, including the named-test-exists check for every requirement of this change
 - [ ] 9.2 With the PC's network disconnected, start the app with `uv run household` and open the built screen; verify it appears in its typefaces with its icon (requirement 5.7, second scenario)
-- [ ] 9.3 Run `openspec validate living-style-guide --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" row of `docs/inspection-checklist.md`
+- [x] 9.3 Run `openspec validate living-style-guide --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" row of `docs/inspection-checklist.md`
 
 ## Workflow follow-up
 
