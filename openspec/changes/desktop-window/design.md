@@ -77,7 +77,7 @@ window/
     tauri.conf.json       name, identifier, icon; no windows listed (the code opens the one window)
     build.rs
     icons/                made from the house drawing
-    src/                  about five small Rust files
+    src/                  six small Rust files
 rust-toolchain.toml       at the project root: the exact Rust version, with rustfmt and clippy
 ```
 
@@ -200,9 +200,14 @@ the window program; and a polling loop in the engine is more code than the job o
 |---|---|
 | The page can call no function of the PC | The program registers no commands and has no `capabilities/` folder. Tauri's own functions and the two add-ons' functions are refused for a page without a permission; the trial confirmed it. |
 | The window stays on the engine | The window's navigation rule allows `http://127.0.0.1:P/...` for this start's port and refuses everything else. |
+| Requests go to the engine only | A filter in front of every request the browser part makes for a page (WebView2's `WebResourceRequested`, reached through the handle Tauri gives for the window) answers any request that is not for `http://127.0.0.1:P/...` with "403 Refused" itself, so it is never sent. Added while building; see below. |
 | No new windows | The window's new-window rule refuses every request. Tauri's default without a rule is not stated in its documentation, so the test for requirement 5.15 decides whether the rule is working. |
 | Developer tools are off | The release form of the program, and no `devtools` feature in `Cargo.toml`. |
 | No remote pages are granted anything | `tauri.conf.json` has no `remote` entry and no global Tauri script. |
+
+*Found while building (2026-12-12):* the navigation rule alone does not keep a request from leaving. The first run of the test for requirement 5.15 showed it: when a page asked to go to another address, the window stayed where it was, but the stand-in engine's second address still received the request, session cookie included. Microsoft's documentation of the rule says the same ("for performance reasons, GET HTTP requests may happen, while the host is responding"). A page script could therefore have used refused navigations to carry figures out, which is exactly what requirement 5.15 exists to stop. The request filter above closes that: with it, the test hears 0 requests on the other addresses. It needs two more named packages, `webview2-com` and `windows-core` (both were already built in, as parts of Tauri), and a second small function marked `unsafe`, because calls into WebView2 are. Requirement 5.15 is reworded to cover requests as well as what is shown, with a scenario for each. If the filter cannot be put in place at a start, the window program shows a message and ends.
+
+*Also found:* Tauri refuses new windows by default when a program gives no rule, so the test for new windows passes with or without the program's own rule. The rule is kept so that the behaviour is the program's own choice and not a default that a later Tauri version could change.
 
 The browser part is started with Tauri's own default switches, which turn off Microsoft
 SmartScreen checks of the pages shown. Any switches added by Decision 14 are added to those,
@@ -422,7 +427,7 @@ exposure; but in a window of our own it is ours to account for.
 - [The requirement-format check fails until the named tests exist] → Expected while the
   change is in progress; the last task confirms the whole suite is green before merging.
 - [Rust is a new language for the project] → The program is a few hundred lines with no
-  `unsafe` code outside the one message-box function, and the formatter and linter are part
+  `unsafe` code outside two small functions (the message box and the request filter), and the formatter and linter are part
   of every push.
 
 ## Migration Plan

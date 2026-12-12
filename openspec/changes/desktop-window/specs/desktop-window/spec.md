@@ -64,15 +64,19 @@ The app SHALL run as 1 copy per Windows user at a time.
 - **THEN** the open window comes to the front, the second copy ends within 5 seconds, and exactly 1 engine is running
 
 ### Requirement: 5.15 The window shows the engine's pages only
-The window SHALL display pages from the engine's own address alone.
+The window SHALL load pages, and everything a page asks for, from the engine's own address alone.
 
-**Rationale:** A window that cannot leave the engine cannot be used to show a page from anywhere else or to carry figures to one.
+**Rationale:** A window that cannot ask anything of another address cannot be used to show a page from anywhere else or to carry figures to one.
 **Traces to:** 5, 2
 **Verified by:** Test: `tests/test_window_e2e.py::test_window_stays_on_the_engine_address`
 
 #### Scenario: A page asks to go to another address
 - **WHEN** a page in the window asks to load an address other than the engine's
-- **THEN** the window stays on the engine's page
+- **THEN** the window stays on the engine's page and 0 requests reach the other address
+
+#### Scenario: A page asks another address for a picture or for data
+- **WHEN** a page in the window asks an address other than the engine's for a picture or for data
+- **THEN** 0 requests reach the other address
 
 #### Scenario: A page asks for a new window
 - **WHEN** a page in the window asks to open a new window

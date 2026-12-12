@@ -12,6 +12,7 @@ mod address;
 mod app_folder;
 mod engine;
 mod message;
+mod requests;
 
 use std::path::PathBuf;
 
@@ -72,9 +73,15 @@ fn open(app: &mut tauri::App) -> Result<(), Problem> {
     if let Some(data) = std::env::var_os(DATA_DIR_SETTING) {
         window = window.data_directory(PathBuf::from(data).join("window"));
     }
-    window
+    let window = window
         .build()
         .map_err(|error| Problem::Other(format!("Windows would not open the window: {error}")))?;
+    // And it asks this start's engine for things, and nobody else (requirement 5.15).
+    requests::only_to_the_engine(&window, port).map_err(|error| {
+        Problem::Other(format!(
+            "The window could not be limited to the engine's address: {error}"
+        ))
+    })?;
 
     engine.watch();
     Ok(())

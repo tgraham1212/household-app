@@ -13,6 +13,7 @@ page inside the window can use nothing on the PC but the engine's local API
 - **Code:** `window/src-tauri/src/main.rs` (the start-up sequence and the window),
   `window/src-tauri/src/engine.rs` (starting, waiting for and stopping the engine),
   `window/src-tauri/src/address.rs` (which addresses the window may show),
+  `window/src-tauri/src/requests.rs` (which requests the browser part may make),
   `window/src-tauri/src/app_folder.rs` (finding the app on disk),
   `window/src-tauri/src/message.rs` (the messages shown when a start fails),
   `window/src-tauri/Cargo.toml` and `window/src-tauri/tauri.conf.json` (settings),
@@ -61,6 +62,50 @@ page inside the window can use nothing on the PC but the engine's local API
 On this PC the window is up, showing the screen, 1 to 3 seconds after the start. The app
 uses about 415 MB of memory in total: about 27 MB for the window program, the rest for the
 engine and the browser part.
+
+## What the window allows
+
+The page inside the window is the app's own screen. The window program still treats it as
+something to be fenced in, so that a fault in the screen's code, or in one of the packages
+the screen is built from, cannot reach your PC or send figures anywhere.
+
+| The page asks to... | What happens | How | Requirement |
+|---|---|---|---|
+| Use a function of the PC (change the window, read a file, start a program) | Refused: "not allowed". | The window program offers pages no functions and holds no permission files. Tauri refuses a page that has no permission. | 5.16 |
+| Go to another address | The window stays on the engine's page. | A navigation rule allows this start's engine address (`http://127.0.0.1:PORT/...`) and refuses everything else. | 5.15 |
+| Fetch anything from another address: a page, a picture, data | The request is answered "403 Refused" by the window program and is never sent. | A filter in front of every request the browser part makes for a page. | 5.15 |
+| Open a new window | No window opens. | A new-window rule refuses every request. | 5.15 |
+| Open the browser's developer tools | They are not there. | The program is built in its release form, without the `devtools` feature. | 5.16 |
+
+"Another address" includes other programs on this PC (another port, or the name
+`localhost`), the addresses Tauri keeps for its own use, and everything outside the PC.
+
+**Why there are two rules for addresses.** The navigation rule alone keeps the window from
+*showing* another page, but the browser part may already have sent the request by the time
+the rule refuses it. Microsoft's documentation says so, and the first test run showed it:
+the window stayed put while the request, session cookie included, reached its target. A
+script in the page could have used that to send figures out, one refused navigation at a
+time. The request filter stops the request itself. If the filter cannot be put in place at
+a start, the window program shows a message and ends, so the window never runs without it.
+
+**How this is tested.** `tests/test_window_e2e.py` starts the real window program on a
+stand-in engine (`tests/window_probe/standin.py`) that serves one page,
+`tests/window_probe/probe.html`. The page tries ten functions of the PC, asks four other
+addresses for a page, a picture and data, and asks for a new window twice. The stand-in
+listens on two of those addresses and writes down anything that arrives. The tests pass when
+every call is refused, the window is still on the engine's page, no window was added, and
+nothing arrived. Every address the page tries is on this PC or cannot exist, so the tests
+send nothing out.
+
+Each test was also run against a copy of the program with one protection taken away
+(2026-12-12):
+
+| Taken away | Result |
+|---|---|
+| The navigation rule | The page left the engine's page; the test failed. |
+| The request filter | The window stayed, but 2 requests arrived elsewhere; the test failed. |
+| A permission file added | The page changed the window's title and read the app version; the test and the rule check both failed, the check naming the file. |
+| The new-window rule | No window opened and the test passed: Tauri refuses new windows by default when a program gives no rule. The rule is kept so that the behaviour is the program's own choice and does not rest on a default. |
 
 ## Where the window keeps its files
 

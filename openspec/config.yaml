@@ -57,7 +57,8 @@ context: |
     tests/test_requirements.py.
   - Window program: window/ only starts the engine and shows its screen. It registers no
     commands and has no permission files, so the page can use nothing on the PC but the
-    engine's local API; the window shows this start's engine address and nothing else. Its
+    engine's local API; the window shows this start's engine address and nothing else, and
+    every request a page makes for any other address is refused before it is sent. Its
     own code connects to 127.0.0.1 only, with socket code in window/src-tauri/src/engine.rs
     alone. The packages it names are a written list in tools/checks/window.py, and
     window/packages.txt (every package built into the Windows program, made by

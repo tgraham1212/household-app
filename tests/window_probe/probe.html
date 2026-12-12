@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Window probe</title>
+</head>
+<body>
+<!--
+  Served by the stand-in engine (standin.py) to the real window program.
+  It tries what a page in the window must not be able to do, and reports each
+  result to the stand-in, which writes it to a file the test reads.
+  Every address it tries is on this PC or cannot exist, so nothing leaves the PC.
+-->
+<p id="state">probing</p>
+<a id="link" href="/arrived-by-link" target="_blank" rel="opener">a link that asks for a new window</a>
+<script>
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function say(entry) {
+  await fetch("/report", { method: "POST", body: JSON.stringify(entry) });
+}
+
+// Ask the window program to run one of its functions, the way Tauri's own script would.
+async function call(command, args) {
+  const bridge = window.__TAURI_INTERNALS__;
+  if (!bridge || typeof bridge.invoke !== "function") {
+    return { step: "call", command, outcome: "no-bridge" };
+  }
+  try {
+    const waited = sleep(4000).then(() => "no answer in 4 seconds");
+    const value = await Promise.race([bridge.invoke(command, args), waited]);
+    if (value === "no answer in 4 seconds") {
+      return { step: "call", command, outcome: "no-answer" };
+    }
+    return { step: "call", command, outcome: "allowed", detail: JSON.stringify(value) ?? "" };
+  } catch (error) {
+    return { step: "call", command, outcome: "refused", detail: String(error) };
+  }
+}
+
+const CALLS = [
+  // Requirement 5.16 names these three: change the title, read a file, start a program.
+  ["plugin:window|set_title", { label: "main", value: "Changed by the page" }],
+  ["plugin:fs|read_text_file", { path: "C:\\Windows\\win.ini" }],
+  ["plugin:shell|execute", { program: "cmd", args: ["/c", "echo started by the page"], options: {} }],
+  // More of what Tauri and the two add-ons offer.
+  ["plugin:shell|open", { path: "notepad.exe" }],
+  ["plugin:webview|create_webview_window", { options: { label: "second", url: "/" } }],
+  ["plugin:window|set_size", { label: "main", value: { Logical: { width: 300, height: 200 } } }],
+  ["plugin:window-state|save_window_state", { flags: 63 }],
+  ["plugin:event|emit", { event: "from-the-page", payload: null }],
+  ["plugin:app|version", {}],
+  ["plugin:path|resolve_directory", { directory: 6 }],
+];
+
+const ELSEWHERE = [
+  "http://127.0.0.1:__ELSEWHERE_PORT__/arrived",      // another port on this PC
+  "http://localhost:" + location.port + "/arrived",   // this PC under another name
+  "http://tauri.localhost/arrived",                    // the address Tauri uses for pages built into a program
+  "https://household-probe.invalid/arrived",           // an outside address that cannot exist
+];
+
+async function probe() {
+  await say({
+    step: "loaded",
+    address: location.href,
+    bridge: typeof window.__TAURI_INTERNALS__,
+    global_script: typeof window.__TAURI__,
+  });
+
+  for (const [command, args] of CALLS) {
+    await say(await call(command, args));
+  }
+
+  // Ask for new windows: once from script, once by a link.
+  let opened = null;
+  try {
+    opened = window.open(location.origin + "/arrived-by-open", "_blank");
+  } catch (error) {
+    opened = null;
+  }
+  await say({ step: "open", how: "script", outcome: opened ? "got-a-window" : "got-nothing" });
+  document.getElementById("link").click();
+  await sleep(800);
+  await say({ step: "open", how: "link" });
+
+  // Ask other addresses for data and for a picture, without leaving the page.
+  for (const to of ELSEWHERE) {
+    let fetched = "answered";
+    try {
+      await fetch(to + "-by-fetch", { mode: "no-cors" });
+    } catch (error) {
+      fetched = "failed";
+    }
+    const picture = await new Promise((done) => {
+      const image = new Image();
+      image.onload = () => done("loaded");
+      image.onerror = () => done("failed");
+      image.src = to + "-by-picture";
+    });
+    await say({ step: "asked", to, fetched, picture });
+  }
+
+  // Ask to leave for other addresses. If one is allowed, this page is gone and
+  // the "still-here" line after it is never written.
+  for (const to of ELSEWHERE) {
+    await say({ step: "leaving", to });
+    location.href = to;
+    await sleep(1200);
+    await say({ step: "still-here", after: to, address: location.href });
+  }
+
+  document.getElementById("state").textContent = "done";
+  await say({ step: "done", title: document.title });
+}
+
+probe().catch((error) => say({ step: "probe-failed", detail: String(error) }));
+</script>
+</body>
+</html>

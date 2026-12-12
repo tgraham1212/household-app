@@ -35,9 +35,9 @@
 ## 5. Locking the window down
 
 - [x] 5.1 Add the navigation rule and the new-window rule of design Decision 6, with a unit test for the address rule (this start's address allowed; another port, another host name for this PC, an outside address and a non-web address refused); verify `cargo test` passes
-- [ ] 5.2 Write the stand-in engine and its probe page under `tests/window_probe/` and the test helper that builds a temporary app folder around a copy of `Household.exe` (design Decision 12); verify the window program started from that folder loads the probe page and the stand-in's report file appears
-- [ ] 5.3 Add `test_window_stays_on_the_engine_address` and `test_page_calls_to_the_pc_are_refused` to `tests/test_window_e2e.py`, covering every scenario of requirements 5.15 and 5.16; verify both pass, and that each fails when its protection is taken away for the moment (the navigation rule made to allow everything; a permission file added)
-- [ ] 5.4 Add "What the window allows" to `docs/desktop-window.md`, including the result for new windows found in 5.3; verify `uv run pytest tests/test_window_rules.py tests/test_feature_docs.py` passes on the finished code
+- [x] 5.2 Write the stand-in engine and its probe page under `tests/window_probe/` and the test helper that builds a temporary app folder around a copy of `Household.exe` (design Decision 12); verify the window program started from that folder loads the probe page and the stand-in's report file appears
+- [x] 5.3 Add `test_window_stays_on_the_engine_address` and `test_page_calls_to_the_pc_are_refused` to `tests/test_window_e2e.py`, covering every scenario of requirements 5.15 and 5.16; verify both pass, and that each fails when its protection is taken away for the moment (the navigation rule made to allow everything; a permission file added)
+- [x] 5.4 Add "What the window allows" to `docs/desktop-window.md`, including the result for new windows found in 5.3; verify `uv run pytest tests/test_window_rules.py tests/test_feature_docs.py` passes on the finished code
 
 ## 6. One copy, the window's place, and failed starts
 

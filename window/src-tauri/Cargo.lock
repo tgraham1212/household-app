@@ -1382,7 +1382,9 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
+ "webview2-com",
  "win32job",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 

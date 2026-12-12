@@ -1,7 +1,7 @@
 # The packages built into the window program on Windows, as cargo reports them.
 # Made by: uv run python -m tools.checks.window --write
 # Do not edit by hand. tests/test_window_rules.py checks it; see docs/desktop-window.md.
-# Cargo.lock sha256: 4d6ccaff61ba988a0e353ba2db9b9ae69603d7a5f573a258040b92c40a0e9fd4
+# Cargo.lock sha256: e5081b6b26df0b5e69abb6848f87dee8ff4be6e40099f129ddfe504b6f8d769a
 adler2 2.0.1
 aho-corasick 1.1.5
 alloc-no-stdlib 3.0.0

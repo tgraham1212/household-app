@@ -392,3 +392,42 @@ def owner_window_place_kept():
             if not folder_was_there and STATE_FILE.parent.is_dir():
                 with contextlib.suppress(OSError):
                     STATE_FILE.parent.rmdir()
+
+
+# -- the stand-in engine -------------------------------------------------------
+
+PROBE = Path(__file__).with_name("window_probe")
+
+
+def make_stand_in_app(folder: Path) -> Path:
+    """Build a throwaway app folder whose "engine" is the stand-in; return its window program.
+
+    The window program finds its app folder by walking up from where it sits
+    to the first folder holding `pyproject.toml` and `openspec/`. A copy of
+    the program placed inside this folder therefore starts the stand-in
+    (tests/window_probe/standin.py) in place of the engine, with no test-only
+    switch in the program itself.
+    """
+    (folder / "pyproject.toml").write_text("# Marks a stand-in app folder for the window tests.\n")
+    (folder / "openspec").mkdir()
+    (folder / "ui" / "dist").mkdir(parents=True)
+    (folder / "ui" / "dist" / "index.html").write_text("<!doctype html><title>Stand-in</title>")
+    environment = folder / ".venv"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(environment)], check=True)
+    package = environment / "Lib" / "site-packages" / "household"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "launcher.py").write_bytes((PROBE / "standin.py").read_bytes())
+    (package / "probe.html").write_bytes((PROBE / "probe.html").read_bytes())
+    (folder / "window").mkdir()
+    program = folder / "window" / PROGRAM
+    program.write_bytes(EXE.read_bytes())
+    return program
+
+
+def read_report(path: Path) -> list[dict]:
+    """What the stand-in engine and its probe page have reported so far."""
+    if not path.is_file():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
