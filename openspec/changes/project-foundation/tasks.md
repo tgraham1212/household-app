@@ -65,7 +65,7 @@
 ## 10. Integration check
 
 - [x] 10.1 From a fresh clone in a temporary folder, follow `README.md` to install, build the demo profile and start the app; verify the status screen shows `demo`, a second profile can be created and switched to, and `git status` in the clone shows no data files
-- [x] 10.2 Run `openspec validate project-foundation --strict` and the full test suite; verify both pass
+- [ ] 10.2 Run `openspec validate project-foundation --strict` and the full test suite; verify both pass
 
 ## Workflow follow-up
 
