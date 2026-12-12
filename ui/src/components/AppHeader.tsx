@@ -1,0 +1,107 @@
+// The app header (requirements 7.10 and 7.11): the icon and name, the
+// sections as index tabs standing on a double rule, which profile is open,
+// and below the rule the views of the current section.
+
+import type { MouseEvent, ReactNode } from "react";
+
+import { AppIcon } from "./AppIcon";
+import styles from "./AppHeader.module.css";
+
+export interface NavView {
+  id: string;
+  label: string;
+}
+
+export interface NavSection {
+  id: string;
+  label: string;
+  /** The ways of looking at this section's data. */
+  views: NavView[];
+}
+
+export interface AppHeaderProps {
+  /** The app's name, shown beside the icon. */
+  name?: string;
+  /** The name of the open profile, or null when none is open. */
+  profile: string | null;
+  /** The app's sections. With none, the header shows no menu. */
+  sections?: NavSection[];
+  /** The id of the section that is open. */
+  currentSection?: string;
+  /** The id of the view that is open. */
+  currentView?: string;
+  /** Called when a section or view is chosen. */
+  onNavigate?: (sectionId: string, viewId?: string) => void;
+  /** Controls shown at the right of the views row, such as a month stepper. */
+  controls?: ReactNode;
+}
+
+export function AppHeader({
+  name = "Household",
+  profile,
+  sections = [],
+  currentSection,
+  currentView,
+  onNavigate,
+  controls,
+}: AppHeaderProps) {
+  const section = sections.find((candidate) => candidate.id === currentSection);
+  const views = section?.views ?? [];
+
+  const choose = (sectionId: string, viewId?: string) => (event: MouseEvent) => {
+    if (!onNavigate) return;
+    event.preventDefault();
+    onNavigate(sectionId, viewId);
+  };
+
+  return (
+    <header className={styles.header}>
+      <div className={styles.masthead}>
+        <div className={styles.left}>
+          <div className={styles.brand}>
+            <AppIcon size={26} />
+            <h1 className={styles.name}>{name}</h1>
+          </div>
+          {sections.length > 0 && (
+            <nav aria-label="Sections" className={styles.tabs}>
+              {sections.map(({ id, label }) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className={styles.tab}
+                  aria-current={id === currentSection ? "page" : undefined}
+                  onClick={choose(id)}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
+        <span className={styles.profile}>
+          {profile === null ? "no profile open" : `${profile} profile`}, read-only
+        </span>
+      </div>
+
+      {(views.length > 0 || controls) && (
+        <div className={styles.viewsRow}>
+          <nav aria-label="Views" className={styles.views}>
+            {section &&
+              views.map(({ id, label }) => (
+                <a
+                  key={id}
+                  href={`#${section.id}/${id}`}
+                  className={styles.view}
+                  aria-current={id === currentView ? "page" : undefined}
+                  onClick={choose(section.id, id)}
+                >
+                  {label}
+                </a>
+              ))}
+          </nav>
+          {controls}
+        </div>
+      )}
+    </header>
+  );
+}

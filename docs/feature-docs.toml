@@ -43,6 +43,35 @@ code = [
     "ui/src/api/client.ts",
 ]
 
+[docs."style-guide.md"]
+code = [
+    "ui/src/tokens/tokens.ts",
+    "ui/src/tokens/checks.ts",
+    "ui/src/tokens/generate.ts",
+    "ui/src/tokens/hex.ts",
+    "ui/src/tokens/icon.ts",
+    "ui/scripts/write-tokens.ts",
+    "ui/src/tokens/Tokens.stories.tsx",
+    "ui/.storybook/main.ts",
+    "ui/.storybook/preview.ts",
+    "tools/checks/style.py",
+    "ui/src/base.css",
+    "ui/src/fixtures/sample.ts",
+    "ui/src/format/money.ts",
+    "ui/src/components/AppIcon.tsx",
+    "ui/src/components/AppHeader.tsx",
+    "ui/src/components/Panel.tsx",
+    "ui/src/components/DataTable.tsx",
+    "ui/src/components/Money.tsx",
+    "ui/src/components/Change.tsx",
+    "ui/src/components/Legend.tsx",
+    "ui/src/components/MonthStepper.tsx",
+    "ui/src/charts/theme.ts",
+    "ui/src/charts/TrendChart.tsx",
+    "ui/src/charts/StackedColumns.tsx",
+    "ui/src/charts/ColumnsAgainstUsual.tsx",
+]
+
 [docs."requirements.md"]
 code = [
     "tools/checks/requirements.py",

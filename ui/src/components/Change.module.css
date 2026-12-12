@@ -1,0 +1,18 @@
+.change {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.change[data-direction="gain"] {
+  color: var(--color-gain);
+}
+
+.change[data-direction="loss"] {
+  color: var(--color-loss);
+}
+
+.arrow {
+  font-size: 0.7em;
+}

@@ -6,18 +6,32 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tokens": "node scripts/write-tokens.ts",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6006 --open --disable-telemetry --no-version-updates",
+    "build-storybook": "storybook build --disable-telemetry"
   },
   "dependencies": {
+    "@fontsource/encode-sans-semi-condensed": "^5.3.1",
+    "@fontsource/zilla-slab": "^5.3.1",
+    "culori": "^4.0.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.5",
+    "@storybook/addon-docs": "^11.0.5",
+    "@storybook/react-vite": "^11.0.5",
     "@testing-library/react": "^16.3.3",
+    "@types/culori": "^4.0.1",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
+    "react-docgen": "^8.0.5",
+    "storybook": "^11.0.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

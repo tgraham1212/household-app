@@ -48,6 +48,9 @@ jobs:
       - name: Build the screen
         run: npm --prefix ui run build
 
+      - name: Build the style guide
+        run: npm --prefix ui run build-storybook
+
       - name: Engine tests and project-standard checks
         run: uv run pytest
 

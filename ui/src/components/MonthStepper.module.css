@@ -1,0 +1,29 @@
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.button {
+  display: inline-flex;
+  padding: var(--space-3) 7px;
+  border: 1px solid var(--color-rule-hair);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--color-rule-axis);
+  background: var(--color-surface-band);
+}
+
+.button:disabled {
+  color: var(--color-rule-axis);
+  cursor: default;
+}
+
+.label {
+  padding: 0 var(--space-4);
+  font-weight: 600;
+}

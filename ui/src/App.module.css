@@ -1,0 +1,18 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0 var(--space-8) var(--space-8);
+}
+
+/* Name and value pairs, the names in the quiet colour. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: var(--space-2) var(--space-7);
+}
+
+.facts dt {
+  color: var(--color-text-quiet);
+}

@@ -1,0 +1,98 @@
+.header {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The top line stands on the double rule; the tabs rest directly on it. */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-7);
+  padding-top: var(--space-5);
+  border-bottom: 3px double var(--color-text);
+}
+
+.left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) 30px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: var(--space-4);
+}
+
+.name {
+  font-size: var(--text-xl);
+  line-height: 1.1;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tab {
+  padding: 7px 15px 6px;
+  border: 1px solid var(--color-rule-hair);
+  border-bottom: 0;
+  color: var(--color-text-quiet);
+  font-size: var(--text-md);
+}
+
+.tab:hover {
+  color: var(--color-text);
+  border-color: var(--color-rule-axis);
+}
+
+/* The current section is a filled "paper" tab. */
+.tab[aria-current="page"] {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.profile {
+  padding-bottom: 10px;
+  color: var(--color-text-quiet);
+}
+
+.viewsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) 20px;
+  padding-top: 10px;
+}
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) 20px;
+}
+
+.view {
+  padding: var(--space-1) 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-quiet);
+}
+
+.view:hover {
+  color: var(--color-text);
+}
+
+/* The current view is underlined in the accent colour. */
+.view[aria-current="page"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}

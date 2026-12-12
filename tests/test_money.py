@@ -1,7 +1,12 @@
-"""Requirements 4.1 to 4.3: money is exact."""
+"""Requirements 4.1 to 4.4: money is exact."""
+
+import re
 
 import pytest
+from household import money
 from household.money import Money, MoneyError, total
+
+from tools.checks import UI_SRC
 
 
 def test_amount_is_integer_minor_units_with_currency():
@@ -43,3 +48,29 @@ def test_yen_has_no_minor_digits():
     assert Money.parse("1500", "JPY") == Money(1500, "JPY")
     with pytest.raises(MoneyError):
         Money.parse("1500.5", "JPY")
+
+
+def _screen_currency_tables(text: str) -> tuple[dict[str, int], dict[str, str]]:
+    """The screen's lists of currency decimal places and symbols, read from its code."""
+
+    def block(name: str) -> str:
+        return re.search(rf"const {name}\b[^=]*=\s*\{{([^}}]*)\}}", text).group(1)
+
+    digits = {c: int(d) for c, d in re.findall(r"([A-Z]{3}):\s*(\d+)", block("MINOR_DIGITS"))}
+    symbols = dict(re.findall(r'([A-Z]{3}):\s*"([^"]+)"', block("SYMBOLS")))
+    return digits, symbols
+
+
+def test_screen_currency_digits_match_engine():
+    text = (UI_SRC / "format" / "money.ts").read_text(encoding="utf-8")
+    digits, symbols = _screen_currency_tables(text)
+    assert digits == money._MINOR_DIGITS
+    assert symbols == money._SYMBOLS
+
+
+def test_currency_comparison_sees_a_difference():
+    text = (UI_SRC / "format" / "money.ts").read_text(encoding="utf-8")
+    digits, symbols = _screen_currency_tables(text.replace("KWD: 3", "KWD: 2"))
+    assert digits != money._MINOR_DIGITS
+    assert digits["KWD"] == 2
+    assert symbols == money._SYMBOLS

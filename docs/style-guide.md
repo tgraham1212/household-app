@@ -1,0 +1,191 @@
+# The Style Guide
+
+The style guide is the app's look, written down once and checked automatically. It has two
+parts: the **tokens** (the named colours, typefaces, sizes and spacing every screen draws on)
+and the **components** (the building blocks screens are assembled from). Screens never state
+a colour of their own; they use the tokens' names, so the look can be checked in one place
+and changed in one place.
+
+- **Code:** `ui/src/tokens/tokens.ts` (the token list), `ui/src/tokens/checks.ts` (colour
+  rules), `ui/src/tokens/generate.ts` and `ui/scripts/write-tokens.ts` (generated files),
+  `ui/src/tokens/hex.ts` (tokens as plain colour values), `ui/src/tokens/icon.ts` (the app
+  icon's drawing), `tools/checks/style.py` (checks on the screen's files),
+  `ui/.storybook/main.ts` and `ui/.storybook/preview.ts` (the living style guide's settings),
+  `ui/src/tokens/Tokens.stories.tsx` (the tokens page), `ui/src/base.css` (page-wide
+  styles), the components in `ui/src/components/` and the charts in `ui/src/charts/` (both
+  listed below), `ui/src/fixtures/sample.ts` (the invented figures the guide shows)
+- **Runs:** the colour rules run with the screen's tests (`npm --prefix ui test`); the file
+  checks run with the engine's tests (`uv run pytest`); both run on every push, and the
+  style guide is built on every push (`.github/workflows/ci.yml`)
+- **Tests:** `ui/src/tokens/tokens.test.ts`, `ui/src/stories.test.tsx`,
+  `tests/test_visual_style.py`, a `.test.tsx` file beside each component, and
+  `ui/src/charts/charts.test.tsx`
+
+## Opening the living style guide
+
+```powershell
+npm --prefix ui run storybook
+```
+
+This opens the guide in your browser at `http://127.0.0.1:6006`. It is built with Storybook,
+the standard tool for this job. The list on the left has a **Tokens** page and one entry per
+component; each entry shows the component with invented figures, and its **Controls** panel
+lets you change what it is given and watch it respond. The **Accessibility** panel reports
+problems such as a control with no spoken name.
+
+The guide does not need the app or the engine, and it reads no profile. It stays on this PC
+(requirement 7.16): it answers only on 127.0.0.1, sends no usage reports and does not check
+for updates. To stop it, press Ctrl+C in the window where it is running.
+
+Every entry is also drawn by the screen's tests, so a broken entry fails
+`npm --prefix ui test` without anyone opening the guide.
+
+**A notice you will see when it starts.** Storybook reads each component's types to fill in
+its Controls panel. The project uses TypeScript 7.0, which does not yet offer the interface
+Storybook needs for that, so Storybook prints a notice and falls back to an older reader
+(the `react-docgen` package). The guide works normally. When TypeScript 7.1 is released,
+update the `typescript` package and remove `react-docgen` from `ui/package.json`; the notice
+then goes away.
+
+## The look
+
+The app has one theme, dark, called the Ledger look: a green-black page, warm paper-coloured
+text, a straw-coloured accent, alternate table rows lightly banded, and an accountant's
+double rule under totals. Headings are set in Zilla Slab and everything else in Encode Sans
+Semi Condensed. Corners are square.
+
+## Tokens
+
+Every token lives in `ui/src/tokens/tokens.ts`.
+
+| Kind | Examples | Used in a stylesheet as |
+|---|---|---|
+| Colour | `surface`, `text`, `accent`, `gain`, `loss`, `category-1` | `var(--color-surface)` |
+| Typeface | `heading`, `body` | `var(--font-heading)` |
+| Type size | `xs` (11 pixels) to `2xl` (30 pixels) | `var(--text-base)` |
+| Spacing | steps `1` (2 pixels) to `8` (28 pixels) | `var(--space-4)` |
+
+Colours are written in OKLCH: lightness (0 to 1), chroma (how vivid) and hue (0 to 360).
+They are named by the job they do, not by how they look, so a light theme could later be
+added as a second set of values for the same names.
+
+Two files are produced from the list by `npm --prefix ui run tokens` and are committed:
+`ui/src/tokens/tokens.css` (the tokens as CSS variables) and `ui/public/favicon.svg` (the
+browser-tab icon). A test fails if either no longer matches the list, so after changing a
+token, run that command.
+
+Code that cannot read a stylesheet, such as a chart library that draws on a canvas, gets a
+token as a plain colour value from `tokenHex()` in `ui/src/tokens/hex.ts`.
+
+## The colour rules
+
+| Rule | Requirement | Checked by |
+|---|---|---|
+| Screen files state no colour of their own | 7.1 | `tests/test_visual_style.py` |
+| Every colour is an OKLCH value a standard (sRGB) screen can show | 7.2 | `ui/src/tokens/tokens.test.ts` |
+| Text reaches 4.5:1 against every background it is used on | 7.3 | same |
+| Chart marks and focus rings reach 3:1 | 7.4 | same |
+| At most 8 category colours, in one fixed order | 7.5 | same |
+| Neighbouring category colours stay apart for colour-blind readers | 7.6 | same |
+
+The contrast rules know which colours are used together from the **pairings** list at the
+bottom of `ui/src/tokens/tokens.ts`. Using a colour on a new background means adding that
+combination to the list; the checks then cover it.
+
+Gains are teal and losses red-orange, not green and red, because that pair stays apart for
+the commonest form of colour blindness. A gain or loss always carries a sign as well.
+
+## How to add or change a token
+
+1. Edit `ui/src/tokens/tokens.ts`. For a colour, derive it from an existing hue where you can.
+2. If a colour will sit on a background, add the combination to the pairings list.
+3. Run `npm --prefix ui run tokens`, then `npm --prefix ui test`.
+
+## How to fix a failed colour check
+
+The failure names the token, the background and the measured ratio.
+
+- **Contrast too low:** change the token's lightness (the first number) and keep its chroma
+  and hue. On this dark theme, text and marks become more readable as lightness goes up.
+- **Outside the sRGB range:** lower the chroma (the second number) until the check passes.
+- **Category colours too alike for colour-blind readers:** move the lightness of one of the
+  two apart from the other; a difference in lightness survives every form of colour blindness.
+
+A change to a colour the owner has approved is shown to the owner before it is merged.
+
+## Components
+
+Each component is four files side by side in `ui/src/components/`: the component
+(`Name.tsx`), its styles (`Name.module.css`), its entry in the living style guide
+(`Name.stories.tsx`) and its tests (`Name.test.tsx`). A component with no entry fails
+`tests/test_visual_style.py` (requirement 7.14).
+
+| Component | What it is | Requirement |
+|---|---|---|
+| `ui/src/components/AppIcon.tsx` | The house on the total line: roof, chimney and door standing on a double rule. The browser-tab icon is the same drawing. | 7.10 |
+| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; the open profile and "read-only"; below the rule, the current section's views. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/Panel.tsx` | A titled part of a screen, opened by a rule across its top, with an optional note on the right. | |
+| `ui/src/components/DataTable.tsx` | A table with quiet column headings, banded rows, right-aligned figures, an optional selected row and an optional total row closed by a double rule. | 7.9 |
+| `ui/src/components/Money.tsx` | An amount of money, in full or in whole units with the exact amount as its tooltip. The text is built by `ui/src/format/money.ts`. | 4.4, 4.5, 7.8 |
+| `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour. | 7.7 |
+| `ui/src/components/Legend.tsx` | Names beside their colours, for charts. | 7.13 |
+| `ui/src/components/MonthStepper.tsx` | Previous and next buttons around a month's name. It reports the button pressed; it holds no data. | 7.12 |
+
+`Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
+spending, where a rise is the bad direction, the screens that show spending will need the
+colours the other way round; that option is not built yet and belongs to the change that
+adds those screens.
+
+### How to add a component
+
+1. Create the four files in `ui/src/components/`. Take every colour, size and space from the
+   tokens (`var(--color-...)`, `var(--text-...)`, `var(--space-...)`).
+2. Write its entry with figures from `ui/src/fixtures/sample.ts`. Entries never call the
+   engine and never show real data.
+3. Add it to the table above and to this document's list in `docs/feature-docs.toml`.
+4. Run `npm --prefix ui test` and `uv run pytest`.
+
+## Charts
+
+Charts are drawn with Recharts and live in `ui/src/charts/`. `ui/src/charts/theme.ts` holds
+what they share: colours by the job they do, type sizes, line weights, the style of the box
+that follows the pointer, and the rule that labels the value axis in round numbers. Every
+chart takes its colours from the tokens through that file.
+
+| Chart | The question it answers | Looks like |
+|---|---|---|
+| `ui/src/charts/TrendChart.tsx` | Where is this figure heading? | A line over time. A projection is a dashed line inside a band for its likely range. The value axis does not start at zero, so the direction of travel is visible. |
+| `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. |
+| `ui/src/charts/ColumnsAgainstUsual.tsx` | Is this period out of the ordinary? | One column per period, the latest in the accent colour, against a dashed line at the usual level. |
+
+Rules every chart follows:
+
+- **Series are named in words** (requirement 7.13). A chart with 2 or more series has a
+  `Legend`; a chart with 1 series is named by its title and has no legend.
+- **Category colours keep their order.** A category takes the same colour everywhere, from
+  `categoryColor()` in `ui/src/tokens/tokens.ts`. There is no ninth colour: more than 8
+  categories means grouping the smallest into "Other".
+- **One value axis.** Two measures on different scales get two charts, not two axes.
+- **Text is never in a series colour.** Labels and figures use the text colours; the mark
+  beside them carries the colour.
+- **Fixed size.** Each chart is given a width and a height, so it draws the same in the
+  tests as on the screen.
+
+Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
+screen passes each chart two small functions that turn a value into text: a short one for
+the axis and a full one for the box that follows the pointer.
+
+### Price charts (candlesticks)
+
+Recharts has no candlestick chart, and none is built here. The plan agreed with the owner:
+add TradingView Lightweight Charts for price charts only, in the `investments-and-trades`
+change, and move to ECharts instead if those screens need more than it offers. Both draw on
+a canvas and cannot read a stylesheet, which is why `tokenHex()` exists. Lightweight Charts
+asks for a TradingView credit; its licence terms are to be confirmed in that change.
+
+## Keeping This Document Current
+
+Update this document in the same change as any edit to the files listed under **Code**
+above. The table of colour rules must match the requirements numbered 7.1 to 7.6 in the
+`visual-style` spec, and the component and chart tables must list every component in
+`ui/src/components/` and every chart in `ui/src/charts/`.
