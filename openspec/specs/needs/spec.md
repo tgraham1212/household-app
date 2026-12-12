@@ -1,0 +1,68 @@
+# needs Specification
+
+## Purpose
+
+States the owner's top-level needs for the household finance app. Every other requirement in
+the project traces back to one of these needs by its number.
+
+## Requirements
+
+### Requirement: 1 Read-only access to finances
+The app SHALL limit its interaction with financial accounts to reading data.
+
+**Rationale:** The owner wants insight into money and no possibility of spending, trading or transferring it.
+**Verified by:** Analysis: every requirement numbered 1.x is verified.
+
+#### Scenario: Owner looks for a way to move money
+- **WHEN** the owner uses any screen or command of the app
+- **THEN** every available action reads or displays data, and none changes an account
+
+### Requirement: 2 Personal data stays private
+The app SHALL keep the owner's financial data and credentials on the owner's PC.
+
+**Rationale:** The code is stored on GitHub; the data must never travel with it.
+**Verified by:** Analysis: every requirement numbered 2.x is verified.
+
+#### Scenario: Code is published to GitHub
+- **WHEN** the project is pushed to its GitHub repository
+- **THEN** the repository contains code, documents and synthetic data only
+
+### Requirement: 3 Separate profiles
+The app SHALL keep each profile's data separate and let the owner choose which profile is open.
+
+**Rationale:** The owner wants to be able to create a new profile and load different data into it.
+**Verified by:** Analysis: every requirement numbered 3.x is verified.
+
+#### Scenario: Owner opens a different profile
+- **WHEN** the owner switches from one profile to another
+- **THEN** the app shows only the data of the profile now open
+
+### Requirement: 4 Correct figures
+The app SHALL present monetary figures that are exact to 1 minor unit (1 cent for US dollars).
+
+**Rationale:** A finance tool that is off by rounding errors cannot be trusted.
+**Verified by:** Analysis: every requirement numbered 4.x is verified.
+
+#### Scenario: Amounts are added up
+- **WHEN** the app totals a set of amounts
+- **THEN** the total equals the exact sum of those amounts, with 0 minor units of error
+
+### Requirement: 5 Runs on the owner's PC
+The app SHALL run entirely on the owner's Windows PC.
+
+**Rationale:** Local operation keeps the data under the owner's control and needs no hosting.
+**Verified by:** Analysis: every requirement numbered 5.x is verified.
+
+#### Scenario: Owner starts the app
+- **WHEN** the owner starts the app on the PC
+- **THEN** the app runs and shows its screen using programs on that PC only
+
+### Requirement: 6 Built to professional standards
+The project SHALL follow written engineering standards that are checked automatically.
+
+**Rationale:** The owner is not a software engineer and relies on the standards to keep quality up.
+**Verified by:** Analysis: every requirement numbered 6.x is verified.
+
+#### Scenario: A change breaks a standard
+- **WHEN** a change that breaks a written standard is proposed
+- **THEN** an automated check reports the problem before the change is accepted
