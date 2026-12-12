@@ -11,7 +11,7 @@ from tools.checks import DOCS, ENGINE, ROOT, relative
 CALC_FIELDS = ("Module", "Formula", "Data sources", "Description", "Assumptions")
 CLOSING_SECTION = "## Keeping This Document Current"
 _BACKTICKED = re.compile(r"`([^`\s]+)`")
-_TOP_LEVEL = ("engine/", "ui/", "tools/", "tests/", "docs/", "openspec/", ".github/")
+_TOP_LEVEL = ("engine/", "ui/", "window/", "tools/", "tests/", "docs/", "openspec/", ".github/")
 _ROOT_FILES = {
     "README.md",
     "pyproject.toml",
@@ -19,6 +19,7 @@ _ROOT_FILES = {
     ".gitignore",
     ".gitattributes",
     ".pre-commit-config.yaml",
+    "rust-toolchain.toml",
 }
 
 

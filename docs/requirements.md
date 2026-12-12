@@ -74,6 +74,7 @@ in progress, and fails when a requirement:
 | Read-only by construction | `docs/read-only.md` | `tests/test_read_only.py` |
 | Privacy guardrails | `docs/privacy.md` | `tests/test_privacy.py` |
 | Colours are OKLCH tokens with contrast checks, in one dark theme | `docs/style-guide.md` | `ui/src/tokens/tokens.test.ts`, `tests/test_visual_style.py` |
+| The window program grants pages nothing and connects to this PC only | `docs/desktop-window.md` | `tests/test_window_rules.py` |
 
 ## Keeping This Document Current
 

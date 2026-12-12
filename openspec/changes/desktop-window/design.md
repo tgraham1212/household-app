@@ -284,8 +284,20 @@ no administrator rights are needed.
 | Layer | Where | What it covers |
 |---|---|---|
 | Rust unit tests | `window/src-tauri/src/` (`cargo test`) | Pure pieces: is an address the engine's; find the app folder from a path; key length and form; the wording of each message |
-| Project-standard checks | `tools/checks/window.py`, run by `tests/test_window_rules.py`, each also on a broken sample | Requirements 5.16 and 2.9: no `capabilities/` files; no registered commands; no `devtools` feature; no `remote` or global-script setting; direct packages in `Cargo.toml` match a written list; `Cargo.lock` holds none of a list of packages that contact other computers; source and settings name no address but 127.0.0.1; socket code appears in one file only |
+| Project-standard checks | `tools/checks/window.py`, run by `tests/test_window_rules.py`, each also on a broken sample | Requirements 5.16 and 2.9: no `capabilities/` files; no registered commands; no `devtools` feature; no `remote` or global-script setting; direct packages in `Cargo.toml` match a written list; the list of packages built into the Windows program (`window/packages.txt`) holds none of a list of packages that contact other computers; source and settings name no address but 127.0.0.1; socket code appears in one file only |
 | Tests of the real window | `tests/test_window_e2e.py` | Requirements 5.11, 5.13 to 5.18: start the built program, find its window, close it, kill it, start a second copy, move it |
+
+*Corrected while building (2026-12-12):* the package rule was first written as "`Cargo.lock`
+holds none of a list of packages". The lock file also names packages that are built only on
+other systems, among them an HTTP library (`reqwest`, `hyper`) that Tauri uses on Linux, so
+that rule would have failed on a program that does not contain them. Rust's build tool can
+say which packages go into the Windows program (`cargo metadata --filter-platform`); its
+answer is committed as `window/packages.txt` with a fingerprint of the lock file, the rule
+reads that list without needing Rust, and a test compares the list with the build tool's
+own answer wherever Rust is installed. What the list shows: no web client, no web server
+and no encryption layer (TLS) is built in. Tauri's own machinery does bring `tokio`, `mio`
+and `socket2`, which hold plain socket code; the source rule keeps the window program's own
+code from using them, and `docs/desktop-window.md` states this as a limit.
 
 The window tests need the built program. They are skipped with a stated reason when it has
 not been built, and fail instead of skipping when `HOUSEHOLD_REQUIRE_WINDOW=1`, which CI

@@ -80,3 +80,18 @@ code = [
     "tools/checks/docs.py",
     "openspec/config.yaml",
 ]
+
+[docs."desktop-window.md"]
+code = [
+    "window/src-tauri/src/main.rs",
+    "window/src-tauri/src/engine.rs",
+    "window/src-tauri/src/address.rs",
+    "window/src-tauri/src/app_folder.rs",
+    "window/src-tauri/src/message.rs",
+    "window/src-tauri/Cargo.toml",
+    "window/src-tauri/tauri.conf.json",
+    "window/package.json",
+    "window/scripts/keep-windows-icons.mjs",
+    "rust-toolchain.toml",
+    "tools/checks/window.py",
+]

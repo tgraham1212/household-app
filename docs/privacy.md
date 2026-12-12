@@ -48,6 +48,17 @@ are invented.
 - **Profile files are not yet encrypted.** That, and backups, arrive in the
   `profile-protection` change, which must be finished before any real data is imported.
 
+## What runs before a commit and a push
+
+`.pre-commit-config.yaml` lists the checks git runs on your PC:
+
+| When | Check | What it does |
+|---|---|---|
+| Before every commit | Secret scan (gitleaks) | Safeguard 3 above. |
+| Before a commit that holds Python files | Code style (ruff) | Keeps the engine's code in one style. Not a privacy check. |
+| Before a commit that holds Rust files | Window program format (`cargo fmt`) | Keeps the window program's code in one style. Not a privacy check. See `docs/desktop-window.md`. |
+| Before every push | Refuse a push straight to main | Next section. |
+
 ## Pushing straight to main is refused
 
 Changes reach the `main` branch through a pull request whose checks have passed
