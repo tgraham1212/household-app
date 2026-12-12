@@ -11,12 +11,15 @@ and changed in one place.
   `ui/src/tokens/hex.ts` (tokens as plain colour values), `ui/src/tokens/icon.ts` (the app
   icon's drawing), `tools/checks/style.py` (checks on the screen's files),
   `ui/.storybook/main.ts` and `ui/.storybook/preview.ts` (the living style guide's settings),
-  `ui/src/tokens/Tokens.stories.tsx` (the tokens page)
+  `ui/src/tokens/Tokens.stories.tsx` (the tokens page), `ui/src/base.css` (page-wide
+  styles), the components in `ui/src/components/` and the charts in `ui/src/charts/` (both
+  listed below), `ui/src/fixtures/sample.ts` (the invented figures the guide shows)
 - **Runs:** the colour rules run with the screen's tests (`npm --prefix ui test`); the file
   checks run with the engine's tests (`uv run pytest`); both run on every push, and the
   style guide is built on every push (`.github/workflows/ci.yml`)
 - **Tests:** `ui/src/tokens/tokens.test.ts`, `ui/src/stories.test.tsx`,
-  `tests/test_visual_style.py`
+  `tests/test_visual_style.py`, a `.test.tsx` file beside each component, and
+  `ui/src/charts/charts.test.tsx`
 
 ## Opening the living style guide
 
@@ -110,8 +113,79 @@ The failure names the token, the background and the measured ratio.
 
 A change to a colour the owner has approved is shown to the owner before it is merged.
 
+## Components
+
+Each component is four files side by side in `ui/src/components/`: the component
+(`Name.tsx`), its styles (`Name.module.css`), its entry in the living style guide
+(`Name.stories.tsx`) and its tests (`Name.test.tsx`). A component with no entry fails
+`tests/test_visual_style.py` (requirement 7.14).
+
+| Component | What it is | Requirement |
+|---|---|---|
+| `ui/src/components/AppIcon.tsx` | The house on the total line: roof, chimney and door standing on a double rule. The browser-tab icon is the same drawing. | 7.10 |
+| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; the open profile and "read-only"; below the rule, the current section's views. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/Panel.tsx` | A titled part of a screen, opened by a rule across its top, with an optional note on the right. | |
+| `ui/src/components/DataTable.tsx` | A table with quiet column headings, banded rows, right-aligned figures, an optional selected row and an optional total row closed by a double rule. | 7.9 |
+| `ui/src/components/Money.tsx` | An amount of money, in full or in whole units with the exact amount as its tooltip. The text is built by `ui/src/format/money.ts`. | 4.4, 4.5, 7.8 |
+| `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour. | 7.7 |
+| `ui/src/components/Legend.tsx` | Names beside their colours, for charts. | 7.13 |
+| `ui/src/components/MonthStepper.tsx` | Previous and next buttons around a month's name. It reports the button pressed; it holds no data. | 7.12 |
+
+`Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
+spending, where a rise is the bad direction, the screens that show spending will need the
+colours the other way round; that option is not built yet and belongs to the change that
+adds those screens.
+
+### How to add a component
+
+1. Create the four files in `ui/src/components/`. Take every colour, size and space from the
+   tokens (`var(--color-...)`, `var(--text-...)`, `var(--space-...)`).
+2. Write its entry with figures from `ui/src/fixtures/sample.ts`. Entries never call the
+   engine and never show real data.
+3. Add it to the table above and to this document's list in `docs/feature-docs.toml`.
+4. Run `npm --prefix ui test` and `uv run pytest`.
+
+## Charts
+
+Charts are drawn with Recharts and live in `ui/src/charts/`. `ui/src/charts/theme.ts` holds
+what they share: colours by the job they do, type sizes, line weights, the style of the box
+that follows the pointer, and the rule that labels the value axis in round numbers. Every
+chart takes its colours from the tokens through that file.
+
+| Chart | The question it answers | Looks like |
+|---|---|---|
+| `ui/src/charts/TrendChart.tsx` | Where is this figure heading? | A line over time. A projection is a dashed line inside a band for its likely range. The value axis does not start at zero, so the direction of travel is visible. |
+| `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. |
+| `ui/src/charts/ColumnsAgainstUsual.tsx` | Is this period out of the ordinary? | One column per period, the latest in the accent colour, against a dashed line at the usual level. |
+
+Rules every chart follows:
+
+- **Series are named in words** (requirement 7.13). A chart with 2 or more series has a
+  `Legend`; a chart with 1 series is named by its title and has no legend.
+- **Category colours keep their order.** A category takes the same colour everywhere, from
+  `categoryColor()` in `ui/src/tokens/tokens.ts`. There is no ninth colour: more than 8
+  categories means grouping the smallest into "Other".
+- **One value axis.** Two measures on different scales get two charts, not two axes.
+- **Text is never in a series colour.** Labels and figures use the text colours; the mark
+  beside them carries the colour.
+- **Fixed size.** Each chart is given a width and a height, so it draws the same in the
+  tests as on the screen.
+
+Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
+screen passes each chart two small functions that turn a value into text: a short one for
+the axis and a full one for the box that follows the pointer.
+
+### Price charts (candlesticks)
+
+Recharts has no candlestick chart, and none is built here. The plan agreed with the owner:
+add TradingView Lightweight Charts for price charts only, in the `investments-and-trades`
+change, and move to ECharts instead if those screens need more than it offers. Both draw on
+a canvas and cannot read a stylesheet, which is why `tokenHex()` exists. Lightweight Charts
+asks for a TradingView credit; its licence terms are to be confirmed in that change.
+
 ## Keeping This Document Current
 
 Update this document in the same change as any edit to the files listed under **Code**
 above. The table of colour rules must match the requirements numbered 7.1 to 7.6 in the
-`visual-style` spec.
+`visual-style` spec, and the component and chart tables must list every component in
+`ui/src/components/` and every chart in `ui/src/charts/`.

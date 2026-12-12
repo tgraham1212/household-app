@@ -1,0 +1,57 @@
+.table {
+  width: 100%;
+}
+
+/* The caption is for screen readers; the panel's heading is what is drawn. */
+.caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.heading {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-rule-axis);
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cell {
+  padding: var(--space-2) var(--space-4);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.heading[data-align="left"],
+.cell[data-align="left"] {
+  text-align: left;
+}
+
+.heading[data-align="right"],
+.cell[data-align="right"] {
+  text-align: right;
+}
+
+.row:nth-child(even) {
+  background: var(--color-surface-band);
+}
+
+.row[aria-current="true"] {
+  background: var(--color-surface-selected);
+}
+
+.row[aria-current="true"] .cell {
+  font-weight: 600;
+}
+
+/* The total: a single rule above it and the bookkeeper's double rule below. */
+[data-total] .cell {
+  border-top: 1px solid var(--color-text);
+  border-bottom: 3px double var(--color-text);
+  font-weight: 600;
+}

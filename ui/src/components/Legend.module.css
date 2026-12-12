@@ -1,0 +1,42 @@
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+/* Each mark is drawn in its series' colour, which the component sets as the
+   mark's text colour. */
+.mark[data-mark="box"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.mark[data-mark="band"] {
+  width: 16px;
+  height: 10px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.mark[data-mark="line"] {
+  width: 16px;
+  border-top: 2px solid currentColor;
+}
+
+.mark[data-mark="dashed"] {
+  width: 16px;
+  border-top: 2px dashed currentColor;
+}

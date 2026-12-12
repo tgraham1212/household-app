@@ -59,3 +59,23 @@ def test_catalogue_check_names_an_open_address_and_reporting(tmp_path):
     assert len(findings) == 2
     assert "--host 127.0.0.1" in findings[0]
     assert "disableTelemetry" in findings[1]
+
+
+def test_every_component_has_a_catalogue_entry():
+    assert style.catalogue_entry_findings() == []
+
+
+def test_catalogue_check_names_a_component_without_an_entry(tmp_path):
+    (tmp_path / "components").mkdir()
+    (tmp_path / "charts").mkdir()
+    for name in ("Shown.tsx", "Shown.stories.tsx", "Shown.test.tsx", "Hidden.tsx"):
+        (tmp_path / "components" / name).write_text("export {};\n")
+    (tmp_path / "charts" / "theme.ts").write_text("export {};\n")
+    (tmp_path / "charts" / "Trend.tsx").write_text("export {};\n")
+
+    findings = style.catalogue_entry_findings(tmp_path)
+
+    assert len(findings) == 2
+    assert "Hidden.tsx has no entry" in findings[0]
+    assert "Add Hidden.stories.tsx" in findings[0]
+    assert "Trend.tsx has no entry" in findings[1]

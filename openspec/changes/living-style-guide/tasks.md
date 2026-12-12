@@ -30,39 +30,39 @@
 
 ## 5. Figures
 
-- [ ] 5.1 Write `ui/src/format/money.ts` and `ui/src/format/money.test.ts` with the tests `formats from whole minor units` and `whole-unit form rounds half away from zero`, covering every scenario of requirements 4.4 and 4.5 and the refusal of a fractional number; verify the tests pass
-- [ ] 5.2 Add `tests/test_money.py::test_screen_currency_digits_match_engine`, comparing the screen's list of currency decimal places with the engine's; verify it passes and fails when one list is changed
-- [ ] 5.3 Add a "Calc 2: Whole-unit display" section to `docs/calculations.md` (module `ui/src/format/money.ts`, the rounding rule, why a column can differ from its total by 1 or 2 units); verify `uv run pytest tests/test_calculations_doc.py` passes
-- [ ] 5.4 Build `Money` with its catalogue entry and `Money.test.tsx` (`figures use equal-width digits`, `whole-unit figures carry the exact amount`); verify the tests pass
-- [ ] 5.5 Build `Change` with its catalogue entry and `Change.test.tsx` (`a gain or loss carries a sign as well as a colour`), covering the gain, loss and no-change scenarios of requirement 7.7; verify the test passes
+- [x] 5.1 Write `ui/src/format/money.ts` and `ui/src/format/money.test.ts` with the tests `formats from whole minor units` and `whole-unit form rounds half away from zero`, covering every scenario of requirements 4.4 and 4.5 and the refusal of a fractional number; verify the tests pass
+- [x] 5.2 Add `tests/test_money.py::test_screen_currency_digits_match_engine`, comparing the screen's list of currency decimal places with the engine's; verify it passes and fails when one list is changed
+- [x] 5.3 Add a "Calc 2: Whole-unit display" section to `docs/calculations.md` (module `ui/src/format/money.ts`, the rounding rule, why a column can differ from its total by 1 or 2 units); verify `uv run pytest tests/test_calculations_doc.py` passes
+- [x] 5.4 Build `Money` with its catalogue entry and `Money.test.tsx` (`figures use equal-width digits`, `whole-unit figures carry the exact amount`); verify the tests pass
+- [x] 5.5 Build `Change` with its catalogue entry and `Change.test.tsx` (`a gain or loss carries a sign as well as a colour`), covering the gain, loss and no-change scenarios of requirement 7.7; verify the test passes
 
 ## 6. Components
 
-- [ ] 6.1 Add the every-component-has-an-entry check to `tools/checks/style.py` with `tests/test_visual_style.py::test_every_component_has_a_catalogue_entry` and a broken-sample test; verify both pass
-- [ ] 6.2 Build `AppIcon` from the drawing in design Decision 6, with an entry showing it at 16, 24, 32, 48 and 64 pixels; verify the generated `favicon.svg` uses the same drawing and the entry matches round 5 of the mock-ups, cut B
-- [ ] 6.3 Build `AppHeader` with entries for "no sections", "Spending, Year grid" and "no profile open", and `AppHeader.test.tsx` with the tests `shows icon, name, open profile and read-only label` and `marks the current section and the current view`; verify the tests pass and the entry matches "Menu B" in the mock-ups
-- [ ] 6.4 Build `Panel` and `MonthStepper` with entries and tests (the stepper reports "previous" and "next" presses and its buttons have spoken names); verify the tests pass
-- [ ] 6.5 Build `DataTable` with entries for a table with a total, without a total and with a selected row, and `DataTable.test.tsx` with the test `the total row is set apart as a total`; verify the test passes
-- [ ] 6.6 Build `Legend` with an entry showing all 7 category colours in order and a test that names and colours stay paired; verify the test passes
-- [ ] 6.7 Add each component to the list in `docs/style-guide.md` and to its registration in `docs/feature-docs.toml`; verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
+- [x] 6.1 Add the every-component-has-an-entry check to `tools/checks/style.py` with `tests/test_visual_style.py::test_every_component_has_a_catalogue_entry` and a broken-sample test; verify both pass
+- [x] 6.2 Build `AppIcon` from the drawing in design Decision 6, with an entry showing it at 16, 24, 32, 48 and 64 pixels; verify the generated `favicon.svg` uses the same drawing and the entry matches round 5 of the mock-ups, cut B
+- [x] 6.3 Build `AppHeader` with entries for "no sections", "Spending, Year grid" and "no profile open", and `AppHeader.test.tsx` with the tests `shows icon, name, open profile and read-only label` and `marks the current section and the current view`; verify the tests pass and the entry matches "Menu B" in the mock-ups
+- [x] 6.4 Build `Panel` and `MonthStepper` with entries and tests (the stepper reports "previous" and "next" presses and its buttons have spoken names); verify the tests pass
+- [x] 6.5 Build `DataTable` with entries for a table with a total, without a total and with a selected row, and `DataTable.test.tsx` with the test `the total row is set apart as a total`; verify the test passes
+- [x] 6.6 Build `Legend` with an entry showing all 7 category colours in order and a test that names and colours stay paired; verify the test passes
+- [x] 6.7 Add each component to the list in `docs/style-guide.md` and to its registration in `docs/feature-docs.toml`; verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
 
 ## 7. Charts
 
-- [ ] 7.1 Write the chart theme in `ui/src/charts/` (colours, type and line weights from the tokens); verify `tests/test_visual_style.py::test_screen_colours_come_from_tokens` still passes with the chart files present
-- [ ] 7.2 Build the three example charts of design Decision 6 (trend with projection band, stacked columns with legend, columns against a dashed "usual" line) with entries using the figures in `ui/src/fixtures/`, and `charts.test.tsx` with the test `every series is named in words`; verify the test passes and `every catalogue entry draws without error` still passes
-- [ ] 7.3 Add a "Charts" part to `docs/style-guide.md` (which chart suits which question, the candlestick plan from design Decision 7) and register the chart files; verify `uv run pytest tests/test_feature_docs.py` passes
+- [x] 7.1 Write the chart theme in `ui/src/charts/` (colours, type and line weights from the tokens); verify `tests/test_visual_style.py::test_screen_colours_come_from_tokens` still passes with the chart files present
+- [x] 7.2 Build the three example charts of design Decision 6 (trend with projection band, stacked columns with legend, columns against a dashed "usual" line) with entries using the figures in `ui/src/fixtures/`, and `charts.test.tsx` with the test `every series is named in words`; verify the test passes and `every catalogue entry draws without error` still passes
+- [x] 7.3 Add a "Charts" part to `docs/style-guide.md` (which chart suits which question, the candlestick plan from design Decision 7) and register the chart files; verify `uv run pytest tests/test_feature_docs.py` passes
 
 ## 8. The status screen and owner review
 
-- [ ] 8.1 Apply the look to `ui/src/App.tsx` per design Decision 11 (header with no sections, version and profile in a panel); verify `ui/src/App.test.tsx` passes unchanged and `uv run household` shows the styled screen with the demo profile
-- [ ] 8.2 Add the rows "Keyboard focus ring" and "Style guide opens with one command" to `docs/inspection-checklist.md`; verify `uv run pytest tests/test_requirements.py` passes
+- [x] 8.1 Apply the look to `ui/src/App.tsx` per design Decision 11 (header with no sections, version and profile in a panel); verify `ui/src/App.test.tsx` passes unchanged and `uv run household` shows the styled screen with the demo profile
+- [x] 8.2 Add the rows "Keyboard focus ring" and "Style guide opens with one command" to `docs/inspection-checklist.md`; verify `uv run pytest tests/test_requirements.py` passes
 - [ ] 8.3 Demonstrate requirement 7.15 with the owner: run `npm --prefix ui run storybook`, confirm the guide opens within 60 seconds and lists the tokens and every component, and record the date and result in `docs/inspection-checklist.md`
-- [ ] 8.4 Inspect requirement 7.12 in the open guide: press Tab through the header entry and the month stepper, confirm each control shows the focus ring, and record the date and result in `docs/inspection-checklist.md`
+- [x] 8.4 Inspect requirement 7.12 in the open guide: press Tab through the header entry and the month stepper, confirm each control shows the focus ring, and record the date and result in `docs/inspection-checklist.md`
 - [ ] 8.5 Ask the owner to compare the catalogue with rounds 3 to 5 of the mock-ups and note any difference; verify each noted difference is fixed or recorded in `docs/style-guide.md` as accepted
 
 ## 9. Integration check
 
-- [ ] 9.1 Run `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run build-storybook`; verify all exit 0, including the named-test-exists check for every requirement of this change
+- [x] 9.1 Run `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run build-storybook`; verify all exit 0, including the named-test-exists check for every requirement of this change
 - [ ] 9.2 With the PC's network disconnected, start the app with `uv run household` and open the built screen; verify it appears in its typefaces with its icon (requirement 5.7, second scenario)
 - [ ] 9.3 Run `openspec validate living-style-guide --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" row of `docs/inspection-checklist.md`
 

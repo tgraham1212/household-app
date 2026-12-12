@@ -1,0 +1,22 @@
+.panel {
+  padding-top: 7px;
+  border-top: 2px solid var(--color-text);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  font-size: var(--text-lg);
+}
+
+.note {
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}

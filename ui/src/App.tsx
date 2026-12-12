@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 
 import { getStatus, type Status } from "./api/client";
+import styles from "./App.module.css";
+import { AppHeader } from "./components/AppHeader";
+import { Panel } from "./components/Panel";
 
 type State =
   | { kind: "loading" }
   | { kind: "ready"; status: Status }
   | { kind: "engine-down" };
 
-// The status screen. It is deliberately unstyled: appearance belongs to the
-// living style guide, which is the next change.
+// The status screen: the header, then the app's version and the open profile.
+// The header has no menu yet; section tabs appear when the first section exists.
 export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
 
@@ -27,28 +30,36 @@ export default function App() {
   }, []);
 
   if (state.kind === "loading") {
-    return <p>Starting…</p>;
+    return <p className={styles.page}>Starting…</p>;
   }
 
   if (state.kind === "engine-down") {
     return (
-      <main>
-        <h1>Household</h1>
-        <p role="alert">The engine is not running.</p>
-      </main>
+      <div className={styles.page}>
+        <AppHeader profile={null} />
+        <main>
+          <Panel title="Status">
+            <p role="alert">The engine is not running.</p>
+          </Panel>
+        </main>
+      </div>
     );
   }
 
   const { status } = state;
   return (
-    <main>
-      <h1>{status.app}</h1>
-      <dl>
-        <dt>Version</dt>
-        <dd>{status.version}</dd>
-        <dt>Open profile</dt>
-        <dd>{status.profile ?? "No profile is open"}</dd>
-      </dl>
-    </main>
+    <div className={styles.page}>
+      <AppHeader name={status.app} profile={status.profile} />
+      <main>
+        <Panel title="Status">
+          <dl className={styles.facts}>
+            <dt>Version</dt>
+            <dd className="figures">{status.version}</dd>
+            <dt>Open profile</dt>
+            <dd>{status.profile ?? "No profile is open"}</dd>
+          </dl>
+        </Panel>
+      </main>
+    </div>
   );
 }
