@@ -1,0 +1,80 @@
+# app-shell Specification
+
+## Purpose
+
+Describes the running app that every later feature is added to: an engine on the owner's PC
+that answers requests, and a screen that shows what the engine provides.
+
+## Requirements
+
+### Requirement: 5.1 The engine answers this PC only
+The engine SHALL accept connections on the loopback address (127.0.0.1) alone.
+
+**Rationale:** Other devices on the home network or the internet have no reason to reach the app.
+**Traces to:** 5, 2
+**Verified by:** Test: `tests/test_app_shell.py::test_engine_binds_loopback_only`
+
+#### Scenario: The engine starts
+- **WHEN** the engine is started
+- **THEN** it listens on 127.0.0.1 and on 0 other addresses
+
+#### Scenario: A start is requested on another address
+- **WHEN** the engine is asked to listen on an address other than 127.0.0.1
+- **THEN** it stops with a message naming the problem
+
+### Requirement: 5.2 The engine reports its status
+The engine SHALL report its version and the name of the open profile on request.
+
+**Rationale:** Gives the screen, the tests and the owner one place to confirm the app is running and on which data.
+**Traces to:** 5, 3
+**Verified by:** Test: `tests/test_app_shell.py::test_status_reports_version_and_profile`
+
+#### Scenario: Status is requested with the demo profile open
+- **WHEN** status is requested while `demo` is open
+- **THEN** the answer holds the app version and the profile name `demo`
+
+### Requirement: 5.3 The engine's requests change local data only
+The engine SHALL limit its data-changing requests to the owner's local records (profiles, categories, settings).
+
+**Rationale:** Editing a category or creating a profile is allowed; nothing the screen can ask for reaches a financial account.
+**Traces to:** 5, 1
+**Verified by:** Test: `tests/test_app_shell.py::test_changing_routes_are_local_only`
+
+#### Scenario: The engine's requests are listed
+- **WHEN** every request the engine accepts is listed
+- **THEN** each data-changing request is on the documented list of local-record requests
+
+### Requirement: 5.4 The screen shows the app's status
+The screen SHALL show the app name, the app version and the name of the open profile.
+
+**Traces to:** 5, 3
+**Verified by:** Test: `ui/src/App.test.tsx::shows version and open profile`
+
+#### Scenario: The screen is opened with the demo profile
+- **WHEN** the owner opens the screen while `demo` is open
+- **THEN** the screen shows the app name, the version and `demo`
+
+#### Scenario: The engine is not running
+- **WHEN** the screen is opened and the engine does not answer within 5 seconds
+- **THEN** the screen shows a message that the engine is not running
+
+### Requirement: 5.5 The screen gets its data from the engine alone
+The screen SHALL obtain all of its data through the engine's local API.
+
+**Rationale:** A screen with one source of data and no dependence on a particular browser can later run in its own window unchanged.
+**Traces to:** 5
+**Verified by:** Test: `tests/test_app_shell.py::test_ui_has_single_data_client`
+
+#### Scenario: Screen code is checked
+- **WHEN** the screen's code is checked for network requests
+- **THEN** every request is made by the one API client module and goes to the engine
+
+### Requirement: 5.6 The app starts with one command
+The app SHALL start the engine and open the screen from one command.
+
+**Traces to:** 5
+**Verified by:** Demonstration: running the start command opens the status screen (task 8.2).
+
+#### Scenario: Owner starts the app
+- **WHEN** the owner runs the start command
+- **THEN** the engine starts and the screen opens within 10 seconds
