@@ -8,8 +8,8 @@ so one mistake is not enough.
   (secrets), `engine/household/allowed_hosts.py` (outside connections),
   `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
   `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`
-- **Runs:** before every commit and push on your PC, and on GitHub for every push
-  (`.github/workflows/ci.yml`)
+- **Runs:** before every commit and push on your PC, and on GitHub for every push and pull
+  request (`.github/workflows/ci.yml`)
 - **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`
 
 ## The safeguards, from strongest to weakest
@@ -67,6 +67,20 @@ are invented.
 | Before a commit that holds Python files | Code style (ruff) | Keeps the engine's code in one style. Not a privacy check. |
 | Before a commit that holds Rust files | Window program format (`cargo fmt`) | Keeps the window program's code in one style. Not a privacy check. See `docs/desktop-window.md`. |
 | Before every push | Refuse a push straight to main | Next section. |
+
+## What runs on GitHub
+
+`.github/workflows/ci.yml` runs three jobs for every push and pull request. A pull request
+is merged only when all three are green.
+
+| Job | What it does |
+|---|---|
+| Secret scan | Safeguard 4 above: gitleaks over the full history. |
+| Checks | Code style, the screen's tests and builds, and the engine's tests and project-standard checks, the privacy tests among them. |
+| Window | Builds the window program and runs its rules and the real-window tests, among them the watch for connections to other computers (safeguards 9 and 10). See `docs/desktop-window.md`. |
+
+The jobs run on GitHub's machines with the project's code and invented data only. No
+profile, secret or figure of yours is there to be used.
 
 ## Pushing straight to main is refused
 

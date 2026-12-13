@@ -20,7 +20,8 @@ page inside the window can use nothing on the PC but the engine's local API
   `window/src-tauri/Cargo.toml` and `window/src-tauri/tauri.conf.json` (settings),
   `window/package.json` (the build commands), `rust-toolchain.toml` (the Rust version),
   `tools/checks/window.py` (the rules below), `tools/window_shortcut.ps1` (the Start menu
-  entry), `tools/window_watch.py` (the watch for outside connections)
+  entry), `tools/window_watch.py` (the watch for outside connections),
+  `.github/workflows/ci.yml` (the "Window" job)
 - **Runs:** on your PC, each time the app is started from the Start menu
 - **Tests:** `tests/test_window_rules.py` (the rules and the Start menu entry),
   `tests/test_window_e2e.py` (the real window, with its helpers in `tests/window_tools.py`),
@@ -199,8 +200,67 @@ what they are listening on, and where its window is.
 - To see which page the window has loaded, the tests switch on the browser part's own
   debugging port for their starts, through the setting WebView2 reads for extra switches
   (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`).
+- WebView2 ignores that setting when the program starting it has administrator rights.
+  On your PC the tests run without them. On GitHub's machines everything has them, so
+  there the CI job sets the port the way Microsoft documents for that case, a
+  machine-wide Windows setting, and tells the tests the port
+  (`HOUSEHOLD_FIXED_DEBUGGING_PORT`). The first two runs on GitHub failed in five tests
+  until this was found.
 
-**A limit this shows.** Any program that starts the window program can hand the browser part
+### On GitHub
+
+The "Window" job of `.github/workflows/ci.yml` runs on one of GitHub's Windows machines for
+every push and pull request, beside the "Checks" and "Secret scan" jobs. A pull request is
+merged only when all three are green. The job:
+
+1. installs the Rust version named in `rust-toolchain.toml`, and keeps Rust's build files
+   from one run to the next;
+2. checks the window code's layout (`cargo fmt --check`), lints it with warnings as errors
+   (`cargo clippy`), and runs its unit tests (`cargo test`);
+3. builds the screen and then the window program;
+4. sets the machine's screen to 1920 by 1080, because GitHub's machines start at 1024 by
+   768, which is smaller than the window's smallest size;
+5. runs `tests/test_window_rules.py` and `tests/test_window_e2e.py` with
+   `HOUSEHOLD_REQUIRE_WINDOW=1`: the real window opens on GitHub's machine too, WebView2
+   included, and the two watched starts must show no connection to another computer.
+
+Measured on pull request 5 (2026-12-12):
+
+| | Time |
+|---|---|
+| "Window", first run (nothing kept from an earlier run) | 16 min 12 s |
+| "Window", later runs (Rust's build files kept) | 7 min 10 s to 7 min 39 s (three runs) |
+| "Checks", which runs beside it | 2 min 11 s to 2 min 34 s (five runs) |
+| What a pull request waits for in total | As long as its slowest job: 7 to 8 minutes, or about 16 on a first run |
+
+Before this change a pull request waited about 2 minutes, for "Checks" alone.
+
+Where the time goes on a later run: about 3 and a half minutes for the 33 window tests (the
+two watched starts alone take 2 and a half minutes), under 2 minutes to build the window
+program, and the rest to fetch tools and packages. A first run builds
+every Rust package from nothing, which took 6 and a half minutes for the build and nearly 3
+for the lint. Rust's build files are kept under a name made from the Rust version and
+`Cargo.lock`, so the run after either of them changes is a first run again. GitHub also
+drops kept files that no run has used for 7 days.
+
+GitHub's machine can show a window, so the real-window tests run there in full and none is
+skipped. Getting them green took three corrections, none of them to the window program:
+
+- The screen size, as in step 4.
+- The debugging port the tests read the page through, described under "How the real window
+  is tested" above.
+- A mistake in the tests' own tools. Windows hands the number of a finished program to a
+  new one, and still shows the old number as the parent of whatever the finished program
+  had started. On one run a helper of the window was given a number that a start-up
+  program of the machine had once held, and the tools took most of the machine for
+  programs the window had started. They now count a program only if it began after the
+  one it is listed under (`started_by` in `tests/window_tools.py`). The tools only ever end
+  the program they started themselves, and the mistake could fail a test wrongly but not
+  pass one.
+
+### A limit the tests show
+
+Any program that starts the window program can hand the browser part
 switches in the same way, a debugging port among them, and so could read what the window
 shows. That takes a program already running under your Windows account, which can read your
 profile files directly. The window does not defend against such a program, and neither does

@@ -98,4 +98,5 @@ code = [
     "tools/checks/window.py",
     "tools/window_shortcut.ps1",
     "tools/window_watch.py",
+    ".github/workflows/ci.yml",
 ]

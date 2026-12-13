@@ -63,14 +63,14 @@
 
 ## 9. Checks on GitHub
 
-- [ ] 9.1 Add the "Window" job to `.github/workflows/ci.yml` per design Decision 13, every step pinned to an exact version; verify the job is green on the pushed branch with the window tests run, not skipped. If GitHub's machine cannot show a window, apply the fallback in the design's risks and record it in `docs/desktop-window.md`
-- [ ] 9.2 Measure the "Window" job's time on a first run and on a cached run and the time a pull request now waits in total, and write them into `docs/desktop-window.md`; update the "CI run on pull request" row of `docs/inspection-checklist.md` to name both jobs, and the description of the workflow in `docs/privacy.md`; verify the three documents agree with the workflow file
+- [x] 9.1 Add the "Window" job to `.github/workflows/ci.yml` per design Decision 13, every step pinned to an exact version; verify the job is green on the pushed branch with the window tests run, not skipped. If GitHub's machine cannot show a window, apply the fallback in the design's risks and record it in `docs/desktop-window.md`
+- [x] 9.2 Measure the "Window" job's time on a first run and on a cached run and the time a pull request now waits in total, and write them into `docs/desktop-window.md`; update the "CI run on pull request" row of `docs/inspection-checklist.md` to name both jobs, and the description of the workflow in `docs/privacy.md`; verify the three documents agree with the workflow file
 
 ## 10. Integration check
 
-- [ ] 10.1 Run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `npm --prefix window run build`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
-- [ ] 10.2 Confirm the change's boundaries: `git diff --stat main -- ui/src` prints nothing, `git status` lists no build output, and no file in the change holds a path, name or address personal to the owner; verify by the three outputs
-- [ ] 10.3 Run `openspec validate desktop-window --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+- [x] 10.1 Run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `npm --prefix window run build`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
+- [x] 10.2 Confirm the change's boundaries: `git diff --stat main -- ui/src` prints nothing, `git status` lists no build output, and no file in the change holds a path, name or address personal to the owner; verify by the three outputs
+- [x] 10.3 Run `openspec validate desktop-window --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
 
 ## Workflow follow-up
 
