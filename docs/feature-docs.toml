@@ -56,6 +56,17 @@ code = [
     "tools/make_format_fixture.py",
 ]
 
+[docs."connected-accounts.md"]
+code = [
+    "engine/household/sources/plaid.py",
+    "engine/household/connections/convert.py",
+    "engine/household/connections/store.py",
+    "engine/household/connections/linking.py",
+    "engine/household/connections/refresh.py",
+    "engine/household/allowed_hosts.py",
+    "engine/household/storage/migrations/002_connected_accounts.sql",
+]
+
 [docs."backups.md"]
 code = [
     "engine/household/backup.py",

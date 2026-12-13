@@ -6,9 +6,11 @@ import subprocess
 import sys
 import textwrap
 import time
+from datetime import date
 
 import pytest
 from household import backup, storage
+from household.connections.refresh import refresh
 from household.profiles import ProfileError
 from household.protection import (
     DamagedFile,
@@ -21,6 +23,7 @@ from household.protection import (
     opened,
     saving,
 )
+from plaid_double import bank, connected
 from protection_tools import (
     OTHER_PASSWORD,
     PASSWORD,
@@ -242,7 +245,7 @@ def backups(store, tmp_path):
 # -- requirement 9.4 --
 
 
-def test_safety_copy_before_a_bulk_rewrite(store, clock):
+def test_safety_copy_before_a_bulk_rewrite(store, clock, double):
     recovery_key = make_profile(store, "home", "Checking")
     assert _safety(store) == []
 
@@ -280,9 +283,48 @@ def test_safety_copy_before_a_bulk_rewrite(store, clock):
     _change(store, "home", "Savings", OTHER_PASSWORD)
     assert len(_safety(store)) == 2
 
+    # A refresh that stores new data: one copy, of the profile as it was before it.
+    clock.advance(5)
+    profile = store.open("home", OTHER_PASSWORD)
+    (login,) = connected(profile, double, bank())
+    before = store.path("home").read_bytes()
+    result = refresh(profile, store, date(2027, 1, 10), "2027-01-10T15:00:00Z")
+    assert result["stored"] is True
+    assert len(_safety(store)) == 3
+    assert _safety(store)[-1].read_bytes() == before
+    assert store.path("home").read_bytes() != before
 
-def test_operation_is_refused_when_the_safety_copy_cannot_be_made(store):
+    # A refresh that finds nothing new: no copy, and only the time of the refresh changes.
+    clock.advance(5)
+
+    def held():
+        with profile.read() as connection:
+            return list(connection.iterdump())
+
+    earlier = held()
+    result = refresh(profile, store, date(2027, 1, 10), "2027-01-10T19:30:00Z")
+    assert result["stored"] is False and result["message"] == "Everything is up to date."
+    assert len(_safety(store)) == 3
+    now = held()
+    differing = [(old, new) for old, new in zip(earlier, now, strict=True) if old != new]
+    assert len(differing) == 1
+    old, new = differing[0]
+    assert "INSERT INTO \"connections\"" in old
+    assert old.replace("2027-01-10T15:00:00Z", "2027-01-10T19:30:00Z") == new
+
+    # One changed balance is "at least 1 changed record": a copy is made again.
+    clock.advance(5)
+    login.accounts[0]["balances"]["current"] = 1.0
+    assert refresh(profile, store, date(2027, 1, 10), "2027-01-10T20:00:00Z")["stored"] is True
+    assert len(_safety(store)) == 4
+    profile.close()
+
+
+def test_operation_is_refused_when_the_safety_copy_cannot_be_made(store, double):
     recovery_key = make_profile(store, "home", "Checking")
+    profile = store.open("home", PASSWORD)
+    connected(profile, double, bank())
+    profile.close()
     # Something that is not a folder stands where the safety folder would be.
     blocked = store.data_dir / "safety-copies"
     blocked.write_text("in the way")
@@ -294,7 +336,15 @@ def test_operation_is_refused_when_the_safety_copy_cannot_be_made(store):
         store.new_recovery_key("home", PASSWORD)
 
     assert store.path("home").read_bytes() == before
-    store.open("home", PASSWORD).close()  # the earlier password, and the file is not held
+
+    # A refresh with something to store is refused the same way, and stores nothing.
+    profile = store.open("home", PASSWORD)  # the earlier password, and the file is not held
+    with pytest.raises(SaveFailed, match="safety copy of home could not be made"):
+        refresh(profile, store, date(2027, 1, 10), "2027-01-10T15:00:00Z")
+    assert store.path("home").read_bytes() == before
+    with profile.read() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
+    profile.close()
 
 
 # -- requirement 9.5 --

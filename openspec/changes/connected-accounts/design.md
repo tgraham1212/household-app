@@ -234,6 +234,16 @@ only recent transactions, shortly after linking. The refresh treats that as an o
 partial answer: what came is stored, and the bookmark means the next refresh picks up the
 rest. The result says so.
 
+**A part that is not given.** Added while building: positions, investment activity, and
+card and loan details are each read as a part of their own. If Plaid refuses one because the
+institution does not offer it or it is not collected yet, the part is noted in the result
+and the rest of the connection is stored. Any other refusal fails the whole connection, as
+above. Without this, one institution that offers no card details would never be read at all.
+
+**The demo profile.** Added while building: taking over, connecting and renewing are refused
+in the demo profile, and it is never offered the logins held on this PC. Otherwise real
+accounts could be read into the profile that tests and screenshots use.
+
 ### 8. Turning Plaid's answers into the app's records
 
 Documented as "Calc 3" in `docs/calculations.md`, with the code in

@@ -12,6 +12,30 @@ from abc import ABC, abstractmethod
 from datetime import date
 
 
+class SourceError(Exception):
+    """A source could not give what was asked. `code` is the outside service's own code."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class NeedsSignIn(SourceError):
+    """The institution wants the owner to sign in again before it gives more."""
+
+
+class NotReady(SourceError):
+    """The outside service is still collecting this; a later read will have it."""
+
+
+class Refused(SourceError):
+    """The outside service refused the request."""
+
+
+class CouldNotReach(SourceError):
+    """The outside service could not be reached."""
+
+
 class DataSource(ABC):
     """A place financial data is read from: a file, or a read-only aggregator."""
 
@@ -33,4 +57,19 @@ class DataSource(ABC):
 
     def fetch_prices(self, symbols: list[str], on: date) -> list[dict]:
         """Prices of securities on a date. Sources without prices return none."""
+        return []
+
+    def fetch_transaction_changes(self, bookmark: str | None) -> dict | None:
+        """Transactions added, changed and withdrawn since a bookmark, and the next bookmark.
+
+        Sources that cannot read changes return nothing.
+        """
+        return None
+
+    def fetch_investment_activity(self, start: date, end: date) -> list[dict]:
+        """Buys, sales, dividends and the like from `start` to `end`, both included."""
+        return []
+
+    def fetch_liabilities(self) -> list[dict]:
+        """Card and loan details. Sources without them return none."""
         return []

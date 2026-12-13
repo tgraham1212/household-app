@@ -1,0 +1,443 @@
+"""The refresh: what it reads, what it stores, and what it leaves alone.
+
+Plaid is played by tests/plaid_double.py; nothing here reaches the real service.
+"""
+
+from datetime import date
+
+import pytest
+from household import backup
+from household.connections import store as conn
+from household.connections.refresh import LOCKED, UNREACHABLE, Refresher, refresh
+from household.connections.store import ConnectionProblem
+from plaid_double import bank, broker, card_and_mortgage, connected, count, spend
+from protection_tools import PASSWORD
+
+DAY = date(2027, 1, 10)
+NEXT_DAY = date(2027, 1, 11)
+NOW = "2027-01-10T15:00:00Z"
+LATER = "2027-01-10T19:30:00Z"
+
+
+@pytest.fixture
+def home(store):
+    profile, _ = store.create("home", PASSWORD)
+    yield profile
+    profile.close()
+
+
+def _rows(profile, sql: str, *values) -> list[dict]:
+    with profile.read() as connection:
+        return [dict(row) for row in connection.execute(sql, values)]
+
+
+def _one(profile, sql: str, *values) -> dict:
+    (row,) = _rows(profile, sql, *values)
+    return row
+
+
+def _account_id(profile, name: str) -> int:
+    return _one(profile, "SELECT id FROM accounts WHERE name = ?", name)["id"]
+
+
+# -- requirement 10.4 ------------------------------------------------------------
+
+
+def test_refresh_reads_every_connection(store, home, double):
+    connected(home, double, bank(), broker())
+
+    result = refresh(home, store, DAY, NOW)
+
+    assert result["stored"] is True and result["message"] == "All connections were read."
+    assert [(one["institution"], one["ok"]) for one in result["connections"]] == [
+        ("Example Brokerage", True), ("First Example Bank", True)
+    ]
+    # The bank: accounts, balances and transactions.
+    accounts = _rows(home, "SELECT name, kind, currency, mask, official_name FROM accounts"
+                           " ORDER BY name")
+    assert [(a["name"], a["kind"]) for a in accounts] == [
+        ("Brokerage", "investment"), ("Everyday Checking", "checking"),
+        ("Rainy Day Savings", "savings"), ("Retirement", "investment"),
+    ]
+    assert accounts[1]["mask"] == "0001" and accounts[1]["official_name"]
+    checking = _account_id(home, "Everyday Checking")
+    assert _one(home, "SELECT * FROM balances WHERE account_id = ?", checking) == {
+        "account_id": checking, "on_date": "2027-01-10", "current_minor": 152033,
+        "available_minor": 149033, "limit_minor": None, "currency": "USD",
+    }
+    assert count(home, "balances") == 4
+    spent = _one(home, "SELECT * FROM transactions WHERE source_id = 'b1-t1'")
+    assert (spent["amount_minor"], spent["posted_on"], spent["pending"]) == (-1999, "2027-01-04", 0)
+    assert (spent["merchant"], spent["category"]) == ("Maple Street Market", "GENERAL_MERCHANDISE")
+    assert count(home, "transactions") == 3
+
+    # The broker: accounts, balances, positions and investment activity.
+    retirement = _account_id(home, "Retirement")
+    positions = _rows(
+        home,
+        "SELECT securities.ticker, positions.* FROM positions JOIN securities"
+        " ON securities.id = positions.security_id WHERE account_id = ? ORDER BY ticker",
+        retirement,
+    )
+    assert [p["ticker"] for p in positions] == ["EXBND", "EXCSH", "EXIDX"]
+    index = positions[2]
+    assert (index["quantity"], index["price"], index["price_on"]) == (
+        "123.4567", "200.01", "2027-01-08"
+    )
+    assert (index["value_minor"], index["cost_basis_minor"], index["on_date"]) == (
+        2469257, 1800000, "2027-01-10"
+    )
+    assert count(home, "positions") == 5 and count(home, "securities") == 3
+    activity = _rows(home, "SELECT * FROM investment_activity ORDER BY source_id")
+    assert [(a["kind"], a["subkind"], a["amount_minor"]) for a in activity] == [
+        ("buy", "buy", -50000), ("cash", "dividend", 1234), ("sell", "sell", 30300)
+    ]
+    assert activity[1]["security_id"] is None
+    # The first read of activity asks for the 730 days before today.
+    asked = [body for path, body in double.requests if path == "/investments/transactions/get"]
+    assert (asked[0]["start_date"], asked[0]["end_date"]) == ("2025-01-10", "2027-01-10")
+    # A bank is not asked for investments, nor a broker for card and loan details.
+    assert double.paths().count("/investments/holdings/get") == 1
+    assert "/liabilities/get" not in double.paths()
+
+    # A later read of activity asks from 30 days before the newest item held.
+    refresh(home, store, NEXT_DAY, LATER)
+    asked = [body for path, body in double.requests if path == "/investments/transactions/get"]
+    assert (asked[-1]["start_date"], asked[-1]["end_date"]) == ("2026-12-06", "2027-01-11")
+
+
+def test_a_card_and_a_mortgage(store, home, double):
+    connected(home, double, card_and_mortgage())
+    refresh(home, store, DAY, NOW)
+
+    card = _one(home, "SELECT * FROM card_details")
+    assert card["account_id"] == _account_id(home, "Rewards Card")
+    assert (card["statement_balance_minor"], card["minimum_payment_minor"]) == (38810, 3500)
+    assert (card["next_due_on"], card["purchase_rate"]) == ("2027-01-28", "21.24")
+    loan = _one(home, "SELECT * FROM loan_details")
+    assert loan["account_id"] == _account_id(home, "Home Loan")
+    assert (loan["interest_rate"], loan["next_payment_on"]) == ("3.375", "2027-02-01")
+    assert loan["next_payment_minor"] == 183055
+    # What is owed is a positive figure, with the kind saying it is a debt.
+    owed = _one(home, "SELECT kind, current_minor FROM accounts JOIN balances"
+                      " ON balances.account_id = accounts.id WHERE name = 'Home Loan'")
+    assert owed == {"kind": "loan", "current_minor": 25130012}
+    assert "/investments/holdings/get" not in double.paths()
+
+
+def test_a_part_an_institution_does_not_give_is_noted(store, home, double):
+    (login,) = connected(home, double, broker())
+    login.activity_not_ready = True
+    result = refresh(home, store, DAY, NOW)
+    (one,) = result["connections"]
+    assert one["ok"] is True
+    assert one["notes"] == [
+        "Investment activity: not ready yet at Plaid; a later refresh will have it"
+    ]
+    assert count(home, "positions") == 5 and count(home, "investment_activity") == 0
+
+    # History still arriving is said, and the bookmark picks up the rest next time.
+    (slow,) = connected(home, double, bank())
+    slow.history_complete = False
+    result = refresh(home, store, DAY, NOW)
+    assert "Older transactions are still arriving at Plaid; refresh again later" in (
+        result["connections"][1]["notes"]
+    )
+    slow.history_complete = True
+    slow.batch(added=[spend("b1-old", "b1-chk-0001", 5.0, "2025-03-01", "OLDER HISTORY")])
+    login.activity_not_ready = False
+    result = refresh(home, store, DAY, LATER)
+    assert [one["notes"] for one in result["connections"]] == [[], []]
+    assert count(home, "transactions") == 4 and count(home, "investment_activity") == 3
+
+    # An institution that does not offer the part at all.
+    login.refuse = {"/investments/holdings/get": "PRODUCTS_NOT_SUPPORTED"}
+    result = refresh(home, store, NEXT_DAY, LATER)
+    assert result["connections"][0]["notes"] == ["Positions: not given by this institution"]
+
+
+# -- requirement 10.6 ------------------------------------------------------------
+
+
+def test_one_failure_does_not_stop_the_rest(store, home, double):
+    first, second, third = connected(
+        home,
+        double,
+        bank("First Example Bank", "b1"),
+        bank("Second Example Bank", "b2"),
+        bank("Third Example Bank", "b3"),
+    )
+    refresh(home, store, DAY, NOW)
+    assert count(home, "transactions") == 9
+
+    for login, prefix in ((first, "b1"), (second, "b2"), (third, "b3")):
+        login.batch(added=[spend(f"{prefix}-t9", f"{prefix}-chk-0001", 7.0, "2027-01-09", "NEW")])
+        login.accounts[0]["balances"]["current"] = 99.0
+    second.error = "INSTITUTION_DOWN"
+
+    result = refresh(home, store, DAY, LATER)
+
+    by_name = {one["institution"]: one for one in result["connections"]}
+    assert by_name["First Example Bank"]["ok"] and by_name["Third Example Bank"]["ok"]
+    assert by_name["Second Example Bank"] == {
+        "institution": "Second Example Bank", "ok": False,
+        "message": "Refused by Plaid (INSTITUTION_DOWN).", "notes": [],
+    }
+    assert result["message"] == "2 of 3 connections were read."
+    assert result["stored"] is True
+    # The other 2 are updated; the failing one keeps its earlier data and bookmark.
+    assert count(home, "transactions", "source_id LIKE '%-t9'") == 2
+    assert count(home, "transactions", "source_id = 'b2-t9'") == 0
+    balances = _rows(home, "SELECT source_id, current_minor FROM accounts JOIN balances"
+                           " ON balances.account_id = accounts.id"
+                           " WHERE source_id LIKE '%-chk-0001' ORDER BY source_id")
+    assert [b["current_minor"] for b in balances] == [9900, 152033, 9900]
+    rows = {row["institution"]: row for row in conn.listed(home, DAY)}
+    assert rows["Second Example Bank"]["refreshed_at"] == NOW
+    assert rows["Second Example Bank"]["outcome"] == "refused"
+    assert rows["First Example Bank"]["refreshed_at"] == LATER
+    bookmark = _one(home, "SELECT transactions_bookmark FROM connections"
+                          " WHERE institution = 'Second Example Bank'")
+    assert bookmark["transactions_bookmark"] == "cursor-1"
+
+    # When it answers again, nothing was lost.
+    second.error = None
+    refresh(home, store, DAY, LATER)
+    assert count(home, "transactions") == 12
+
+    # Plaid cannot be reached: the profile is unchanged and the app says so.
+    before = home.path.read_bytes()
+    copies = len(backup.copies(store, "home"))
+    double.offline = True
+    result = refresh(home, store, NEXT_DAY, "2027-01-11T09:00:00Z")
+    assert result["message"] == UNREACHABLE == "Plaid could not be reached."
+    assert result["stored"] is False
+    assert [one["ok"] for one in result["connections"]] == [False, False, False]
+    assert home.path.read_bytes() == before
+    assert len(backup.copies(store, "home")) == copies
+    double.offline = False
+
+    # A login that gained a forbidden product is left unread; the rest are read.
+    third.products.append("transfer")
+    result = refresh(home, store, NEXT_DAY, "2027-01-11T09:05:00Z")
+    by_name = {one["institution"]: one for one in result["connections"]}
+    assert by_name["Third Example Bank"]["ok"] is False
+    assert "transfer" in by_name["Third Example Bank"]["message"]
+    assert by_name["First Example Bank"]["ok"] and by_name["Second Example Bank"]["ok"]
+    assert count(home, "balances", "on_date = '2027-01-11'") == 4, "2 accounts each of 2 banks"
+
+
+# -- requirement 10.7 ------------------------------------------------------------
+
+
+def test_repeated_refresh_holds_each_record_once(store, home, double):
+    bank_login, broker_login, card_login = connected(
+        home, double, bank(), broker(), card_and_mortgage()
+    )
+
+    # The same data twice.
+    refresh(home, store, DAY, NOW)
+    counted = (count(home, "transactions"), count(home, "investment_activity"))
+    assert counted == (4, 3)
+    refresh(home, store, DAY, LATER)
+    assert (count(home, "transactions"), count(home, "investment_activity")) == counted
+    # Read from the very start again (a lost bookmark), still once each.
+    with home.change() as connection:
+        connection.execute("UPDATE connections SET transactions_bookmark = NULL")
+    refresh(home, store, NEXT_DAY, LATER)
+    assert (count(home, "transactions"), count(home, "investment_activity")) == counted
+    assert count(home, "securities") == 3
+
+    # A pending payment posts.
+    card = "c1-crd-0005"
+    card_login.batch(added=[spend("c1-p1", card, 23.1, "2027-01-11", "CAFE PENDING", pending=True)])
+    refresh(home, store, NEXT_DAY, LATER)
+    assert _one(home, "SELECT pending FROM transactions WHERE source_id = 'c1-p1'")["pending"] == 1
+    card_login.batch(
+        added=[spend("c1-p2", card, 24.6, "2027-01-12", "BLUE DOOR CAFE", replaces="c1-p1")],
+        removed=["c1-p1"],
+    )
+    refresh(home, store, NEXT_DAY, LATER)
+    cafe = _rows(home, "SELECT source_id, pending, amount_minor FROM transactions"
+                       " WHERE description LIKE '%CAFE%'")
+    assert cafe == [{"source_id": "c1-p2", "pending": 0, "amount_minor": -2460}]
+    # The posted form alone, without Plaid's separate word that the pending one is gone.
+    card_login.batch(added=[spend("c1-p3", card, 8.0, "2027-01-12", "TEA PENDING", pending=True)])
+    refresh(home, store, NEXT_DAY, LATER)
+    card_login.batch(added=[spend("c1-p4", card, 8.0, "2027-01-13", "TEA", replaces="c1-p3")])
+    refresh(home, store, NEXT_DAY, LATER)
+    assert count(home, "transactions", "description LIKE 'TEA%'") == 1
+
+    # The institution withdraws a transaction.
+    assert count(home, "transactions", "source_id = 'b1-t3'") == 1
+    bank_login.batch(removed=["b1-t3"])
+    result = refresh(home, store, NEXT_DAY, LATER)
+    assert count(home, "transactions", "source_id = 'b1-t3'") == 0
+    assert "1 withdrawn" in result["connections"][-1]["message"]
+
+    # A changed transaction is changed in place.
+    bank_login.batch(
+        modified=[spend("b1-t1", "b1-chk-0001", 21.49, "2027-01-04", "MAPLE ST MARKET #12")]
+    )
+    refresh(home, store, NEXT_DAY, LATER)
+    assert _rows(home, "SELECT amount_minor FROM transactions WHERE source_id = 'b1-t1'") == [
+        {"amount_minor": -2149}
+    ]
+
+    # Activity that fell out of the window Plaid was asked for is kept.
+    broker_login.activity = broker_login.activity[:1]
+    refresh(home, store, NEXT_DAY, LATER)
+    assert count(home, "investment_activity") == 3
+
+
+# -- requirement 10.8 ------------------------------------------------------------
+
+
+def test_balances_and_positions_keep_one_record_per_day(store, home, double):
+    bank_login, broker_login = connected(home, double, bank(), broker())
+    checking = bank_login.accounts[0]
+
+    # Two refreshes on one day: one record, with the later figures.
+    refresh(home, store, DAY, NOW)
+    checking["balances"]["current"] = 1480.0
+    broker_login.holdings[0]["quantity"] = 125.0
+    broker_login.holdings[0]["institution_value"] = 25001.25
+    del broker_login.holdings[2]  # a position sold in full
+    refresh(home, store, DAY, LATER)
+    account = _account_id(home, "Everyday Checking")
+    assert _rows(home, "SELECT on_date, current_minor FROM balances WHERE account_id = ?",
+                 account) == [{"on_date": "2027-01-10", "current_minor": 148000}]
+    retirement = _account_id(home, "Retirement")
+    held = _rows(home, "SELECT quantity, value_minor FROM positions WHERE account_id = ?"
+                       " ORDER BY value_minor DESC", retirement)
+    assert held == [
+        {"quantity": "125", "value_minor": 2500125}, {"quantity": "50", "value_minor": 507500}
+    ]
+    assert count(home, "positions") == 4
+
+    # Refreshes on two days: a record for each day.
+    checking["balances"]["current"] = 1500.5
+    refresh(home, store, NEXT_DAY, "2027-01-11T08:00:00Z")
+    assert _rows(home, "SELECT on_date, current_minor FROM balances WHERE account_id = ?"
+                       " ORDER BY on_date", account) == [
+        {"on_date": "2027-01-10", "current_minor": 148000},
+        {"on_date": "2027-01-11", "current_minor": 150050},
+    ]
+    assert count(home, "balances") == 8
+    assert count(home, "positions", "on_date = '2027-01-10'") == 4
+    assert count(home, "positions", "on_date = '2027-01-11'") == 4
+
+
+# -- requirement 10.9 ------------------------------------------------------------
+
+
+def test_values_not_given_stay_empty(store, home, double):
+    (login,) = connected(home, double, broker())
+    login.accounts[0]["balances"] = {"current": None, "available": None, "limit": None,
+                                     "iso_currency_code": "USD"}
+    login.holdings[1]["cost_basis"] = None
+    login.securities[1]["ticker_symbol"] = None
+    login.holdings[0]["institution_price_as_of"] = None
+
+    refresh(home, store, DAY, NOW)
+
+    # An account without a balance.
+    retirement = _account_id(home, "Retirement")
+    balance = _one(home, "SELECT * FROM balances WHERE account_id = ?", retirement)
+    assert balance["current_minor"] is None and balance["available_minor"] is None
+    assert count(home, "balances", "current_minor = 0") == 0
+    # A position without a cost basis keeps its value.
+    bond = _one(home, "SELECT positions.*, securities.ticker, securities.name FROM positions"
+                      " JOIN securities ON securities.id = positions.security_id"
+                      " WHERE securities.name = 'Example Bond Fund'")
+    assert bond["value_minor"] == 507500 and bond["cost_basis_minor"] is None
+    assert bond["ticker"] is None
+    assert count(home, "positions", "price_on IS NULL") == 1
+    assert count(home, "positions", "cost_basis_minor = 0") == 0
+
+
+# -- requirement 10.10 -----------------------------------------------------------
+
+
+def test_owner_kind_is_kept(store, home, double):
+    (login,) = connected(home, double, broker())
+    refresh(home, store, DAY, NOW)
+    retirement, brokerage = _account_id(home, "Retirement"), _account_id(home, "Brokerage")
+    with home.change() as connection:
+        connection.execute(
+            "UPDATE accounts SET kind = 'investment', kind_set_by_owner = 1 WHERE id = ?",
+            (retirement,),
+        )
+
+    # The institution's label changes for both accounts.
+    for account in login.accounts:
+        account["type"], account["subtype"] = "other", "stock plan"
+    refresh(home, store, DAY, LATER)
+
+    kept = _one(home, "SELECT kind, reported_type, reported_subtype FROM accounts WHERE id = ?",
+                retirement)
+    assert kept == {"kind": "investment", "reported_type": "other",
+                    "reported_subtype": "stock plan"}
+    # The owner has set nothing for the other: it takes the reported kind.
+    followed = _one(home, "SELECT kind, reported_subtype FROM accounts WHERE id = ?", brokerage)
+    assert followed == {"kind": "other", "reported_subtype": "stock plan"}
+
+
+# -- the background worker -------------------------------------------------------
+
+
+def test_one_refresh_at_a_time(store, home, double):
+    connected(home, double, bank())
+    held = []
+    refresher = Refresher(store, today=lambda: DAY, now=lambda: NOW, run=held.append)
+    assert refresher.state() == {"state": "idle"}
+
+    refresher.start(home)
+    assert refresher.state() == {"state": "running", "institution": None}
+    with pytest.raises(ConnectionProblem, match="already running") as busy:
+        refresher.start(home)
+    assert busy.value.kind == "busy"
+    assert len(held) == 1
+
+    held[0]()
+    state = refresher.state()
+    assert state["state"] == "finished"
+    assert state["result"]["stored"] is True and state["result"]["at"] == NOW
+    assert count(home, "transactions") == 3
+
+    # Finished, so another may start.
+    refresher.start(home)
+    held[1]()
+    assert refresher.state()["result"]["message"] == "Everything is up to date."
+    refresher.forget()
+    assert refresher.state() == {"state": "idle"}
+
+
+def test_closing_the_profile_mid_refresh_leaves_the_file_unchanged(store, double):
+    profile, _ = store.create("home", PASSWORD)
+    connected(profile, double, bank("First Example Bank", "b1"), bank("Second Example Bank", "b2"))
+    before = profile.path.read_bytes()
+    seen = []
+
+    refresher = Refresher(store, today=lambda: DAY, now=lambda: NOW, run=lambda work: work())
+    real_set = refresher._set
+
+    def watch(**state):
+        real_set(**state)
+        seen.append(state.get("institution"))
+        if state.get("institution") == "Second Example Bank":
+            profile.close()  # the PC locks while the second institution is being read
+
+    refresher._set = watch
+    refresher.start(profile)
+
+    assert seen[:2] == ["First Example Bank", "Second Example Bank"]
+    assert refresher.state() == {
+        "state": "finished",
+        "result": {"stored": False, "connections": [], "message": LOCKED},
+    }
+    assert profile.path.read_bytes() == before
+    assert backup.copies(store, "home") == []
+    reopened = store.open("home", PASSWORD)
+    assert count(reopened, "accounts") == 0
+    reopened.close()

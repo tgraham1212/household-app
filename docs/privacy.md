@@ -23,7 +23,8 @@ so one mistake is not enough.
 | 4 | The same scan runs on GitHub over the full history on every push | Catches a secret if the scan on the PC was skipped. | 2.7 |
 | 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |
 | 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
-| 7 | Outside connections are limited to an allow list, which is empty today | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
+| 7 | Outside connections are limited to an allow list, which holds one host, `production.plaid.com` | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
+| 13 | Each connection's access token is kept in Windows Credential Manager alone, and a test searches the decrypted profile and every file in the data folder for one | A copy of a profile (a safety copy, a backup, a file moved to another PC) carries no credential that could read your accounts. See `docs/connected-accounts.md`. | 2.13 |
 | 8 | Every answer that can hold data is marked "do not store" | A browser, and the window's browser part, keeps a cache of what it loads in its own folder on disk. Figures are never copied into it. See `docs/local-api.md`. | 2.8 |
 | 9 | The window program holds no networking library, and its own code connects to this PC only | The program that starts the engine and shows the screen has no means to send anything to another computer. See `docs/desktop-window.md`. | 2.9 |
 | 10 | The window's browser part is started with its own connections to Microsoft switched off, and a test watches real starts for any connection | Left to itself, Microsoft's WebView2 contacts Microsoft at every start (a configuration service, a sign-in library, an updater). In the window it makes no connection to another computer. See "Connections to other computers" in `docs/desktop-window.md`. | 2.10 |
@@ -39,7 +40,7 @@ so one mistake is not enough.
 | Backup copies of profiles (encrypted, the 30 newest of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
 | Which profile was used last, and where the backup folder is | `%APPDATA%\HouseholdApp\settings.json` |
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
-| Secrets, such as an aggregator token | Windows Credential Manager, under the name `HouseholdApp` |
+| The app's keys at Plaid (`plaid-client-id`, `plaid-secret`), a random label Plaid requires (`plaid-user-id`), the list of logins held on this PC (`plaid-items`) and one access token per login (`plaid-access:<login id>`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/connected-accounts.md`. |
 | For each profile made or opened with its password on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
 | The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
@@ -48,6 +49,26 @@ To see the folder, paste `%APPDATA%\HouseholdApp` into the File Explorer address
 
 Only the synthetic demo profile is ever built from files in this project, and its contents
 are invented.
+
+## What leaves your PC
+
+One outside party is contacted, Plaid, and only when you choose Take over, Connect, Renew
+or Refresh. Starting the app or signing in sends nothing.
+
+| Sent to Plaid | Why |
+|---|---|
+| The app's keys and a login's access token, with each request | So Plaid knows which login is being read |
+| A random label for "the user", and the name "Personal finance app" | Plaid requires both when a linking page is asked for. Neither says who you are |
+| The dates between which investment activity is wanted, and a bookmark for transactions | To ask for what is new |
+
+Nothing from your profile is sent: no balance, no transaction, no name. Your bank password
+is typed on the institution's own site in your browser, and the app never sees it.
+
+**Plaid holds a copy of what it reads.** To give the app your balances and transactions,
+Plaid collects them from each institution and keeps them on its own servers. That is how
+every service of this kind works, and it was accepted when Plaid was chosen. Plaid's
+privacy policy says what it does with that data. The connection between the app and Plaid
+is encrypted (https). See `docs/connected-accounts.md`.
 
 ## Limits you should know about
 
@@ -65,6 +86,10 @@ are invented.
   (`uv run household`), the screen opens in your everyday browser, which keeps its own
   memory of what is typed and is outside the app's control. Open your own profiles in
   the window; the demo profile is fine anywhere.
+- **The access tokens are as safe as your Windows account.** Anyone signed in to Windows as
+  you can read Credential Manager, and with a token and the app's keys could read the same
+  accounts the app reads. They could not move money: the tokens are read-only
+  (`docs/read-only.md`).
 - **A profile is as safe as its password.** Each profile, and every copy of it, is
   encrypted (`docs/profile-protection.md`). Someone who gets hold of a file can try
   passwords against it for as long as they like, so the password should be long and
