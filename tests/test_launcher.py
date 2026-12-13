@@ -40,7 +40,7 @@ def test_demo_switch_opens_the_demo_profile(started, store, capsys):
     launcher.main(["--demo", "--no-browser", "--port", "8399"])
     sign_in = started["app"].state.sign_in
     assert sign_in.open_name == "demo"
-    assert len(account_names(sign_in.opened())) == 3
+    assert len(account_names(sign_in.opened())) == 5
     assert demo.DEMO_PASSWORD not in capsys.readouterr().out
     sign_in.lock()
 

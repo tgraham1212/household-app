@@ -52,8 +52,8 @@
 
 ## 8. The demo profile
 
-- [ ] 8.1 Extend `engine/household/demo.py` to build an investment account with at least 4 positions, a loan, card details and 12 months of balance records, all generated from the seed, with 0 connections; update `tests/test_demo_profile.py::test_seed_is_repeatable` and `::test_demo_has_accounts_and_history` to the scenarios of requirement 3.5; verify they pass and the existing demo tests still pass
-- [ ] 8.2 Update "The demo profile" in `docs/profiles.md`; verify the counts it states match a built demo profile
+- [x] 8.1 Extend `engine/household/demo.py` to build an investment account with at least 4 positions, a loan, card details and 12 months of balance records, all generated from the seed, with 0 connections; update `tests/test_demo_profile.py::test_seed_is_repeatable` and `::test_demo_has_accounts_and_history` to the scenarios of requirement 3.5; verify they pass and the existing demo tests still pass
+- [x] 8.2 Update "The demo profile" in `docs/profiles.md`; verify the counts it states match a built demo profile
 
 ## 9. The views
 

@@ -64,11 +64,24 @@ that form, and rebuilding the demo removes its old `demo.db`.
 
 ## The demo profile
 
-The demo profile is invented data: three accounts (checking, savings and a credit card) with
-18 months of pay, rent, bills, subscriptions, groceries and card payments. It is produced by
-a generator from a seed number, and the same seed always produces exactly the same data, so
-tests and screenshots stay stable. Its last transaction is dated 30 November 2026 regardless
-of when it is built.
+The demo profile is invented data, down to the names of its institutions and securities:
+
+| Account | Kind | Institution | Holds |
+|---|---|---|---|
+| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
+| Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
+| Rewards Card | credit card | Summit Card Services | Subscriptions, groceries, dining, fuel and shopping, paid in full each month; statement details |
+| Retirement Account | investment | Northfield Investments | 5 positions (4 funds and a money market fund), a purchase of each fund every month and a dividend every third month |
+| Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
+
+Every transaction has a category. Every account has a balance record on the 20th of each of
+the 18 months, and the investment account has its positions for each of those days too, so
+there is history to show. The demo has no connection to Plaid or anything else, and it can
+take none (`docs/connected-accounts.md`).
+
+It is produced by a generator from a seed number, and the same seed always produces exactly
+the same data, so tests and screenshots stay stable. Its last transaction is dated 30
+November 2026 regardless of when it is built.
 
 Its password is `household-demo`. The password is published on purpose: the sign-in screen
 shows it when `demo` is chosen, and `uv run household demo` prints it. Because anyone may
