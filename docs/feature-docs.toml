@@ -49,6 +49,8 @@ code = [
     "engine/household/protection/signin.py",
     "engine/household/protection/attempts.py",
     "engine/household/protection/clipboard.py",
+    "engine/household/protection/pc_lock.py",
+    "engine/household/protection/windows_confirm.py",
     "tools/checks/protection.py",
     "tools/make_format_fixture.py",
 ]

@@ -12,12 +12,14 @@ profile until the password has been typed.
   `engine/household/protection/signin.py` (the sign-in state),
   `engine/household/protection/attempts.py` (the wait after a wrong password),
   `engine/household/protection/clipboard.py` (copying the recovery key),
+  `engine/household/protection/pc_lock.py` (hearing that the PC locked or is going to sleep),
+  `engine/household/protection/windows_confirm.py` (Windows' own "confirm it is you" prompt),
   `engine/household/protection/__init__.py` (the refusals),
   `tools/checks/protection.py` (the check that nothing else writes profile data),
   `tools/make_format_fixture.py` (made the test file "from another PC")
 - **Runs:** whenever a profile is created, opened, saved, locked or reset
 - **Tests:** `tests/test_protection.py`, `tests/test_open_profile.py`, `tests/test_sign_in.py`,
-  `tests/test_backup.py`
+  `tests/test_pc_lock.py`, `tests/test_backup.py`
 
 ## What is defended, and by what
 
@@ -176,7 +178,8 @@ profile is created and shown once (requirement 8.7):
 
 The key is kept in no file (requirement 8.16). The profile holds only a lock that the key
 opens. If the key is lost while the password is still known, make a new one (below). If
-both are lost, the Windows account is the remaining way in, on this PC only.
+both are lost, the Windows account is the remaining way in, on this PC only (see "If the
+password is forgotten").
 
 **Copy** puts the key on the Windows clipboard through the engine
 (`engine/household/protection/clipboard.py`). The request carries no text, so a page cannot
@@ -194,6 +197,80 @@ with a message saying what is wrong with it.
 **Replacing the key** (requirement 8.9). `uv run household profile new-recovery-key NAME`
 asks for the password and prints a new key. The earlier key no longer opens the profile.
 Copies of the profile made before that moment still open with the key they had then.
+
+## If the password is forgotten
+
+There are two ways back in. Both set a new password and leave the accounts, the
+transactions and the recovery key as they were. On the sign-in screen choose
+**Forgot the password?**
+
+| Way | What it needs | Where it works |
+|---|---|---|
+| The recovery key (requirement 8.8) | The key shown when the profile was created | On any PC, and on any copy of the profile |
+| Your Windows account (requirements 8.10, 8.11) | Being signed in to Windows as yourself, and answering Windows' own prompt | Only on a PC where your Windows account has already opened the profile |
+
+**How the Windows account opens the profile.** One of the profile's three locks is opened
+by a random secret that Windows keeps for your account in Credential Manager
+(`profile-lock:<the profile's id>`, see `docs/privacy.md`). Other Windows accounts on the
+PC cannot read it.
+
+**Windows confirms it is you first.** A PC left unlocked is anyone's, so before the engine
+touches that lock it asks Windows to show its "Making sure it's you" prompt (Windows
+Hello), which takes the PIN, fingerprint or face you sign in to Windows with
+(`engine/household/protection/windows_confirm.py`). The app never sees what you give; it
+is told only how the prompt ended. Anything but "verified" leaves the password unchanged:
+a wrong answer, Cancel, no answer within 2 minutes, or Windows Hello not being set up. This
+way in therefore needs Windows Hello (a PIN is enough) to be set up for your account.
+
+**On another PC.** A profile copied to another PC arrives with a lock that nothing there
+opens, so the Windows-account reset is refused with a message to use the recovery key, and
+Windows is not asked anything. The first time the profile is opened on that PC with its
+password (or reset with its recovery key), the lock is made again for your Windows account
+there, and from then on the Windows-account reset works on that PC. The lock then fits the
+PC that opened the profile last; on the earlier PC it is renewed the same way at the next
+sign-in. The demo profile has no Windows lock and cannot be reset this way.
+
+If the password and the recovery key are both lost and the profile is on a PC where your
+Windows account never opened it, there is no way in. That is the encryption working.
+
+The prompt was tried on the owner's PC on 2026-12-13: a right answer was reported as
+verified, and a wrong answer and Cancel were not; it opened in front of the other windows
+each time.
+
+## Locking
+
+The open profile is closed, and stays closed until its password is typed again, when:
+
+- you choose **Lock** at the top right of the app (requirement 8.14);
+- **Windows is locked** (Windows+L, or Windows locking itself as it is set to); or
+- **the PC is put to sleep** or hibernated (requirement 8.12).
+
+Closing means the engine drops the decrypted database and the key from memory. The screen
+asks the engine for its status every 2 seconds and, on hearing "locked", discards the
+figures it holds and shows the locked screen (requirement 8.13), so they are gone from the
+window before Windows is unlocked again.
+
+The engine hears about the lock and the sleep from Windows itself
+(`engine/household/protection/pc_lock.py`): a hidden window of its own is registered for
+Windows' session notices, and sleep is also heard through a second route that needs no
+window. A trial on the owner's PC (2026-12-13) showed the lock notice arriving within a
+second in an engine started the way the app's window starts it.
+
+What does **not** lock the profile:
+
+- **Time passing.** The app has no idle timer of its own; it follows Windows. If Windows
+  is set never to lock, the app stays open for as long as the PC is left.
+- **Unlocking Windows or waking the PC.** Those are heard and ignored: only the password
+  opens the profile again.
+- **Disconnecting a remote-desktop session.** Deliberately not a trigger, as the owner
+  asked.
+- **The screen turning off** without Windows locking.
+
+**A limit: modern standby.** Many newer PCs do not sleep in the old sense: with the lid
+shut or the screen off they stay half awake and Windows may not announce a sleep at all.
+On such a PC the lock notice is the one to rely on, so set Windows to ask for sign-in
+when it wakes (Settings, Accounts, Sign-in options). The app then locks at the moment
+Windows does.
 
 ## Commands
 

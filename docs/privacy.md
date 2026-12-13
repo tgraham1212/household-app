@@ -40,7 +40,7 @@ so one mistake is not enough.
 | Which profile was used last, and where the backup folder is | `%APPDATA%\HouseholdApp\settings.json` |
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | Secrets, such as an aggregator token | Windows Credential Manager, under the name `HouseholdApp` |
-| For each profile made on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
+| For each profile made or opened with its password on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
 | The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
 

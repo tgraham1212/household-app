@@ -206,12 +206,12 @@ The app SHALL set a new password for a profile through the owner's Windows accou
 - **THEN** a reset through the Windows account becomes available on that PC
 
 ### Requirement: 8.11 Windows confirms the person before a Windows-account reset
-The app SHALL carry out a Windows-account reset only after Windows has confirmed the account's own password, PIN or Windows Hello in a prompt of its own.
+The app SHALL carry out a Windows-account reset only after Windows has confirmed the person in its own Windows Hello prompt (PIN, fingerprint or face).
 
 **Rationale:** Without it, anyone at the unlocked PC could reset the password from the sign-in screen.
 **Traces to:** 8
-**Verified by:** Gap: a demonstration with the owner once the Windows prompt is chosen (task 8.6).
-**TBR:** Which Windows prompt, or the owner's choice if none is dependable (design Decision 9); target 2026-12-31.
+**Verified by:** Gap: a demonstration with the owner of the chosen prompt (task 8.6).
+**TBR:** The demonstration "Windows confirms a reset"; target 2026-12-31.
 
 #### Scenario: Windows confirms the person
 - **WHEN** a reset through the Windows account is asked for and the person satisfies Windows' prompt

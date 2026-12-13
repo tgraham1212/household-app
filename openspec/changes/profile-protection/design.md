@@ -368,6 +368,29 @@ If neither proves dependable, the choice goes to the owner before the change is 
 
 Requirements 8.10 and 8.11 are edited to match the outcome before the change is finished.
 
+*Found while building (task 8.1, 2026-12-13), with the owner answering the prompts:*
+
+| Prompt | Tried | In front? | What the engine learned |
+|---|---|---|---|
+| 1. Windows Hello's consent prompt | A right answer, twice | Yes | "Verified", after 5.6 and 4.5 seconds |
+| | Cancel | Yes | "Canceled" |
+| | A wrong answer | Yes | "Canceled" (Windows went on asking until the prompt was cancelled; a wrong answer never counted) |
+| 2. The credential prompt, checked with Windows' sign-in function | A right answer | Yes | Nothing usable: what the prompt handed back could not be read as a name and password (Windows error 122), so it could not be checked |
+
+Windows reported Hello as available for the owner's account before any prompt was shown.
+Prompt 1 was reached through Python's own bridge to Windows after all, so it needs no
+extra package: the id of the result it asks for is worked out by Windows' published rule
+and pinned by a test. **Choice: prompt 1, Windows Hello.** It is built as
+`engine/household/protection/windows_confirm.py`. Prompt 2 was not tried further: it is
+the weaker of the two here (it would have the engine handle what was typed) and it did not
+work with the way the owner signs in. Task 8.3 does not apply. The owner's other choices
+(recovery key only, command line only, no confirmation) were not needed.
+
+Two things were settled while building it: the engine checks that the Windows account can
+open the profile before Windows is asked anything, so a prompt is never shown for a reset
+that could not happen; and only the launcher hands the engine the real prompt, so an
+engine built by a test declines every such reset and can never put a prompt on the screen.
+
 ### 10. Locking with the PC (open item 3)
 
 The engine listens for two notices from Windows: "this session was locked" and "the PC is
@@ -394,6 +417,22 @@ answer says "locked" it discards every figure it holds and shows the locked scre
 (requirement 8.13), so the figures are gone from the window before Windows is unlocked
 again. Disconnecting a remote-desktop session is deliberately not a trigger, as the owner
 asked.
+
+*Found while building (task 7.1, 2026-12-13):* a trial listener was started the way the
+window program starts the engine (from a program with no console, inside a job that ends
+its members, with no console window of its own) and left running while the owner pressed
+Windows+L and signed back in. It listened four ways at once:
+
+| Route | What it heard |
+|---|---|
+| Hidden window registered for session notices | "Lock" in the same second as the key press; "unlock" at sign-in |
+| Asking Windows once a second whether the session is locked | "Locked" one second after the notice; "unlocked" one second after sign-in |
+| Asking which desktop has the keyboard | Changed at the lock, but also flickers at other moments; not a usable signal |
+| Sleep notices (through the window, and through a callback) | Both registered without error; no sleep was tried, since the owner uses the PC remotely and could not have woken it |
+
+**Choice: the listener**, as designed. Asking once a second also works and is kept in
+mind as the fallback, but is not built. Sleep is listened for by both routes, because
+neither could be tried; the demonstration (task 7.5) is where sleep is seen for real.
 
 ### 11. One running copy per profile
 

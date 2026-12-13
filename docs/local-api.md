@@ -99,7 +99,7 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/profiles/open` | yes | Locks: closes the open profile. |
 | POST | `/api/profiles/open/recovery-key/copy` | yes | Puts the recovery key that was just issued on the Windows clipboard, marked to stay out of clipboard history. The request carries no text. |
 | DELETE | `/api/profiles/open/recovery-key` | yes | The owner has saved the key and continued; the engine forgets it. |
-| POST | `/api/profiles/{name}/password` | yes | Sets a new password, given the recovery key or the Windows account, and opens the profile. |
+| POST | `/api/profiles/{name}/password` | yes | Sets a new password, given the recovery key or the Windows account, and opens the profile. For the Windows account the engine first checks that the account can open the profile on this PC, then has Windows show its own prompt; it answers 403 if the account cannot open it or Windows does not confirm, and the password is unchanged. |
 
 `tests/test_app_shell.py::test_changing_routes_are_local_only` compares this table with the
 engine's own description of itself. It fails if a request is added without being listed

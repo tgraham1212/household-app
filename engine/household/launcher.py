@@ -30,7 +30,7 @@ from household.api import create_app
 from household.api.session import ENTER_PATH, SessionKeyError
 from household.config import ConfigError
 from household.profiles import ProfileError, ProfileStore
-from household.protection import ProtectionError
+from household.protection import ProtectionError, pc_lock, windows_confirm
 
 LOOPBACK = "127.0.0.1"
 DEFAULT_PORT = 8321
@@ -65,7 +65,11 @@ def make_server(
     host: str = LOOPBACK, port: int = DEFAULT_PORT, start_key: str | None = None
 ) -> uvicorn.Server:
     settings = uvicorn.Config(
-        create_app(start_key=start_key), host=check_host(host), port=port, log_level="warning"
+        # The real engine asks Windows itself to confirm the person (requirement 8.11).
+        create_app(start_key=start_key, confirm_windows=windows_confirm.confirm),
+        host=check_host(host),
+        port=port,
+        log_level="warning",
     )
     return uvicorn.Server(settings)
 
@@ -109,7 +113,12 @@ def start(host: str, port: int, open_screen: bool, with_demo: bool = False) -> N
         # Whoever supplied the key already has it; it is not repeated here.
         said = f"Household is running on port {port} for the program that started it."
     print(said, flush=True)  # flushed, so it is seen at once when output goes to a file
-    server.run()
+    # The open profile closes when Windows is locked or the PC sleeps (requirement 8.12).
+    listener = pc_lock.lock_with_the_pc(app.state.sign_in)
+    try:
+        server.run()
+    finally:
+        listener.stop()
 
 
 def ask_new_password() -> str:
