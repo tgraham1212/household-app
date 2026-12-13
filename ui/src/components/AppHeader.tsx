@@ -5,6 +5,8 @@
 import type { MouseEvent, ReactNode } from "react";
 
 import { AppIcon } from "./AppIcon";
+import { GearIcon, PadlockIcon } from "./HeaderIcons";
+import { IconButton } from "./IconButton";
 import styles from "./AppHeader.module.css";
 
 export interface NavView {
@@ -36,6 +38,13 @@ export interface AppHeaderProps {
   onLock?: () => void;
   /** Controls shown at the right of the views row, such as a month stepper. */
   controls?: ReactNode;
+  /**
+   * Settings: not a tab, but reached from the gear beside Lock. Its views
+   * show below the rule when `currentSection` is its id.
+   */
+  settings?: NavSection;
+  /** Shown at the right of the top line, before the profile: the refresh line. */
+  status?: ReactNode;
 }
 
 export function AppHeader({
@@ -47,8 +56,11 @@ export function AppHeader({
   onNavigate,
   onLock,
   controls,
+  settings,
+  status,
 }: AppHeaderProps) {
-  const section = sections.find((candidate) => candidate.id === currentSection);
+  const inSettings = settings !== undefined && currentSection === settings.id;
+  const section = inSettings ? settings : sections.find((candidate) => candidate.id === currentSection);
   const views = section?.views ?? [];
 
   const choose = (sectionId: string, viewId?: string) => (event: MouseEvent) => {
@@ -82,13 +94,24 @@ export function AppHeader({
           )}
         </div>
         <div className={styles.right}>
+          {status}
+          {status && <span aria-hidden="true" className={styles.divider} />}
           <span className={styles.profile}>
             {profile === null ? "no profile open" : `${profile} profile`}, read-only
           </span>
-          {profile !== null && onLock && (
-            <button type="button" className={styles.lock} onClick={onLock}>
-              Lock
-            </button>
+          {profile !== null && (settings || onLock) && (
+            <span className={styles.buttons}>
+              {settings && (
+                <IconButton label={settings.label} current={inSettings} onClick={() => onNavigate?.(settings.id)}>
+                  <GearIcon />
+                </IconButton>
+              )}
+              {onLock && (
+                <IconButton label="Lock" onClick={onLock}>
+                  <PadlockIcon />
+                </IconButton>
+              )}
+            </span>
           )}
         </div>
       </div>

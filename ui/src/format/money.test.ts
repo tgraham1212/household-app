@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { formatMoney, formatWholeUnits, minorDigits } from "./money";
+import { formatDecimal, formatMoney, formatPrice, formatWholeUnits, minorDigits } from "./money";
 
 test("formats from whole minor units", () => {
   expect(formatMoney(123456, "USD")).toBe("$1,234.56");
@@ -46,4 +46,14 @@ test("whole-unit form rounds half away from zero", () => {
   expect(formatWholeUnits(1500, "JPY")).toBe("1,500");
   expect(formatWholeUnits(1499, "KWD")).toBe("1");
   expect(formatWholeUnits(1500, "KWD")).toBe("2");
+});
+
+test("decimal text keeps every digit it was given, grouped by thousands", () => {
+  expect(formatDecimal("2105.002")).toBe("2,105.002");
+  expect(formatDecimal("310")).toBe("310");
+  expect(formatDecimal("-4.5", 2)).toBe("−4.50");
+  expect(formatPrice("168.42", "USD")).toBe("$168.42");
+  expect(formatPrice("1", "USD")).toBe("$1.00");
+  expect(formatPrice("10.8612", "USD")).toBe("$10.8612");
+  expect(formatPrice("12.5", "CHF")).toBe("12.50 CHF");
 });

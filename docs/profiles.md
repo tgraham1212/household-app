@@ -7,10 +7,11 @@ trying things out.
 
 - **Code:** `engine/household/profiles.py` (list, create, open, set a new password),
   `engine/household/storage/__init__.py` (the profile's database, held in memory),
-  `engine/household/storage/migrations/001_initial.sql` (the database layout),
+  `engine/household/storage/migrations/001_initial.sql` and
+  `engine/household/storage/migrations/002_connected_accounts.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
-- **Tests:** `tests/test_profiles.py`, `tests/test_demo_profile.py`,
+- **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
   `tests/test_launcher.py`
 
 ## Where the data is stored
@@ -63,11 +64,24 @@ that form, and rebuilding the demo removes its old `demo.db`.
 
 ## The demo profile
 
-The demo profile is invented data: three accounts (checking, savings and a credit card) with
-18 months of pay, rent, bills, subscriptions, groceries and card payments. It is produced by
-a generator from a seed number, and the same seed always produces exactly the same data, so
-tests and screenshots stay stable. Its last transaction is dated 30 November 2026 regardless
-of when it is built.
+The demo profile is invented data, down to the names of its institutions and securities:
+
+| Account | Kind | Institution | Holds |
+|---|---|---|---|
+| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
+| Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
+| Rewards Card | credit card | Summit Card Services | Subscriptions, groceries, dining, fuel and shopping, paid in full each month; statement details |
+| Retirement Account | investment | Northfield Investments | 5 positions (4 funds and a money market fund), a purchase of each fund every month and a dividend every third month |
+| Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
+
+Every transaction has a category. Every account has a balance record on the 20th of each of
+the 18 months, and the investment account has its positions for each of those days too, so
+there is history to show. The demo has no connection to Plaid or anything else, and it can
+take none (`docs/connected-accounts.md`).
+
+It is produced by a generator from a seed number, and the same seed always produces exactly
+the same data, so tests and screenshots stay stable. Its last transaction is dated 30
+November 2026 regardless of when it is built.
 
 Its password is `household-demo`. The password is published on purpose: the sign-in screen
 shows it when `demo` is chosen, and `uv run household demo` prints it. Because anyone may
@@ -95,10 +109,22 @@ file (`docs/backups.md`), then applies the newer files in order
 and saves the profile, so old profiles are brought up to date without losing data. A change
 that needs new tables adds the next numbered file; existing files are never edited.
 
+| Layout | File | Tables |
+|---|---|---|
+| 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
+| 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
+
+Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
+to an existing table: a new table is made, every row is copied, the old table is dropped and
+the new one takes its name. Every account and transaction of a layout 1 profile is kept
+(`tests/test_layout.py`). What each table holds is described in
+`docs/connected-accounts.md`.
+
 ## How amounts are stored
 
 Every amount is a whole number of minor units (cents) with a currency code. See Calc 1 in
-`docs/calculations.md`.
+`docs/calculations.md`. An amount an institution did not give is stored as empty, never as
+0 (Calc 3).
 
 ## Keeping This Document Current
 

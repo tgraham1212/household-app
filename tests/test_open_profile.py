@@ -22,7 +22,7 @@ def _open(path, **options):
 def test_a_change_survives_closing_and_reopening(path):
     profile, recovery_key = opened.create("home", path, PASSWORD, TEST_COST)
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 1
+        assert storage.schema_version(connection) == 2
     add_account(profile, "Checking")
     add_account(profile, "Savings")
     profile.close()
@@ -42,7 +42,9 @@ def test_the_database_exists_in_memory_only(path):
     add_account(profile, "Checking")
     with profile.read() as connection:
         files = [row["file"] for row in connection.execute("PRAGMA database_list")]
-        assert files == [""], "the connection is to memory, not to a file"
+        # Layout 2 rebuilds two tables, after which SQLite lists its scratch database too.
+        # Neither has a file, and the next line shows that scratch space is memory.
+        assert set(files) == {""}, "the connection is to memory, not to a file"
         assert connection.execute("PRAGMA temp_store").fetchone()[0] == 2, "scratch in memory"
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert sorted(found.name for found in path.parent.iterdir()) == ["home.household"]
@@ -157,7 +159,7 @@ def test_an_older_layout_is_upgraded_at_opening(path):
     profile = _open(path, before_upgrade=lambda: asked.append(path.read_bytes()))
     assert len(asked) == 1, "the caller is told before the layout is changed"
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 1
+        assert storage.schema_version(connection) == 2
     assert path.read_bytes() != asked[0], "the upgraded profile was saved"
     add_account(profile, "Checking")
     profile.close()

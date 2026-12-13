@@ -16,7 +16,13 @@ from protection_tools import PASSWORD, WRONG_PASSWORD, make_profile, sign_in
 
 from tools.checks import DOCS, ui
 
-LOCAL_RECORD_PATHS = ("/api/profiles", "/api/categories", "/api/settings")
+LOCAL_RECORD_PATHS = (
+    "/api/profiles",
+    "/api/accounts",
+    "/api/connections",
+    "/api/categories",
+    "/api/settings",
+)
 KEY_FORM = re.compile(r"([A-Z2-7]{4}-){7}[A-Z2-7]{4}")
 
 

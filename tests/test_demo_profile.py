@@ -7,18 +7,24 @@ import pytest
 from household import demo
 from household.protection import WrongSecret, format
 
+TABLES = (
+    "accounts", "transactions", "balances", "securities", "positions", "investment_activity",
+    "card_details", "loan_details", "connections",
+)
 
-def _contents(store):
+
+def _contents(store) -> dict[str, list[tuple]]:
+    """Every row of every table, in a fixed order."""
     profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
     try:
         with profile.read() as connection:
-            accounts = [
-                tuple(row) for row in connection.execute("SELECT * FROM accounts ORDER BY id")
-            ]
-            transactions = [
-                tuple(row) for row in connection.execute("SELECT * FROM transactions ORDER BY id")
-            ]
-            return accounts, transactions
+            return {
+                table: [
+                    tuple(row)
+                    for row in connection.execute(f"SELECT * FROM {table} ORDER BY 1, 2, 3")  # noqa: S608
+                ]
+                for table in TABLES
+            }
     finally:
         profile.close()
 
@@ -30,22 +36,59 @@ def test_seed_is_repeatable(store):
     second = _contents(store)
     assert first == second
 
+    assert first["positions"] and first["balances"] and first["investment_activity"]
+
     demo.build(store, seed=2)
-    assert _contents(store) != first, "a different seed gives different data"
+    other = _contents(store)
+    for table in ("transactions", "balances", "positions", "investment_activity"):
+        assert other[table] != first[table], f"a different seed gives different {table}"
+
+
+def _months(days) -> set[tuple[int, int]]:
+    return {(day.year, day.month) for day in map(date.fromisoformat, days)}
 
 
 def test_demo_has_accounts_and_history(store):
     demo.build(store)
-    accounts, transactions = _contents(store)
-    assert len(accounts) >= 3
+    held = _contents(store)
+    accounts, transactions = held["accounts"], held["transactions"]
+    kinds = [row[2] for row in accounts]
+    assert len(accounts) >= 5
+    assert kinds.count("investment") == 1 and kinds.count("loan") == 1
+    assert held["connections"] == [], "the demo is connected to nothing"
 
-    dates = [date.fromisoformat(row[2]) for row in transactions]
-    months = {(day.year, day.month) for day in dates}
-    assert len(months) >= 12
-    assert max(dates) <= demo.LAST_DAY
-
+    dates = [row[2] for row in transactions]
+    assert len(_months(dates)) >= 12
+    assert max(dates) <= demo.LAST_DAY.isoformat()
     assert all(isinstance(row[4], int) for row in transactions)
     assert {row[5] for row in transactions} == {"USD"}
+    assert all(row[10] for row in transactions), "every transaction has a category"
+
+    # At least 12 months of balance records, for every account.
+    balances = held["balances"]
+    for account in accounts:
+        own = [row for row in balances if row[0] == account[0]]
+        assert len(_months(row[1] for row in own)) >= 12, account[1]
+        assert all(isinstance(row[2], int) and row[2] >= 0 for row in own), account[1]
+    # A mortgage that is paid down, month by month.
+    owed = [row[2] for row in balances if row[0] == demo.LOAN]
+    assert owed == sorted(owed, reverse=True) and owed[0] > owed[-1]
+
+    # The investment account: at least 4 positions on its latest day, which add up to
+    # its balance, and a year of positions behind them.
+    positions = held["positions"]
+    latest = max(row[2] for row in positions)
+    today = [row for row in positions if row[2] == latest]
+    assert len(today) >= 4 and {row[0] for row in positions} == {demo.INVESTMENT}
+    assert len(_months(row[2] for row in positions)) >= 12
+    (balance,) = [row for row in balances if row[0] == demo.INVESTMENT and row[1] == latest]
+    assert sum(row[6] for row in today) == balance[2]
+    for _, _, _, quantity, price, _, value, cost, _ in today:
+        assert abs(float(quantity) * float(price) * 100 - value) <= 1
+        assert isinstance(cost, int) and cost > 0
+    assert len(held["securities"]) == len(today)
+    assert len(held["investment_activity"]) >= 12 * 4
+    assert len(held["card_details"]) == 1 and len(held["loan_details"]) == 1
 
 
 def test_demo_card_is_paid_in_full(store):
@@ -68,7 +111,7 @@ def test_demo_opens_with_the_published_password(store, credentials):
 
     profile = store.open("demo", "household-demo")
     with profile.read() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 3
+        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 5
     profile.close()
     with pytest.raises(WrongSecret):
         store.open("demo", "household-demo ")

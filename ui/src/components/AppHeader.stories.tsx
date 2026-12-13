@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { sections } from "../fixtures/sample";
+import { sections, settingsSection } from "../fixtures/sample";
 import { AppHeader } from "./AppHeader";
 import { MonthStepper } from "./MonthStepper";
+import { RefreshLine } from "./RefreshLine";
 
 const meta = {
   title: "Components/AppHeader",
@@ -39,6 +40,33 @@ export const SpendingYearGrid: Story = {
 export const WithLock: Story = {
   name: "with Lock",
   args: { profile: "home", onLock: () => {} },
+};
+
+/** The refresh line, then the gear for Settings and the padlock for Lock. */
+export const WithSettings: Story = {
+  name: "with Settings and the refresh line",
+  args: {
+    profile: "home",
+    onLock: () => {},
+    sections,
+    settings: settingsSection,
+    currentSection: "assets",
+    status: <RefreshLine refreshedAt="2026-12-13T12:42:00Z" toFix={1} />,
+  },
+};
+
+/** While Settings is open, the gear is filled and Settings' views sit under the rule. */
+export const InSettings: Story = {
+  name: "in Settings",
+  args: {
+    profile: "home",
+    onLock: () => {},
+    sections,
+    settings: settingsSection,
+    currentSection: "settings",
+    currentView: "connections",
+    status: <RefreshLine refreshedAt="2026-12-13T12:42:00Z" />,
+  },
 };
 
 export const NoProfileOpen: Story = {

@@ -76,7 +76,8 @@ def _appears(text: str, blob: bytes) -> bool:
 def test_profile_file_holds_no_readable_data(store):
     demo.build(store)
     blob = store.path("demo").read_bytes()
-    accounts, transactions = demo.generate()
+    rows = demo.generate()
+    accounts, transactions = rows["accounts"], rows["transactions"]
     names = [account[1] for account in accounts] + sorted({row[3] for row in transactions})
     assert "Everyday Checking" in names and len(names) > 20
     for name in names:

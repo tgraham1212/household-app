@@ -57,9 +57,15 @@ def build() -> tuple[bytes, str]:
         profile, recovery_key = store.create(NAME, PASSWORD)
         try:
             with profile.change() as connection:
-                connection.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?)", ACCOUNTS)
                 connection.executemany(
-                    "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?)", TRANSACTIONS
+                    "INSERT INTO accounts (id, name, kind, currency) VALUES (?, ?, ?, ?)",
+                    ACCOUNTS,
+                )
+                connection.executemany(
+                    "INSERT INTO transactions"
+                    " (id, account_id, posted_on, description, amount_minor, currency)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    TRANSACTIONS,
                 )
         finally:
             profile.close()

@@ -65,6 +65,10 @@ in progress, and fails when a requirement:
   inspection row that is missing from the checklist;
 - is a `Gap` with no **TBR:** line.
 
+A change in progress that rewords a requirement (a `MODIFIED` requirement in its specs) is
+checked in its new wording, in place of the main spec's, since the change's tests are written
+to it. The main spec takes the new wording when the change is archived.
+
 ## The other standards
 
 | Standard | Where it is described | Check |

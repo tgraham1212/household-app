@@ -21,6 +21,14 @@ code = [
     ".github/workflows/ci.yml",
 ]
 
+[docs."screen-map.md"]
+code = [
+    "ui/src/App.tsx",
+    "ui/src/SignedIn.tsx",
+    "ui/src/components/AppHeader.tsx",
+    "ui/src/fixtures/sample.ts",
+]
+
 [docs."read-only.md"]
 code = [
     "engine/household/sources/base.py",
@@ -34,6 +42,7 @@ code = [
     "engine/household/profiles.py",
     "engine/household/storage/__init__.py",
     "engine/household/storage/migrations/001_initial.sql",
+    "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -55,6 +64,19 @@ code = [
     "tools/make_format_fixture.py",
 ]
 
+[docs."connected-accounts.md"]
+code = [
+    "engine/household/sources/plaid.py",
+    "engine/household/connections/convert.py",
+    "engine/household/connections/store.py",
+    "engine/household/connections/linking.py",
+    "engine/household/connections/refresh.py",
+    "engine/household/connections/views.py",
+    "engine/household/launcher.py",
+    "engine/household/allowed_hosts.py",
+    "engine/household/storage/migrations/002_connected_accounts.sql",
+]
+
 [docs."backups.md"]
 code = [
     "engine/household/backup.py",
@@ -66,6 +88,7 @@ code = [
     "engine/household/api/__init__.py",
     "engine/household/protection/signin.py",
     "engine/household/api/session.py",
+    "engine/household/connections/views.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",
 ]

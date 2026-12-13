@@ -1,8 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
-from household import config, secrets
+from household import config, net, secrets
 from household.api import create_app
 from household.profiles import ProfileStore
+from plaid_double import CLIENT_ID, SECRET, PlaidDouble
 from protection_tools import TEST_COST, Clock
 
 
@@ -20,6 +21,32 @@ def credentials(request, monkeypatch):
     monkeypatch.setattr(secrets, "get_secret", held.get)
     monkeypatch.setattr(secrets, "delete_secret", lambda name: held.pop(name, None))
     yield held
+
+
+@pytest.fixture(autouse=True)
+def no_outside_network(monkeypatch):
+    """No test reaches an outside service: the real sender is swapped for one that fails.
+
+    A test that needs answers hands in a stand-in (tests/plaid_double.py).
+    """
+
+    def refuse(request, timeout):
+        raise AssertionError(
+            f"A test tried to contact {request.full_url}. Tests never reach an outside "
+            "service; use the stand-in in tests/plaid_double.py."
+        )
+
+    monkeypatch.setattr(net, "send", refuse)
+
+
+@pytest.fixture
+def double(monkeypatch, credentials):
+    """The stand-in for Plaid, in place of the real sender, with the app's keys in place."""
+    stand_in = PlaidDouble()
+    monkeypatch.setattr(net, "send", stand_in.send)
+    credentials["plaid-client-id"] = CLIENT_ID
+    credentials["plaid-secret"] = SECRET
+    return stand_in
 
 
 @pytest.fixture

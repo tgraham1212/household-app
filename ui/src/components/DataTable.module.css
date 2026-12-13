@@ -3,7 +3,8 @@
 }
 
 /* The caption is for screen readers; the panel's heading is what is drawn. */
-.caption {
+.caption,
+.unseen {
   position: absolute;
   width: 1px;
   height: 1px;

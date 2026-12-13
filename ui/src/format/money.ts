@@ -68,3 +68,21 @@ export function formatWholeUnits(minor: number, currency: string): string {
   const sign = minor < 0 && rounded > 0 ? MINUS : "";
   return `${sign}${group(rounded)}`;
 }
+
+/** Decimal text with its whole part grouped by thousands, and at least `minFraction` decimals. */
+export function formatDecimal(text: string, minFraction = 0): string {
+  const negative = text.startsWith("-");
+  const [whole, fraction = ""] = text.replace(/^[-+]/, "").split(".");
+  const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const digits = fraction.padEnd(minFraction, "0");
+  return `${negative ? MINUS : ""}${grouped}${digits ? `.${digits}` : ""}`;
+}
+
+/** A price given as decimal text, such as "168.42" or "10.8612", with its currency. */
+export function formatPrice(text: string, currency: string): string {
+  const number = formatDecimal(text, minorDigits(currency));
+  const sign = number.startsWith(MINUS) ? MINUS : "";
+  const magnitude = number.replace(MINUS, "");
+  const symbol = SYMBOLS[currency];
+  return symbol ? `${sign}${symbol}${magnitude}` : `${sign}${magnitude} ${currency}`;
+}

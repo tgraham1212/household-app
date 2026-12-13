@@ -1,9 +1,36 @@
-"""Outside hosts the app may contact (requirement 2.6).
+"""Outside hosts the app may contact (requirement 2.6), and the exact
+addresses it may send a POST to (requirement 1.2).
 
-Empty on purpose: this version of the app contacts nothing outside the PC.
 A change that needs an outside host adds it here, with the reason, and the
-checks in tests/test_privacy.py compare the code against this list.
+checks in tests/test_privacy.py and tests/test_read_only.py compare the code
+against these lists.
 """
 
 # host name -> why the app contacts it
-ALLOWED_HOSTS: dict[str, str] = {}
+ALLOWED_HOSTS: dict[str, str] = {
+    "production.plaid.com": (
+        "Plaid, the service that reads the owner's accounts at their banks and brokers"
+    ),
+}
+
+_PLAID = "https://production.plaid.com"
+
+# exact address -> why the app sends a POST to it. Plaid uses POST for every
+# call, including pure reads, so the address is what tells a read from a
+# change. Nothing that moves money, moves holdings or removes a login may be
+# added: tools/checks/read_only.py holds a "never" list and fails on one.
+ALLOWED_POSTS: dict[str, str] = {
+    f"{_PLAID}/link/token/create": (
+        "Starts Plaid's linking page for a new connection or a renewal"
+    ),
+    f"{_PLAID}/link/token/get": "Asks whether the linking page was finished",
+    f"{_PLAID}/item/public_token/exchange": (
+        "Turns a finished link into the login's access token"
+    ),
+    f"{_PLAID}/item/get": "Reads a login's state, products and permission date",
+    f"{_PLAID}/accounts/get": "Reads accounts and balances",
+    f"{_PLAID}/transactions/sync": "Reads new, changed and withdrawn transactions",
+    f"{_PLAID}/investments/holdings/get": "Reads positions and securities",
+    f"{_PLAID}/investments/transactions/get": "Reads investment activity",
+    f"{_PLAID}/liabilities/get": "Reads card and loan details",
+}

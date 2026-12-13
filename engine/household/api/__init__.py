@@ -11,6 +11,7 @@ data is served only after that profile has been opened with its password
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -22,6 +23,11 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from household import APP_NAME, __version__, config, demo
 from household.api import session as session_key
+from household.connections import store as connection_store
+from household.connections import views
+from household.connections.linking import Linking
+from household.connections.refresh import Refresher
+from household.connections.store import ConnectionProblem
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
@@ -39,6 +45,18 @@ _PROTECTION_REFUSALS = {
     "not_open": 423,
     "wait": 429,
     "save_failed": 503,
+}
+_CONNECTION_REFUSALS = {
+    "invalid": 400,  # not a kind of account
+    "demo": 403,  # the demo profile takes no connection
+    "not_read_only": 403,
+    "missing": 404,
+    "nothing": 409,  # nothing to take over
+    "busy": 409,  # a refresh, or Plaid's page, is already under way
+    "no_keys": 409,  # Plaid's keys are not in Credential Manager
+    "not_here": 409,  # the connection's token is not on this PC
+    "no_browser": 409,
+    "plaid": 502,  # Plaid refused, or could not be reached
 }
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
@@ -89,6 +107,11 @@ class ProfileList(BaseModel):
     demo: DemoHint
 
 
+class NewKind(BaseModel):
+    # One of the app's kinds of account, or nothing: follow what the institution reports.
+    kind: StrictStr | None
+
+
 class Created(BaseModel):
     name: str
     recovery_key: str
@@ -115,6 +138,10 @@ def create_app(
     store: ProfileStore | None = None,
     copy_to_clipboard: Callable[[str], None] = clipboard.copy_secret,
     confirm_windows: Callable[[str], bool] | None = None,
+    open_browser: Callable[[str], object] | None = None,
+    refresher: Refresher | None = None,
+    linking: Linking | None = None,
+    today: Callable[[], date] = date.today,
 ) -> FastAPI:
     """The engine's app. With no start-up key given, it makes its own.
 
@@ -122,6 +149,9 @@ def create_app(
     `confirm_windows` asks Windows to confirm the person before a reset through the
     Windows account (requirement 8.11). The launcher hands in the real prompt; with
     none given every such reset is declined, so no test can put a prompt on the screen.
+    `open_browser` opens Plaid's linking page in the owner's browser. The launcher hands
+    in the real one; with none given, connecting and renewing are refused, so no test
+    can open a browser. `refresher`, `linking` and `today` are for tests as well.
     """
     app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None)
     session = session_key.Session(start_key)
@@ -129,6 +159,12 @@ def create_app(
     profiles = store if store is not None else ProfileStore(data_dir)
     sign_in = SignIn(profiles, copy_to_clipboard, confirm_windows)
     app.state.sign_in = sign_in
+    refresher = refresher if refresher is not None else Refresher(profiles, today=today)
+    if linking is None and open_browser is not None:
+        linking = Linking(open_browser=open_browser)
+    # A refresh or a linking page belongs to the profile it was started for. This is that
+    # profile; another profile is told nothing of it.
+    working_for: dict[str, object] = {"refresh": None, "linking": None}
 
     # Answer only requests that carry this start's session key. The one way in
     # without it is /enter, which exchanges the start-up key for it, once.
@@ -159,6 +195,10 @@ def create_app(
     async def protection_refused(request: Request, error: ProtectionError) -> JSONResponse:
         return refusal(_PROTECTION_REFUSALS.get(error.kind, 500), str(error), error.wait_seconds)
 
+    @app.exception_handler(ConnectionProblem)
+    async def connection_refused(request: Request, error: ConnectionProblem) -> JSONResponse:
+        return refusal(_CONNECTION_REFUSALS.get(error.kind, 500), str(error))
+
     @app.exception_handler(clipboard.ClipboardError)
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
         return refusal(503, str(error))
@@ -188,9 +228,7 @@ def create_app(
         response = RedirectResponse("/", status_code=303)
         # No expiry date: the cookie lasts as long as the window. HttpOnly keeps
         # it from page scripts; SameSite=Strict keeps it from other sites' requests.
-        response.set_cookie(
-            session_key.COOKIE, issued, httponly=True, samesite="strict", path="/"
-        )
+        response.set_cookie(session_key.COOKIE, issued, httponly=True, samesite="strict", path="/")
         return response
 
     @app.get("/api/status")
@@ -237,6 +275,96 @@ def create_app(
             windows_account=body.windows_account,
         )
         return status_now()
+
+    # -- accounts and what is in them (docs/connected-accounts.md) ----------------
+
+    @app.get("/api/accounts")
+    def list_accounts() -> dict:
+        return {"accounts": views.accounts(sign_in.opened())}
+
+    @app.put("/api/accounts/{account_id}/kind", status_code=204)
+    def set_account_kind(account_id: int, body: NewKind) -> None:
+        views.set_kind(sign_in.opened(), account_id, body.kind)
+
+    @app.get("/api/accounts/{account_id}/transactions")
+    def list_transactions(account_id: int, page: int = 1) -> dict:
+        return views.transactions(sign_in.opened(), account_id, page)
+
+    @app.get("/api/transactions")
+    def list_all_transactions(page: int = 1) -> dict:
+        return views.transactions(sign_in.opened(), None, page)
+
+    @app.get("/api/holdings")
+    def list_holdings() -> dict:
+        return {"accounts": views.holdings(sign_in.opened())}
+
+    # -- connections --------------------------------------------------------------
+
+    def connections_now() -> dict:
+        profile = sign_in.opened()
+        idle = {"state": "idle"}
+        # The demo takes no connection, so it never asks Credential Manager about logins.
+        is_demo = profile.name.lower() == demo.DEMO_NAME
+        return {
+            "connections": [
+                {
+                    "id": row["id"],
+                    "institution": row["institution"],
+                    "refreshed_at": row["refreshed_at"],
+                    "tried_at": row["tried_at"],
+                    "permission_ends_on": row["permission_ends_on"],
+                    "connected_here": row["connected_here"],
+                    "attention": row["attention"],
+                }
+                for row in connection_store.listed(profile, today())
+            ],
+            # Logins held on this PC that this profile does not have yet.
+            "waiting": len(connection_store.waiting(profile)),
+            "logins_used": 0 if is_demo else len(connection_store.held_logins()),
+            "login_limit": connection_store.LOGIN_LIMIT,
+            "can_connect": not is_demo,
+            "refresh": refresher.state() if working_for["refresh"] is profile else idle,
+            "linking": (
+                linking.state()
+                if linking is not None and working_for["linking"] is profile
+                else idle
+            ),
+        }
+
+    def the_browser() -> Linking:
+        if linking is None:
+            raise ConnectionProblem("no_browser", "This copy of the app cannot open a browser.")
+        return linking
+
+    @app.get("/api/connections")
+    def list_connections() -> dict:
+        return connections_now()
+
+    @app.post("/api/connections/take-over")
+    def take_over_connections() -> dict:
+        taken = connection_store.take_over(sign_in.opened())
+        return {**taken, **connections_now()}
+
+    @app.post("/api/connections", status_code=202)
+    def connect_institution() -> dict:
+        profile = sign_in.opened()
+        the_browser().connect(profile)
+        working_for["linking"] = profile
+        return connections_now()
+
+    @app.post("/api/connections/{connection_id}/renewal", status_code=202)
+    def renew_connection(connection_id: int) -> dict:
+        profile = sign_in.opened()
+        the_browser().renew(profile, connection_id)
+        working_for["linking"] = profile
+        return connections_now()
+
+    @app.post("/api/connections/refresh", status_code=202)
+    def refresh_connections() -> dict:
+        profile = sign_in.opened()
+        refresher.start(profile)
+        working_for["refresh"] = profile
+        return connections_now()
 
     built = _built_screen()
     if built is not None:

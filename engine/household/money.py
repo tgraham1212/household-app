@@ -7,8 +7,9 @@ docs/calculations.md, Calc 1.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 # Digits after the decimal point, for currencies that do not use 2.
 _MINOR_DIGITS = {"JPY": 0, "KRW": 0, "BHD": 3, "KWD": 3}
@@ -54,6 +55,21 @@ class Money:
                 f"({minor_digits(currency)})."
             )
         return cls(int(scaled), currency)
+
+    @classmethod
+    def from_decimal_number(cls, value: float | int, currency: str) -> Money:
+        """Read an amount an outside service sent as a number, such as 19.99.
+
+        The number's shortest written form is what the sender meant, so that is
+        what is read; digits beyond the currency's own are rounded half to even
+        (requirement 4.6, Calc 3).
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise MoneyError(f"Money.from_decimal_number reads a number, got {value!r}.")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise MoneyError(f"{value!r} is not an amount.")
+        scaled = Decimal(repr(value)).scaleb(minor_digits(currency))
+        return cls(int(scaled.quantize(Decimal(1), rounding=ROUND_HALF_EVEN)), currency)
 
     def _same_currency(self, other: Money) -> None:
         if not isinstance(other, Money):

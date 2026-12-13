@@ -12,7 +12,8 @@ context: |
   Project standards (every change follows these; the checks must pass, with no exceptions list):
   - Read-only: the app reads financial data and has no way to act on an account. Data sources
     build on engine/household/sources/base.py and expose fetch_ operations only. Outside
-    services are contacted only through engine/household/net.py (GET only), and only hosts in
+    services are contacted only through engine/household/net.py (GET, or POST to an exact
+    address on the written list), and only hosts and POST addresses in
     engine/household/allowed_hosts.py, each added with a reason. Checked by
     tests/test_read_only.py and tests/test_privacy.py. See docs/read-only.md.
   - Privacy: personal data lives outside the project folder (%APPDATA%\HouseholdApp\), secrets

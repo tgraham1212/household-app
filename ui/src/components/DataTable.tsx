@@ -29,6 +29,11 @@ export interface DataTableProps<Row> {
   selectedKey?: string;
   /** The total row: what to show under each column, by column id. */
   total?: Record<string, ReactNode>;
+  /**
+   * Draw the column headings. Tables stacked under one another, such as the
+   * groups of a list, draw them once; the others keep them for screen readers.
+   */
+  showHeadings?: boolean;
 }
 
 export function DataTable<Row>({
@@ -38,11 +43,12 @@ export function DataTable<Row>({
   rowKey,
   selectedKey,
   total,
+  showHeadings = true,
 }: DataTableProps<Row>) {
   return (
     <table className={styles.table}>
       <caption className={styles.caption}>{caption}</caption>
-      <thead>
+      <thead className={showHeadings ? undefined : styles.unseen}>
         <tr>
           {columns.map(({ id, header, align = "left" }) => (
             <th key={id} scope="col" className={styles.heading} data-align={align}>

@@ -32,8 +32,9 @@ class Requirement:
         return f"{self.source}: requirement '{self.heading}'"
 
 
-def parse(text: str, source: str, delta: bool) -> list[Requirement]:
-    """Requirements in a spec. In a delta spec only the ADDED ones are new."""
+def parse(text: str, source: str, delta: bool, wanted: str = "ADDED") -> list[Requirement]:
+    """Requirements in a spec. In a delta spec only those of the `wanted` section are taken:
+    the ADDED ones, which are new, or the MODIFIED ones, which stand in for main ones."""
     found: list[Requirement] = []
     current: Requirement | None = None
     section = ""
@@ -45,7 +46,7 @@ def parse(text: str, source: str, delta: bool) -> list[Requirement]:
         heading = _HEADING.match(line)
         if heading:
             current = None
-            if not delta or section.startswith("ADDED"):
+            if not delta or section.startswith(wanted):
                 title = heading.group(1).strip()
                 ident = _ID.match(title)
                 current = Requirement(source, title, ident.group(1) if ident else None, "")
@@ -76,10 +77,21 @@ def spec_files(openspec: Path = OPENSPEC) -> list[tuple[Path, bool]]:
 
 
 def load(openspec: Path = OPENSPEC) -> list[Requirement]:
-    requirements = []
+    """Every requirement, with a change in progress's MODIFIED ones in place of the main ones.
+
+    A change that rewords a requirement is checked in its new wording, which is what its
+    tests are written to; the main spec takes that wording when the change is archived.
+    """
+    requirements: list[Requirement] = []
+    modified: dict[str | None, Requirement] = {}
     for path, delta in spec_files(openspec):
-        requirements += parse(path.read_text(encoding="utf-8"), relative(path), delta)
-    return requirements
+        text = path.read_text(encoding="utf-8")
+        requirements += parse(text, relative(path), delta)
+        if delta:
+            modified.update((r.ident, r) for r in parse(text, relative(path), delta, "MODIFIED"))
+    replaced = [modified.pop(r.ident, r) for r in requirements]
+    # A MODIFIED requirement with no main one is still checked, and reported if it is wrong.
+    return replaced + list(modified.values())
 
 
 def _test_exists(root: Path, file: str, name: str) -> bool:
@@ -183,7 +195,5 @@ def id_findings(requirements: list[Requirement], retired: set[str]) -> list[str]
             )
         seen[requirement.ident] = requirement
         if requirement.ident in retired:
-            findings.append(
-                f"{requirement.label} reuses the retired number {requirement.ident}."
-            )
+            findings.append(f"{requirement.label} reuses the retired number {requirement.ident}.")
     return findings

@@ -1,0 +1,166 @@
+/* What the data views share: the two-column layout, facts, groups and totals. */
+
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-7) 32px;
+}
+
+.list {
+  flex: 1 1 380px;
+  max-width: 440px;
+  min-width: 0;
+}
+
+.detail {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.group + .group {
+  margin-top: var(--space-6);
+}
+
+.kind {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+/* The net of all accounts: a single rule above and the bookkeeper's double rule below. */
+.net {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-text);
+  border-bottom: 3px double var(--color-text);
+  font-weight: 600;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5) 36px;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.factLabel {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.factBig {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+/* An account's name, chosen by clicking it: plain text that is still a button. */
+.pick {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:hover {
+  color: var(--color-accent);
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-top: var(--space-4);
+}
+
+.pagerButtons {
+  display: inline-flex;
+  gap: var(--space-6);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px var(--space-6);
+}
+
+/* The "!" beside what needs attention, so it does not rest on colour alone (requirement 7.18). */
+.mark {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+  background: var(--color-loss);
+  color: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: -2px;
+}
+
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+
+.select {
+  width: 100%;
+  min-width: 170px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-rule-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.picker {
+  width: 340px;
+  max-width: 100%;
+  height: 30px;
+}
+
+.facts dl,
+.status {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: var(--space-2) var(--space-7);
+  margin: 0;
+}
+
+.status dt {
+  color: var(--color-text-quiet);
+}
+
+.status dd {
+  margin: 0;
+}

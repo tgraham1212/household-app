@@ -11,6 +11,9 @@
     uv run household backup now NAME      make a backup copy without signing in
     uv run household backup list NAME     list the safety and backup copies
     uv run household restore NAME FILE    put a copy in the place of a profile
+    uv run household connections list NAME       the profile's connected institutions
+    uv run household connections take-over NAME  attach the logins already held on this PC
+    uv run household connections refresh NAME    read every connected institution now
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import os
 import sys
 import threading
 import webbrowser
+from datetime import date
 from pathlib import Path
 
 import uvicorn
@@ -29,6 +33,9 @@ from household import backup, demo
 from household.api import create_app
 from household.api.session import ENTER_PATH, SessionKeyError
 from household.config import ConfigError
+from household.connections import store as connection_store
+from household.connections.refresh import refresh
+from household.connections.store import ConnectionProblem
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, pc_lock, windows_confirm
 
@@ -66,7 +73,12 @@ def make_server(
 ) -> uvicorn.Server:
     settings = uvicorn.Config(
         # The real engine asks Windows itself to confirm the person (requirement 8.11).
-        create_app(start_key=start_key, confirm_windows=windows_confirm.confirm),
+        # It also opens Plaid's linking page in the owner's own browser (requirement 10.3).
+        create_app(
+            start_key=start_key,
+            confirm_windows=windows_confirm.confirm,
+            open_browser=webbrowser.open,
+        ),
         host=check_host(host),
         port=port,
         log_level="warning",
@@ -207,6 +219,50 @@ def _restore_command(arguments: argparse.Namespace) -> None:
     print("It opens with the password and the recovery key the copy had when it was made.")
 
 
+def _connections_command(arguments: argparse.Namespace) -> None:
+    """The connections of one profile, from a terminal. The profile is opened with its
+    password, which is asked for without being shown, and closed again at the end."""
+    store = ProfileStore()
+    name = store.stored_name(arguments.name)
+    profile = store.open(name, getpass.getpass(f"Password for {name}: "))
+    try:
+        if arguments.action == "take-over":
+            taken = connection_store.take_over(profile)
+            for institution in taken["taken"]:
+                print(f"Taken over: {institution}")
+            for refused in taken["refused"]:
+                print(refused)
+        elif arguments.action == "refresh":
+            print("Reading from Plaid. This can take a minute.", flush=True)
+            result = refresh(
+                profile, store, progress=lambda institution: print(f"  {institution}", flush=True)
+            )
+            for one in result["connections"]:
+                print(f"{one['institution']}: {one['message']}")
+                for note in one["notes"]:
+                    print(f"    {note}")
+            print(result["message"])
+            if result["stored"]:
+                print("A safety copy of the profile was made first.")
+        else:
+            listed = connection_store.listed(profile, date.today())
+            if not listed:
+                print(f"{name!r} has no connections.")
+            for row in listed:
+                read = row["refreshed_at"] or "never"
+                print(f"{row['institution']}  (last refreshed: {read})")
+                for note in row["attention"]:
+                    print(f"    {note}")
+            waiting = len(connection_store.waiting(profile))
+            if waiting:
+                print(
+                    f"{waiting} logins on this PC are not in {name!r} yet. "
+                    f"Attach them with: household connections take-over {name}"
+                )
+    finally:
+        profile.close()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="household", description="Household finance app.")
     parser.add_argument("--host", default=LOOPBACK, help=argparse.SUPPRESS)
@@ -239,6 +295,16 @@ def main(argv: list[str] | None = None) -> None:
     restoring.add_argument("name")
     restoring.add_argument("file")
 
+    connections = commands.add_parser(
+        "connections", help="list, take over or refresh a profile's connected institutions"
+    )
+    asked = connections.add_subparsers(dest="action", required=True)
+    asked.add_parser("list", help="list the profile's connections").add_argument("name")
+    asked.add_parser(
+        "take-over", help="attach the logins already held on this PC"
+    ).add_argument("name")
+    asked.add_parser("refresh", help="read every connected institution").add_argument("name")
+
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "demo":
@@ -252,6 +318,8 @@ def main(argv: list[str] | None = None) -> None:
             _restore_command(arguments)
         elif arguments.command == "profile":
             _profile_command(arguments)
+        elif arguments.command == "connections":
+            _connections_command(arguments)
         else:
             start(arguments.host, arguments.port, not arguments.no_browser, arguments.demo)
     except (
@@ -259,6 +327,7 @@ def main(argv: list[str] | None = None) -> None:
         ProfileError,
         ProtectionError,
         ConfigError,
+        ConnectionProblem,
         SessionKeyError,
         backup.BackupError,
     ) as error:

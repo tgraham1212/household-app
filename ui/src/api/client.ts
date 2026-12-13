@@ -128,3 +128,177 @@ export function setNewPassword(name: string, newPassword: string, wayIn: WayIn):
       : { new_password: newPassword, windows_account: true };
   return send<Status>("POST", `profiles/${encodeURIComponent(name)}/password`, body, SLOW_TIMEOUT_MS);
 }
+
+// -- accounts, and what is in them (docs/connected-accounts.md) ---------------
+
+/** An amount in whole minor units (cents for US dollars) with its currency. */
+export interface Amount {
+  minor: number;
+  currency: string;
+}
+
+export const ACCOUNT_KINDS = ["checking", "savings", "credit_card", "investment", "loan", "other"] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+
+export interface AccountName {
+  id: number;
+  name: string;
+  kind: AccountKind;
+  /** The owner chose the kind, so a refresh leaves it alone. */
+  kind_set_by_owner: boolean;
+  institution: string | null;
+  /** The last digits of the account number, as the institution shows them. */
+  mask: string | null;
+  /** What the institution calls this kind of account. */
+  reported: string | null;
+}
+
+/** An account with its latest balance. A figure the institution did not give is null. */
+export interface Account extends AccountName {
+  balance: Amount | null;
+  available: Amount | null;
+  limit: Amount | null;
+  /** The day the balance was read (ISO date), or null when none has been. */
+  balance_on: string | null;
+}
+
+export interface Transaction {
+  id: number;
+  /** The account it belongs to, one of those `listAccounts` gives. */
+  account_id: number;
+  posted_on: string;
+  description: string;
+  merchant: string | null;
+  category: string | null;
+  pending: boolean;
+  amount: Amount | null;
+}
+
+export interface TransactionPage {
+  /** The chosen account, or null when the page holds every account's transactions. */
+  account: AccountName | null;
+  /** Newest first. */
+  transactions: Transaction[];
+  total: number;
+  page: number;
+  pages: number;
+  /** The date of the oldest transaction held, or null when there are none. */
+  history_begins_on: string | null;
+}
+
+export interface Position {
+  name: string;
+  symbol: string | null;
+  /** Exact decimal text, as the institution gave it. */
+  quantity: string;
+  price: string | null;
+  price_on: string | null;
+  currency: string | null;
+  value: Amount | null;
+  cost_basis: Amount | null;
+}
+
+export interface HoldingsAccount extends AccountName {
+  /** The day of the account's latest read. */
+  as_of: string | null;
+  /** The sum of the positions' values, when they share one currency. */
+  total: Amount | null;
+  /** Largest first. */
+  positions: Position[];
+}
+
+export function listAccounts(): Promise<Account[]> {
+  return request<{ accounts: Account[] }>("accounts").then((body) => body.accounts);
+}
+
+/** Set an account's kind. With null, it follows what its institution reports again. */
+export function setAccountKind(accountId: number, kind: AccountKind | null): Promise<void> {
+  return send<void>("PUT", `accounts/${accountId}/kind`, { kind });
+}
+
+/** One account's transactions, or with null every account's together. */
+export function listTransactions(accountId: number | null, page = 1): Promise<TransactionPage> {
+  const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
+  return request<TransactionPage>(`${path}?page=${page}`);
+}
+
+export function listHoldings(): Promise<HoldingsAccount[]> {
+  return request<{ accounts: HoldingsAccount[] }>("holdings").then((body) => body.accounts);
+}
+
+// -- connections --------------------------------------------------------------
+
+export interface Connection {
+  id: number;
+  institution: string;
+  /** When it was last read in full (UTC, ISO 8601), or null when never. */
+  refreshed_at: string | null;
+  /** When a read was last tried. */
+  tried_at: string | null;
+  permission_ends_on: string | null;
+  /** This PC holds the login. A profile opened on another PC may not. */
+  connected_here: boolean;
+  /** What the owner should know, in plain words. Empty when all is well. */
+  attention: string[];
+}
+
+export interface RefreshResult {
+  at?: string;
+  /** The profile was changed and saved. */
+  stored: boolean;
+  connections: { institution: string; ok: boolean; message: string; notes: string[] }[];
+  message: string;
+}
+
+export type RefreshState =
+  | { state: "idle" }
+  | { state: "running"; institution: string | null }
+  | { state: "finished"; result: RefreshResult };
+
+export type LinkingState =
+  | { state: "idle" }
+  | { state: "waiting"; what: string }
+  | { state: "finished"; ok: boolean; message: string };
+
+export interface Connections {
+  connections: Connection[];
+  /** Logins held on this PC that this profile does not have yet. */
+  waiting: number;
+  logins_used: number;
+  login_limit: number;
+  /** False for the demo profile, which connects to nothing. */
+  can_connect: boolean;
+  refresh: RefreshState;
+  linking: LinkingState;
+}
+
+export interface TakenOver extends Connections {
+  /** The institutions added to the profile. */
+  taken: string[];
+  /** Why each login that was not added was refused. */
+  refused: string[];
+}
+
+export function listConnections(): Promise<Connections> {
+  return request<Connections>("connections");
+}
+
+/** Add the logins already held on this PC to the open profile. Each is checked at Plaid. */
+export function takeOverConnections(): Promise<TakenOver> {
+  return send<TakenOver>("POST", "connections/take-over", undefined, SLOW_TIMEOUT_MS);
+}
+
+/** Start connecting an institution: Plaid's page opens in the browser. */
+export function connectInstitution(): Promise<Connections> {
+  return send<Connections>("POST", "connections", undefined, SLOW_TIMEOUT_MS);
+}
+
+/** Start renewing a connection's permission: Plaid's page opens in the browser. */
+export function renewConnection(connectionId: number): Promise<Connections> {
+  return send<Connections>("POST", `connections/${connectionId}/renewal`, undefined, SLOW_TIMEOUT_MS);
+}
+
+/** Start a refresh. It runs in the engine; `listConnections` tells how it is going. */
+export function refreshConnections(): Promise<Connections> {
+  return send<Connections>("POST", "connections/refresh");
+}
