@@ -2,13 +2,13 @@
 requirements 3.4, 8.7 and 8.15)."""
 
 import re
+from datetime import datetime
 
 import pytest
-from household import demo, launcher
-from protection_tools import OTHER_PASSWORD, PASSWORD, account_names, make_profile
+from household import backup, config, demo, launcher
+from protection_tools import OTHER_PASSWORD, PASSWORD, account_names, add_account, make_profile
 
 KEY_FORM = re.compile(r"([A-Z2-7]{4}-){7}[A-Z2-7]{4}")
-
 
 @pytest.fixture
 def typed(monkeypatch, store):
@@ -23,7 +23,6 @@ def typed(monkeypatch, store):
     monkeypatch.setattr(launcher, "ProfileStore", lambda: store)
     return answers, prompts
 
-
 def test_first_start_builds_the_demo_without_opening_it(started, store):
     launcher.main(["--no-browser", "--port", "8399"])
     sign_in = started["app"].state.sign_in
@@ -31,13 +30,11 @@ def test_first_start_builds_the_demo_without_opening_it(started, store):
     assert sign_in.open_name is None, "opening it takes its password, like any profile"
     assert sign_in.locked_name is None
 
-
 def test_a_later_start_builds_nothing(started, store):
     make_profile(store, "home")
     launcher.main(["--no-browser", "--port", "8399"])
     assert store.list() == ["home"]
     assert started["app"].state.sign_in.open_name is None
-
 
 def test_demo_switch_opens_the_demo_profile(started, store, capsys):
     launcher.main(["--demo", "--no-browser", "--port", "8399"])
@@ -53,7 +50,6 @@ def test_demo_switch_opens_the_demo_profile(started, store, capsys):
     launcher.main(["--demo", "--no-browser", "--port", "8399"])
     assert started["app"].state.sign_in.open_name == "demo"
     assert store.list() == ["demo", "home"]
-
 
 def test_profile_create_asks_twice_and_prints_the_key_once(typed, store, capsys):
     answers, prompts = typed
@@ -84,7 +80,6 @@ def test_profile_create_asks_twice_and_prints_the_key_once(typed, store, capsys)
         launcher.main(["profile", "create", "HOME"])
     assert store.list() == ["home"]
 
-
 def test_profile_list_names_leftover_files(typed, store, capsys):
     make_profile(store, "demo")
     make_profile(store, "home")
@@ -98,7 +93,6 @@ def test_profile_list_names_leftover_files(typed, store, capsys):
     assert lines[2].startswith("old.db  is an unprotected file")
     assert "It was not opened" in lines[2]
 
-
 def test_profile_open_was_removed_and_says_why(typed, store):
     make_profile(store, "home")
     for command in (["profile", "open", "home"], ["profile", "open"]):
@@ -106,14 +100,12 @@ def test_profile_open_was_removed_and_says_why(typed, store):
             launcher.main(command)
     assert store.last_used() is None
 
-
 def test_demo_command_states_the_password(typed, store, capsys):
     launcher.main(["demo"])
     printed = capsys.readouterr().out
     assert "demo.household" in printed
     assert "Its password is household-demo" in printed
     store.open("demo", "household-demo").close()
-
 
 def test_commands_meet_the_wait_after_a_wrong_password(typed, store, capsys):
     answers, _ = typed
@@ -132,3 +124,79 @@ def test_commands_meet_the_wait_after_a_wrong_password(typed, store, capsys):
     new_key = KEY_FORM.search(printed).group(0)
     assert new_key != old_key and "no longer opens 'home'" in printed
     store.reset_password("home", OTHER_PASSWORD, recovery_key=new_key).close()
+
+# -- the backup and restore commands (design Decision 12) -------------------------
+
+def test_backup_commands(typed, store, clock, tmp_path, capsys):
+    make_profile(store, "home", "Checking")
+    with pytest.raises(SystemExit, match="No backup folder is set"):
+        launcher.main(["backup", "now", "home"])
+    launcher.main(["backup", "list", "home"])
+    assert capsys.readouterr().out.splitlines() == [
+        "No backup folder is set.",
+        "There are no copies of 'home' yet.",
+    ]
+
+    folder = tmp_path / "second disk" / "Household backups"
+    launcher.main(["backup", "folder", str(folder)])
+    assert f"Backup copies will be kept in {folder}" in capsys.readouterr().out
+    assert backup.backup_folder(store) == folder
+    with pytest.raises(SystemExit, match="inside the project folder"):
+        launcher.main(["backup", "folder", str(config.project_root() / "backups")])
+    assert backup.backup_folder(store) == folder
+
+    launcher.main(["backup", "now", "home"])
+    (copy,) = [found.path for found in backup.copies(store, "home")]
+    assert capsys.readouterr().out.strip() == f"Made the backup copy {copy}"
+    launcher.main(["backup", "now", "home"])
+    assert "has not changed since" in capsys.readouterr().out
+    assert len(backup.copies(store, "home")) == 1
+
+    clock.advance(90)
+    safety = backup.safety_copy(store, "home").path
+    launcher.main(["backup", "list", "home"])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f"Backup folder: {folder}"
+    assert lines[1].endswith(f"safety  {safety}"), "newest first"
+    assert lines[2].endswith(f"backup  {copy}")
+    local = datetime.fromtimestamp(clock.now - 90).strftime("%Y-%m-%d %H:%M:%S")
+    assert lines[2].startswith(local), "dates are this PC's local time"
+    with pytest.raises(SystemExit, match="no profile named 'other'"):
+        launcher.main(["backup", "list", "other"])
+
+def test_restore_command(typed, store, clock, tmp_path, capsys):
+    answers, prompts = typed
+    recovery_key = make_profile(store, "home", "Earlier")
+    backup.set_backup_folder(store, str(tmp_path / "backups"))
+    copy = backup.backup_copy(store, "home").path
+    profile = store.open("home", PASSWORD)
+    add_account(profile, "Later")
+    profile.close()
+    changed = store.path("home").read_bytes()
+
+    # The wrong password for the copy: refused, nothing replaced.
+    answers.append(OTHER_PASSWORD)
+    with pytest.raises(SystemExit, match="password does not open the copy"):
+        launcher.main(["restore", "home", str(copy)])
+    assert store.path("home").read_bytes() == changed
+
+    # The copy's password.
+    clock.advance(60)
+    answers.append(PASSWORD)
+    launcher.main(["restore", "home", str(copy)])
+    printed = capsys.readouterr().out
+    (kept,) = [found.path for found in backup.copies(store, "home") if found.kind == "safety"]
+    assert f"The file it replaced was kept as {kept}" in printed
+    assert kept.read_bytes() == changed
+    assert store.path("home").read_bytes() == copy.read_bytes()
+    assert PASSWORD not in printed
+
+    # No password typed: the recovery key is asked for. A new name creates the profile.
+    answers += ["", recovery_key]
+    launcher.main(["restore", "arrived", str(copy)])
+    assert "Recovery key" in prompts[-1]
+    assert "the restore created it" in capsys.readouterr().out
+    assert store.list() == ["arrived", "home"]
+    arrived = store.open("arrived", PASSWORD)
+    assert account_names(arrived) == ["Earlier"]
+    arrived.close()

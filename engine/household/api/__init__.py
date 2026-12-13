@@ -61,12 +61,21 @@ class NewPassword(BaseModel):
     windows_account: StrictBool = False
 
 
+class BackupStatus(BaseModel):
+    """One or the other: when the newest backup copy was made (UTC), or why this
+    sign-in made none."""
+
+    newest: str | None
+    missed: str | None
+
+
 class Status(BaseModel):
     app: str
     version: str
     profile: str | None
     locked: str | None
     recovery_key_waiting: bool
+    backup: BackupStatus | None
 
 
 class DemoHint(BaseModel):
@@ -150,6 +159,13 @@ def create_app(
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
         return refusal(503, str(error))
 
+    def backup_now() -> BackupStatus | None:
+        outcome = sign_in.backup_outcome
+        if outcome is None:
+            return None
+        newest = outcome.newest.strftime("%Y-%m-%dT%H:%M:%SZ") if outcome.newest else None
+        return BackupStatus(newest=newest, missed=outcome.missed)
+
     def status_now() -> Status:
         return Status(
             app=APP_NAME,
@@ -157,6 +173,7 @@ def create_app(
             profile=sign_in.open_name,
             locked=sign_in.locked_name,
             recovery_key_waiting=sign_in.recovery_key_waiting,
+            backup=backup_now(),
         )
 
     @app.get(session_key.ENTER_PATH, response_model=None)

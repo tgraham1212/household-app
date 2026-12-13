@@ -7,6 +7,10 @@
     uv run household profile list
     uv run household profile create NAME            asks for a password, prints the recovery key
     uv run household profile new-recovery-key NAME  asks for the password, prints a new key
+    uv run household backup folder PATH   set where backup copies are kept
+    uv run household backup now NAME      make a backup copy without signing in
+    uv run household backup list NAME     list the safety and backup copies
+    uv run household restore NAME FILE    put a copy in the place of a profile
 """
 
 from __future__ import annotations
@@ -17,10 +21,11 @@ import os
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
-from household import demo
+from household import backup, demo
 from household.api import create_app
 from household.api.session import ENTER_PATH, SessionKeyError
 from household.config import ConfigError
@@ -143,6 +148,56 @@ def _profile_command(arguments: argparse.Namespace) -> None:
         raise LauncherError(OPEN_WAS_REMOVED)
 
 
+
+
+def _local(made) -> str:
+    """A copy's time as this PC's clock shows it."""
+    return made.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _backup_command(arguments: argparse.Namespace) -> None:
+    store = ProfileStore()
+    if arguments.action == "folder":
+        folder = backup.set_backup_folder(store, arguments.path)
+        print(f"Backup copies will be kept in {folder}")
+        print("A copy is made at each sign-in when the profile has changed.")
+        return
+    name = store.stored_name(arguments.name)
+    if arguments.action == "now":
+        before = {copy.path for copy in backup.copies(store, name)}
+        copy = backup.backup_copy(store, name)
+        made = "Made the backup copy" if copy.path not in before else "The newest backup copy"
+        said = "" if copy.path not in before else "  (the profile has not changed since)"
+        print(f"{made} {copy.path}{said}")
+    elif arguments.action == "list":
+        folder = backup.backup_folder(store)
+        print(f"Backup folder: {folder}" if folder else backup.NO_FOLDER_SET)
+        found = backup.copies(store, name)
+        if not found:
+            print(f"There are no copies of {name!r} yet.")
+        for copy in reversed(found):  # newest first
+            print(f"{_local(copy.made)}  {copy.kind:<6}  {copy.path}")
+
+
+def _restore_command(arguments: argparse.Namespace) -> None:
+    store = ProfileStore()
+    password = getpass.getpass("Password of the copy (leave empty to use its recovery key): ")
+    recovery_key = None if password else getpass.getpass("Recovery key of the copy: ")
+    replaced = backup.restore(
+        store,
+        arguments.name,
+        Path(arguments.file),
+        password=password or None,
+        recovery_key=recovery_key,
+    )
+    print(f"Restored {arguments.name!r} from {arguments.file}")
+    if replaced is None:
+        print("There was no profile of that name, so the restore created it.")
+    else:
+        print(f"The file it replaced was kept as {replaced.path}")
+    print("It opens with the password and the recovery key the copy had when it was made.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="household", description="Household finance app.")
     parser.add_argument("--host", default=LOOPBACK, help=argparse.SUPPRESS)
@@ -165,6 +220,16 @@ def main(argv: list[str] | None = None) -> None:
     )
     actions.add_parser("open").add_argument("name", nargs="?")  # removed; says why
 
+    copies = commands.add_parser("backup", help="set the backup folder, make or list copies")
+    kinds = copies.add_subparsers(dest="action", required=True)
+    kinds.add_parser("folder", help="set where backup copies are kept").add_argument("path")
+    kinds.add_parser("now", help="make a backup copy now").add_argument("name")
+    kinds.add_parser("list", help="list a profile's copies").add_argument("name")
+
+    restoring = commands.add_parser("restore", help="put a copy in the place of a profile")
+    restoring.add_argument("name")
+    restoring.add_argument("file")
+
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "demo":
@@ -172,11 +237,22 @@ def main(argv: list[str] | None = None) -> None:
             demo.build(store, arguments.seed)
             print(f"Built the demo profile at {store.path(demo.DEMO_NAME)}")
             print(f"Its password is {demo.DEMO_PASSWORD}")
+        elif arguments.command == "backup":
+            _backup_command(arguments)
+        elif arguments.command == "restore":
+            _restore_command(arguments)
         elif arguments.command == "profile":
             _profile_command(arguments)
         else:
             start(arguments.host, arguments.port, not arguments.no_browser, arguments.demo)
-    except (LauncherError, ProfileError, ProtectionError, ConfigError, SessionKeyError) as error:
+    except (
+        LauncherError,
+        ProfileError,
+        ProtectionError,
+        ConfigError,
+        SessionKeyError,
+        backup.BackupError,
+    ) as error:
         said = f"Household: {error}"
         if getattr(error, "kind", None) == "wrong" and getattr(error, "wait_seconds", None):
             said += f" You can try again in {error.wait_seconds} seconds."

@@ -4,7 +4,8 @@ The app's code is stored on GitHub. Your financial data and credentials never ar
 not left to care and memory: several independent safeguards each block a leak on their own,
 so one mistake is not enough.
 
-- **Code:** `engine/household/config.py` (where data lives), `engine/household/secrets.py`
+- **Code:** `engine/household/config.py` (where data lives), `engine/household/backup.py`
+  (where copies may be kept), `engine/household/secrets.py`
   (secrets), `engine/household/allowed_hosts.py` (outside connections),
   `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
   `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`
@@ -26,14 +27,19 @@ so one mistake is not enough.
 | 8 | Every answer that can hold data is marked "do not store" | A browser, and the window's browser part, keeps a cache of what it loads in its own folder on disk. Figures are never copied into it. See `docs/local-api.md`. | 2.8 |
 | 9 | The window program holds no networking library, and its own code connects to this PC only | The program that starts the engine and shows the screen has no means to send anything to another computer. See `docs/desktop-window.md`. | 2.9 |
 | 10 | The window's browser part is started with its own connections to Microsoft switched off, and a test watches real starts for any connection | Left to itself, Microsoft's WebView2 contacts Microsoft at every start (a configuration service, a sign-in library, an updater). In the window it makes no connection to another computer. See "Connections to other computers" in `docs/desktop-window.md`. | 2.10 |
+| 11 | The backup folder is refused if it is inside the project folder | Backup copies are profile files. The rule that keeps profiles out of version control's reach applies to them too. See `docs/backups.md`. | 2.11 |
 
 ## Where your data is
 
 | What | Where |
 |---|---|
-| Profiles (one database file each) | `%APPDATA%\HouseholdApp\profiles\` |
-| Which profile is open | `%APPDATA%\HouseholdApp\settings.json` |
+| Profiles (one encrypted file each, `<name>.household`) | `%APPDATA%\HouseholdApp\profiles\` |
+| Safety copies of profiles (encrypted, the 10 newest of each) | `%APPDATA%\HouseholdApp\safety-copies\` |
+| Backup copies of profiles (encrypted, the 30 newest of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
+| Which profile was used last, and where the backup folder is | `%APPDATA%\HouseholdApp\settings.json` |
+| How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | Secrets, such as an aggregator token | Windows Credential Manager, under the name `HouseholdApp` |
+| For each profile made on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
 | The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
 
@@ -54,8 +60,17 @@ are invented.
   itself. Safeguard 10's test would fail if a connection came back; it is run with the
   other tests and on GitHub. What was found, what stops it and what is still unknown
   are in `docs/desktop-window.md`.
-- **Profile files are not yet encrypted.** That, and backups, arrive in the
-  `profile-protection` change, which must be finished before any real data is imported.
+- **A profile is as safe as its password.** Each profile, and every copy of it, is
+  encrypted (`docs/profile-protection.md`). Someone who gets hold of a file can try
+  passwords against it for as long as they like, so the password should be long and
+  not used anywhere else.
+- **A backup folder on D: is in the same case as C:.** It covers a failed drive, a
+  deleted profile and a damaged file. It does not cover theft of the PC, or a fire. See
+  `docs/backups.md`.
+- **Windows drive encryption is recommended, not required.** Windows keeps scratch
+  files of its own on C: (the page file, the hibernation file), and what the app holds
+  in memory while a profile is open can end up in them. Encrypting the C: drive covers
+  those. It is yours to switch on; the app works the same either way.
 
 ## What runs before a commit and a push
 

@@ -420,7 +420,8 @@ def test_passwords_and_keys_reach_no_file(client, store, data_dir, credentials, 
     looked_for = [PASSWORD, OTHER_PASSWORD, WRONG_PASSWORD, recovery_key, second_key]
     output = capfd.readouterr()
     kept_by_windows = json.dumps(credentials)
-    assert len(list(data_dir.rglob("*.household"))) == 1, "the search has a profile to look in"
+    searched = [path.parent.name for path in data_dir.rglob("*.household")]
+    assert sorted(searched) == ["home", "home", "profiles"], "the profile and its safety copies"
     assert _found(looked_for, data_dir, output.out, output.err, caplog.text, kept_by_windows) == []
 
     # The search finds a password or key that is there, however it was written.

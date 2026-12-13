@@ -16,6 +16,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 
+from household import backup
 from household.profiles import ProfileStore
 from household.protection import Declined, InvalidRecoveryKey, NotOpen, locks
 from household.protection.opened import OpenProfile
@@ -42,6 +43,7 @@ class SignIn:
         self._open: OpenProfile | None = None
         self._locked: str | None = None
         self._recovery_key: str | None = None
+        self._backup: backup.Outcome | None = None
 
     # -- what the status request reports ----------------------------------------
 
@@ -58,6 +60,11 @@ class SignIn:
     def recovery_key_waiting(self) -> bool:
         return self._recovery_key is not None
 
+    @property
+    def backup_outcome(self) -> backup.Outcome | None:
+        """What the backup at the last sign-in came to, while that profile is open."""
+        return self._backup if self.open_name is not None else None
+
     def opened(self) -> OpenProfile:
         """The open profile. Every request that touches data goes through here."""
         profile = self._open
@@ -68,6 +75,9 @@ class SignIn:
     # -- changing state ---------------------------------------------------------
 
     def _hold(self, profile: OpenProfile, recovery_key: str | None = None) -> None:
+        # The file has just opened, so it is known to be good: the moment to copy it
+        # to the backup folder (requirement 9.6). A missed backup does not stop sign-in.
+        self._backup = backup.at_sign_in(self.store, profile.name)
         earlier = self._open
         self._open = profile
         self._locked = None
@@ -101,6 +111,7 @@ class SignIn:
             name = profile.name
             self._open = None
             self._recovery_key = None
+            self._backup = None
             self._locked = name
             profile.close()
 

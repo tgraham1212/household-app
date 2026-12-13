@@ -36,6 +36,7 @@ def test_status_reports_version_and_profile(client, store):
         "profile": None,
         "locked": None,
         "recovery_key_waiting": False,
+        "backup": None,
     }
 
     # With the demo profile open.

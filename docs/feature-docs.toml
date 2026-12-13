@@ -14,6 +14,7 @@ code = [
     ".pre-commit-config.yaml",
     "tools/hooks/no_push_to_main.py",
     "engine/household/config.py",
+    "engine/household/backup.py",
     "engine/household/secrets.py",
     "engine/household/allowed_hosts.py",
     "engine/household/api/session.py",
@@ -50,6 +51,12 @@ code = [
     "engine/household/protection/clipboard.py",
     "tools/checks/protection.py",
     "tools/make_format_fixture.py",
+]
+
+[docs."backups.md"]
+code = [
+    "engine/household/backup.py",
+    "engine/household/launcher.py",
 ]
 
 [docs."local-api.md"]

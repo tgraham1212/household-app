@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from household import config
+from household import backup, config
 from household.protection import (
     ProtectionError,
     SaveFailed,
@@ -180,7 +180,9 @@ class ProfileStore:
         return profile
 
     def before_bulk_rewrite(self, stored: str) -> None:
-        """Called before an operation that rewrites a profile in bulk (requirement 9.4)."""
+        """Called before an operation that rewrites a profile in bulk: a safety copy is
+        made first, and the operation is refused if it cannot be (requirement 9.4)."""
+        backup.safety_copy(self, stored)
 
     def reset_password(
         self,

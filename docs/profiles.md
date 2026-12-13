@@ -18,7 +18,8 @@ trying things out.
 Each profile is a single encrypted file named after the profile, in
 `%APPDATA%\HouseholdApp\profiles\`. The profile `home` is the file `home.household`. It
 opens only with the profile's password or its recovery key; how it is protected is
-described in `docs/profile-protection.md`.
+described in `docs/profile-protection.md`. Copies of it, restoring one, and moving a profile
+to another PC are described in `docs/backups.md`.
 
 Two small files sit beside the profiles folder, in `%APPDATA%\HouseholdApp\`:
 
@@ -89,7 +90,8 @@ work on the app.
 
 The layout of a profile's database (its tables and columns) is defined by numbered files in
 `engine/household/storage/migrations/`. Each profile records which number it has reached.
-When the app opens a profile made by an older version, it applies the newer files in order
+When the app opens a profile made by an older version, it first makes a safety copy of the
+file (`docs/backups.md`), then applies the newer files in order
 and saves the profile, so old profiles are brought up to date without losing data. A change
 that needs new tables adds the next numbered file; existing files are never edited.
 

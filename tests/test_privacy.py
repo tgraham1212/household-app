@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 from fastapi.testclient import TestClient
-from household import config
+from household import backup, config
 from household.allowed_hosts import ALLOWED_HOSTS
 from household.profiles import ProfileStore
 from protection_tools import PASSWORD, WRONG_PASSWORD
@@ -116,3 +116,31 @@ def test_api_answers_are_marked_not_to_be_stored(app):
     ]  # fmt: skip
     for answer in answers:
         assert answer.headers["cache-control"] == "no-store", answer.request.url
+
+
+# -- requirement 2.11 -----------------------------------------------------------
+
+
+def test_backup_folder_is_outside_project(store, tmp_path):
+    outside = tmp_path / "second disk" / "Household backups"
+    assert backup.set_backup_folder(store, str(outside)) == outside.resolve()
+    assert backup.backup_folder(store) == outside.resolve()
+    before = _project_files()
+
+    # A folder inside the project is refused, however it is written, and nothing is made.
+    inside = ROOT / "backups-refused-by-test"
+    for written in (str(inside), str(ROOT), str(ROOT / "docs" / ".." / "copies-refused-by-test")):
+        with pytest.raises(backup.BackupError, match="inside the project folder"):
+            backup.set_backup_folder(store, written)
+    assert not inside.exists()
+    assert backup.backup_folder(store) == outside.resolve(), "the earlier setting stays"
+
+    # A setting changed by hand to a place inside the project is not used either.
+    store.set_setting(backup.BACKUP_FOLDER_SETTING, str(inside))
+    store.create("home", PASSWORD)[0].close()
+    outcome = backup.at_sign_in(store, "home")
+    assert outcome.newest is None and "inside the project folder" in outcome.missed
+    with pytest.raises(backup.BackupError):
+        backup.backup_copy(store, "home")
+    assert not inside.exists()
+    assert _project_files() == before

@@ -8,8 +8,28 @@ import textwrap
 import time
 
 import pytest
-from household.protection import InUse, SaveFailed, guard, opened, saving
-from protection_tools import PASSWORD, TEST_COST, account_names, add_account
+from household import backup, storage
+from household.profiles import ProfileError
+from household.protection import (
+    DamagedFile,
+    InUse,
+    SaveFailed,
+    WrongSecret,
+    format,
+    guard,
+    locks,
+    opened,
+    saving,
+)
+from protection_tools import (
+    OTHER_PASSWORD,
+    PASSWORD,
+    TEST_COST,
+    account_names,
+    add_account,
+    make_profile,
+    sign_in,
+)
 
 
 @pytest.fixture
@@ -183,3 +203,278 @@ def test_second_engine_is_refused(home, tmp_path):
             except OSError:
                 pass  # it has ended already
         first.wait(timeout=10)
+
+
+# -- copies: requirements 9.4 to 9.9 --------------------------------------------
+
+
+def _opens_with(path, password):
+    """The account names in a copy, read in memory with the password given."""
+    parsed = format.read(path.read_bytes())
+    image = format.decrypt(parsed, locks.open_with_password(parsed.header, password))
+    connection = storage.open_profile(image)
+    try:
+        return [row["name"] for row in connection.execute("SELECT name FROM accounts ORDER BY id")]
+    finally:
+        connection.close()
+
+
+def _safety(store, name="home"):
+    return [copy.path for copy in backup.copies(store, name) if copy.kind == "safety"]
+
+
+def _backups(store, name="home"):
+    return [copy.path for copy in backup.copies(store, name) if copy.kind == "backup"]
+
+
+def _change(store, name, account, password=PASSWORD):
+    profile = store.open(name, password)
+    add_account(profile, account)
+    profile.close()
+
+
+@pytest.fixture
+def backups(store, tmp_path):
+    """A backup folder that has been set. Stands in for the owner's second disk."""
+    return backup.set_backup_folder(store, str(tmp_path / "second disk" / "Household backups"))
+
+
+# -- requirement 9.4 --
+
+
+def test_safety_copy_before_a_bulk_rewrite(store, clock):
+    recovery_key = make_profile(store, "home", "Checking")
+    assert _safety(store) == []
+
+    # A password reset: the copy is the file as it was, earlier password and all.
+    before = store.path("home").read_bytes()
+    store.reset_password("home", OTHER_PASSWORD, recovery_key=recovery_key).close()
+    (first,) = _safety(store)
+    assert first.parent == store.data_dir / "safety-copies" / "home"
+    assert first.read_bytes() == before
+    assert _opens_with(first, PASSWORD) == ["Checking"]
+    with pytest.raises(WrongSecret):
+        _opens_with(first, OTHER_PASSWORD)
+
+    # A new recovery key.
+    clock.advance(5)
+    before = store.path("home").read_bytes()
+    store.new_recovery_key("home", OTHER_PASSWORD)
+    assert len(_safety(store)) == 2
+    assert _safety(store)[-1].read_bytes() == before
+
+    # An upgrade of the layout: a file whose database was made before the first layout.
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    older = storage.open_profile()
+    older.execute("CREATE TABLE placeholder (x)")
+    older.commit()
+    saving.save(store.path("older"), format.write(header, data_key, older.serialize()))
+    older.close()
+    before = store.path("older").read_bytes()
+    store.open("older", PASSWORD).close()
+    (copy,) = _safety(store, "older")
+    assert copy.read_bytes() == before
+    assert store.path("older").read_bytes() != before, "the upgraded profile was saved"
+
+    # An ordinary change makes no safety copy: it is not a bulk rewrite.
+    _change(store, "home", "Savings", OTHER_PASSWORD)
+    assert len(_safety(store)) == 2
+
+
+def test_operation_is_refused_when_the_safety_copy_cannot_be_made(store):
+    recovery_key = make_profile(store, "home", "Checking")
+    # Something that is not a folder stands where the safety folder would be.
+    blocked = store.data_dir / "safety-copies"
+    blocked.write_text("in the way")
+    before = store.path("home").read_bytes()
+
+    with pytest.raises(SaveFailed, match="safety copy of home could not be made"):
+        store.reset_password("home", OTHER_PASSWORD, recovery_key=recovery_key)
+    with pytest.raises(SaveFailed, match="nothing was changed"):
+        store.new_recovery_key("home", PASSWORD)
+
+    assert store.path("home").read_bytes() == before
+    store.open("home", PASSWORD).close()  # the earlier password, and the file is not held
+
+
+# -- requirement 9.5 --
+
+
+def test_ten_safety_copies_are_kept(store, clock):
+    make_profile(store, "home")
+    made = []
+    for _ in range(10):
+        clock.advance(60)
+        made.append(backup.safety_copy(store, "home").path)
+    assert _safety(store) == made
+    assert made[0].name == "home-20270115-080100.household", "named by the time, in UTC"
+
+    clock.advance(60)
+    eleventh = backup.safety_copy(store, "home").path
+    assert _safety(store) == [*made[1:], eleventh]
+    assert not made[0].exists()
+
+    # Copies made within one second keep their order, and none replaces another.
+    more = [backup.safety_copy(store, "home").path for _ in range(3)]
+    assert len(set(more)) == 3 and eleventh not in more
+    assert _safety(store)[-4:] == [eleventh, *more]
+    assert len(_safety(store)) == 10
+    # A file of some other kind in the folder is not counted and not removed.
+    note = made[1].parent / "read me.txt"
+    note.write_text("not a copy")
+    clock.advance(60)
+    backup.safety_copy(store, "home")
+    assert len(_safety(store)) == 10 and note.exists()
+
+
+# -- requirement 9.6 --
+
+
+def test_backup_copy_at_sign_in(app, client, store, clock, backups):
+    created = client.post("/api/profiles", json={"name": "home", "password": PASSWORD})
+    assert created.status_code == 201
+    (first,) = _backups(store)
+    assert first.parent == backups / "home"
+    assert first.read_bytes() == store.path("home").read_bytes()
+
+    # Signed in again with nothing changed: no further copy.
+    client.delete("/api/profiles/open")
+    clock.advance(3600)
+    assert sign_in(client, "home").status_code == 200
+    assert _backups(store) == [first]
+
+    # Changed, then signed in again: one more copy, identical to the file.
+    add_account(app.state.sign_in.opened(), "Checking")
+    client.delete("/api/profiles/open")
+    clock.advance(3600)
+    assert sign_in(client, "home").status_code == 200
+    assert len(_backups(store)) == 2
+    newest = _backups(store)[-1]
+    assert newest.read_bytes() == store.path("home").read_bytes()
+    assert _opens_with(newest, PASSWORD) == ["Checking"]
+    assert _opens_with(first, PASSWORD) == []
+    assert not list(backups.rglob("*.tmp")), "nothing half-written is left in the folder"
+
+
+# -- requirement 9.7 --
+
+
+def test_thirty_backup_copies_are_kept(store, clock, backups):
+    make_profile(store, "home")
+    made = []
+    for number in range(30):
+        clock.advance(86_400)
+        _change(store, "home", f"Account {number}")
+        made.append(backup.backup_copy(store, "home").path)
+    assert _backups(store) == made
+
+    clock.advance(86_400)
+    _change(store, "home", "One more")
+    newest = backup.backup_copy(store, "home").path
+    assert _backups(store) == [*made[1:], newest]
+    assert not made[0].exists()
+    # Asked again with nothing changed, the newest copy stands and none is dropped.
+    assert backup.backup_copy(store, "home").path == newest
+    assert len(_backups(store)) == 30
+
+
+# -- requirement 9.8 --
+
+
+def _backup_status(client):
+    return client.get("/api/status").json()["backup"]
+
+
+def test_missed_backup_is_reported(app, client, store, clock, tmp_path):
+    make_profile(store, "home", "Checking")
+    assert _backup_status(client) is None, "nothing is said before a profile is open"
+
+    # No backup folder has been set.
+    assert sign_in(client, "home").status_code == 200
+    assert _backup_status(client) == {"newest": None, "missed": "No backup folder is set."}
+    client.delete("/api/profiles/open")
+    assert _backup_status(client) is None
+
+    # The folder's drive is absent: the profile opens all the same.
+    drive = tmp_path / "second disk"
+    folder = backup.set_backup_folder(store, str(drive / "Household backups"))
+    drive.rename(tmp_path / "unplugged")
+    opened_anyway = sign_in(client, "home")
+    assert opened_anyway.status_code == 200 and opened_anyway.json()["profile"] == "home"
+    missed = _backup_status(client)
+    assert missed["newest"] is None
+    assert "not made" in missed["missed"] and str(folder) in missed["missed"]
+    assert not drive.exists(), "a folder is not made where the drive should be"
+    client.delete("/api/profiles/open")
+
+    # The drive is back: the copy is made and its time is reported.
+    (tmp_path / "unplugged").rename(drive)
+    clock.advance(600)
+    assert sign_in(client, "home").status_code == 200
+    made = _backup_status(client)
+    assert made == {"newest": "2027-01-15T08:10:00Z", "missed": None}
+    (copy,) = _backups(store)
+    assert copy.name == "home-20270115-081000.household"
+
+    # Already current at the next sign-in: the same copy's time is reported.
+    client.delete("/api/profiles/open")
+    clock.advance(600)
+    assert sign_in(client, "home").status_code == 200
+    assert _backup_status(client) == made
+
+
+# -- requirement 9.9 --
+
+
+def test_restore_from_a_copy(store, clock, backups):
+    recovery_key = make_profile(store, "home", "Earlier")
+    copy = backup.backup_copy(store, "home").path
+    clock.advance(3600)
+    _change(store, "home", "Later")
+    store.reset_password("home", OTHER_PASSWORD, recovery_key=recovery_key).close()
+    current = store.path("home").read_bytes()
+    safety_before = _safety(store)
+
+    # A copy that does not open: damaged, or the wrong password. Nothing changes.
+    damaged = copy.with_name("damaged.household")
+    blob = bytearray(copy.read_bytes())
+    blob[-20] ^= 1
+    damaged.write_bytes(bytes(blob))
+    with pytest.raises(DamagedFile):
+        backup.restore(store, "home", damaged, password=PASSWORD)
+    with pytest.raises(WrongSecret):
+        backup.restore(store, "home", copy, password=OTHER_PASSWORD)
+    with pytest.raises(backup.BackupError, match="could not be read"):
+        backup.restore(store, "home", copy.with_name("missing.household"), password=PASSWORD)
+    assert store.path("home").read_bytes() == current
+    assert _safety(store) == safety_before
+
+    # The profile is open in a running copy of the app.
+    held = store.open("home", OTHER_PASSWORD)
+    with pytest.raises(InUse, match="Lock or close"):
+        backup.restore(store, "home", copy, password=PASSWORD)
+    held.close()
+    assert store.path("home").read_bytes() == current
+    assert _safety(store) == safety_before
+
+    # A good copy, with the password it had when it was made.
+    clock.advance(60)
+    replaced = backup.restore(store, "HOME", copy, password=PASSWORD)
+    assert store.list() == ["home"]
+    assert store.path("home").read_bytes() == copy.read_bytes()
+    restored = store.open("home", PASSWORD)
+    assert account_names(restored) == ["Earlier"]
+    restored.close()
+    # The file it replaced is in the safety folder, as it was.
+    assert _safety(store) == [*safety_before, replaced.path]
+    assert replaced.path.read_bytes() == current
+    assert _opens_with(replaced.path, OTHER_PASSWORD) == ["Earlier", "Later"]
+
+    # Under a name that does not exist, with the copy's recovery key: the profile is made.
+    assert backup.restore(store, "moved", copy, recovery_key=recovery_key) is None
+    assert store.list() == ["home", "moved"]
+    moved = store.open("moved", PASSWORD)
+    assert account_names(moved) == ["Earlier"]
+    moved.close()
+    with pytest.raises(ProfileError):
+        backup.restore(store, "not a name!", copy, password=PASSWORD)

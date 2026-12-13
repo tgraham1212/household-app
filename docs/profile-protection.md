@@ -26,7 +26,7 @@ profile until the password has been typed.
 | copies a profile file or a backup (from D:, a USB stick, a cloud folder it was put in by mistake) | Encryption of the file, and the cost of each guess at the password |
 | sits down at the PC while Windows is unlocked and starts the app | Sign-in, the wait after a wrong password, and Windows' own prompt before a reset through the Windows account |
 | finds the PC locked or asleep with the app left open | Windows' lock, and the app locking with it |
-| alters or damages a file | The file's integrity check; the safety and backup copies |
+| alters or damages a file | The file's integrity check; the safety and backup copies (`docs/backups.md`) |
 | writes a program or web page that asks the engine directly | The session key (see `docs/local-api.md`) and the engine's own sign-in check |
 | runs a program as you, or has administrator rights on the PC | **Not stopped** |
 

@@ -35,11 +35,11 @@
 
 ## 5. Copies and restore
 
-- [ ] 5.1 Write safety copies in `engine/household/backup.py` (copied under a temporary name, renamed, read back and compared; the 10 newest kept) and make one before a password reset, a new recovery key and a layout upgrade; add `tests/test_backup.py::test_safety_copy_before_a_bulk_rewrite` and `::test_ten_safety_copies_are_kept`; verify they pass
-- [ ] 5.2 Add the backup folder setting, the `household backup folder PATH` command and the refusal of a folder inside the project, with `tests/test_privacy.py::test_backup_folder_is_outside_project`; verify it passes
-- [ ] 5.3 Make the backup copy at sign-in (only when the file differs from the newest copy; the 30 newest kept), report the outcome in `/api/status`, and add `household backup now NAME` and `household backup list NAME`; add `tests/test_backup.py::test_backup_copy_at_sign_in`, `::test_thirty_backup_copies_are_kept` and `::test_missed_backup_is_reported`; verify they pass
-- [ ] 5.4 Write `household restore NAME FILE` per design Decision 12 with `tests/test_backup.py::test_restore_from_a_copy` covering the three scenarios of requirement 9.9 and a restore under a new name; verify it passes
-- [ ] 5.5 Write `docs/backups.md` (where the copies are, setting the folder, restoring step by step, moving to another PC, which password opens an old copy), register it in `docs/feature-docs.toml`, and update `docs/privacy.md` ("Where your data is"; the limits: D: is in the same case, drive encryption is recommended, the "not yet encrypted" limit removed); verify `tests/test_feature_docs.py` passes and every command in `docs/backups.md` runs as written on a throwaway data folder
+- [x] 5.1 Write safety copies in `engine/household/backup.py` (copied under a temporary name, renamed, read back and compared; the 10 newest kept) and make one before a password reset, a new recovery key and a layout upgrade; add `tests/test_backup.py::test_safety_copy_before_a_bulk_rewrite` and `::test_ten_safety_copies_are_kept`; verify they pass
+- [x] 5.2 Add the backup folder setting, the `household backup folder PATH` command and the refusal of a folder inside the project, with `tests/test_privacy.py::test_backup_folder_is_outside_project`; verify it passes
+- [x] 5.3 Make the backup copy at sign-in (only when the file differs from the newest copy; the 30 newest kept), report the outcome in `/api/status`, and add `household backup now NAME` and `household backup list NAME`; add `tests/test_backup.py::test_backup_copy_at_sign_in`, `::test_thirty_backup_copies_are_kept` and `::test_missed_backup_is_reported`; verify they pass
+- [x] 5.4 Write `household restore NAME FILE` per design Decision 12 with `tests/test_backup.py::test_restore_from_a_copy` covering the three scenarios of requirement 9.9 and a restore under a new name; verify it passes
+- [x] 5.5 Write `docs/backups.md` (where the copies are, setting the folder, restoring step by step, moving to another PC, which password opens an old copy), register it in `docs/feature-docs.toml`, and update `docs/privacy.md` ("Where your data is"; the limits: D: is in the same case, drive encryption is recommended, the "not yet encrypted" limit removed); verify `tests/test_feature_docs.py` passes and every command in `docs/backups.md` runs as written on a throwaway data folder
 
 ## 6. The screens
 
