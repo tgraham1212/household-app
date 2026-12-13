@@ -229,9 +229,9 @@ Measured on pull request 5 (2026-12-12):
 | | Time |
 |---|---|
 | "Window", first run (nothing kept from an earlier run) | 16 min 12 s |
-| "Window", later runs (Rust's build files kept) | 7 min 10 s to 7 min 39 s (three runs) |
-| "Checks", which runs beside it | 2 min 11 s to 2 min 34 s (five runs) |
-| What a pull request waits for in total | As long as its slowest job: 7 to 8 minutes, or about 16 on a first run |
+| "Window", later runs (Rust's build files kept) | 7 min 10 s to 8 min 53 s (five runs) |
+| "Checks", which runs beside it | 2 min 5 s to 2 min 34 s (seven runs) |
+| What a pull request waits for in total | As long as its slowest job: 7 to 9 minutes, or about 16 on a first run |
 
 Before this change a pull request waited about 2 minutes, for "Checks" alone.
 

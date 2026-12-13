@@ -342,8 +342,8 @@ written into `docs/desktop-window.md`.
 
 Outcome (2026-12-12): the job is green on GitHub with every window test run and none
 skipped, so the fallback under Risks was not needed. The wait did not stay close to what
-it was: "Checks" takes about 2 minutes, and "Window" takes 7 to 8 minutes with the build
-cache and about 16 without it, so a pull request now waits 7 to 8 minutes. About half of
+it was: "Checks" takes about 2 minutes, and "Window" takes 7 to 9 minutes with the build
+cache and about 16 without it, so a pull request now waits 7 to 9 minutes. About half of
 that is the tests of the real window, and most of that half is the two 75-second watches
 of requirement 2.10. Changed while building: the job also sets the machine's screen size
 and a machine-wide debugging port for the tests; `docs/desktop-window.md` says why.
