@@ -10,10 +10,13 @@ it has no way to change anything at an institution (`docs/read-only.md`).
   `engine/household/connections/store.py` (the list of connections, taking over, the
   read-only check), `engine/household/connections/linking.py` (connecting and renewing),
   `engine/household/connections/refresh.py` (the refresh),
+  `engine/household/connections/views.py` (what the views are given),
+  `engine/household/launcher.py` (the `household connections` commands),
   `engine/household/allowed_hosts.py` (the one host and the nine addresses the app may use),
   `engine/household/storage/migrations/002_connected_accounts.sql` (the tables)
 - **Runs:** when you choose Take over, Connect, Renew or Refresh, and at no other time
 - **Tests:** `tests/test_connections.py`, `tests/test_refresh.py`,
+  `tests/test_connected_api.py`, `tests/test_launcher.py`,
   `tests/test_plaid_source.py`, `tests/test_convert.py`, `tests/test_layout.py`,
   with `tests/plaid_double.py` standing in for Plaid
 
@@ -182,6 +185,24 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |
 | `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate | The latest only |
+
+## From a terminal
+
+The same things can be done without the screen. Each command asks for the profile's
+password without showing it, opens the profile, does its work and closes it again. Close
+the app's window first: a profile is open in one place at a time.
+
+```powershell
+uv run household connections list home       # the connected institutions and what needs attention
+uv run household connections take-over home  # attach the logins already held on this PC
+uv run household connections refresh home    # read every connected institution now
+```
+
+`refresh` names each institution as it is read, then says for each what was stored, in
+counts only (accounts, transactions, positions), and whether a safety copy was made.
+Connecting a new institution and renewing are done from the screen.
+
+The requests the screen uses are listed in `docs/local-api.md`.
 
 ## Keeping This Document Current
 

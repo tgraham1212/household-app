@@ -47,8 +47,8 @@
 
 ## 7. The engine's requests and commands
 
-- [ ] 7.1 Add the requests of design Decision 10 to `engine/household/api/` (signed-in profile required; refusals in the existing form), list them in `docs/local-api.md`, and add `/api/accounts` and `/api/connections` to the local-record paths; add API tests for each request against the stand-in and `tests/test_refresh.py::test_plaid_is_contacted_only_on_request` (both scenarios of requirement 10.5, counting requests at the stand-in through start, sign-in and a refresh); verify they pass along with `tests/test_app_shell.py::test_changing_routes_are_local_only`
-- [ ] 7.2 Add the `household connections list`, `take-over` and `refresh` commands to `engine/household/launcher.py` with tests in `tests/test_launcher.py` (the open profile is chosen by name and its password is asked for without showing it); document them in `docs/connected-accounts.md` and `README.md`; verify the tests pass and each documented command runs as written on a throwaway data folder with the stand-in
+- [x] 7.1 Add the requests of design Decision 10 to `engine/household/api/` (signed-in profile required; refusals in the existing form), list them in `docs/local-api.md`, and add `/api/accounts` and `/api/connections` to the local-record paths; add API tests for each request against the stand-in and `tests/test_refresh.py::test_plaid_is_contacted_only_on_request` (both scenarios of requirement 10.5, counting requests at the stand-in through start, sign-in and a refresh); verify they pass along with `tests/test_app_shell.py::test_changing_routes_are_local_only`
+- [x] 7.2 Add the `household connections list`, `take-over` and `refresh` commands to `engine/household/launcher.py` with tests in `tests/test_launcher.py` (the open profile is chosen by name and its password is asked for without showing it); document them in `docs/connected-accounts.md` and `README.md`; verify the tests pass and each documented command runs as written on a throwaway data folder with the stand-in
 
 ## 8. The demo profile
 

@@ -8,7 +8,8 @@ spending, investments and assets, and shows them in many ways.
 1. **Read-only.** The app reads financial data. It has no way to spend, trade or transfer.
    See [docs/read-only.md](docs/read-only.md).
 2. **Private.** Your financial data and credentials stay on your PC and never go to GitHub.
-   See [docs/privacy.md](docs/privacy.md).
+   One outside service, Plaid, reads your accounts for the app when you ask, and holds a
+   copy of what it reads. See [docs/privacy.md](docs/privacy.md).
 
 ## What you need installed
 
@@ -60,6 +61,9 @@ change to the screen or the window program, build them again (`npm --prefix ui r
   safe outside this PC: it sets a new password if the password is forgotten, and nothing
   else can on another PC.
 - **Lock**, at the top right, closes the profile until the password is typed again.
+- **Your accounts** are read from your banks and brokers through Plaid, when you choose
+  Refresh and at no other time. Which institutions are connected, how to connect another
+  and how to renew one are in [docs/connected-accounts.md](docs/connected-accounts.md).
 
 Each profile is one encrypted file. How it is protected, what the sign-in defends against
 and what it does not, is in [docs/profile-protection.md](docs/profile-protection.md).
@@ -76,6 +80,9 @@ uv run household profile create home     # create an empty profile named "home";
 uv run household profile new-recovery-key home   # replace the recovery key of "home"; asks for the password
 uv run household backup now home         # make a backup copy of "home" now
 uv run household backup list home        # list the safety and backup copies of "home"
+uv run household connections list home       # the institutions connected to "home"; asks for the password
+uv run household connections take-over home  # attach the logins already held on this PC
+uv run household connections refresh home    # read every connected institution now
 ```
 
 The backup folder is set once, and a copy is put back with `restore`; both are described,

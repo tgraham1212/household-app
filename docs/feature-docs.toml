@@ -63,6 +63,8 @@ code = [
     "engine/household/connections/store.py",
     "engine/household/connections/linking.py",
     "engine/household/connections/refresh.py",
+    "engine/household/connections/views.py",
+    "engine/household/launcher.py",
     "engine/household/allowed_hosts.py",
     "engine/household/storage/migrations/002_connected_accounts.sql",
 ]
@@ -78,6 +80,7 @@ code = [
     "engine/household/api/__init__.py",
     "engine/household/protection/signin.py",
     "engine/household/api/session.py",
+    "engine/household/connections/views.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",
 ]

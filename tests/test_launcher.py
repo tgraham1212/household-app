@@ -200,3 +200,61 @@ def test_restore_command(typed, store, clock, tmp_path, capsys):
     arrived = store.open("arrived", PASSWORD)
     assert account_names(arrived) == ["Earlier"]
     arrived.close()
+
+# -- the connections commands (connected-accounts, design Decision 10) --------------
+
+def test_connections_commands(typed, store, double, capsys):
+    from plaid_double import bank, broker, count, hold
+
+    answers, prompts = typed
+    make_profile(store, "home")
+    hold(double, bank(), broker())
+
+    answers.append(PASSWORD)
+    launcher.main(["connections", "list", "Home"])
+    assert prompts == ["Password for home: "], "the password is asked for, not given as text"
+    assert capsys.readouterr().out.splitlines() == [
+        "'home' has no connections.",
+        "2 logins on this PC are not in 'home' yet. "
+        "Attach them with: household connections take-over home",
+    ]
+    assert double.requests == []
+
+    answers.append(PASSWORD)
+    launcher.main(["connections", "take-over", "home"])
+    assert capsys.readouterr().out.splitlines() == [
+        "Taken over: First Example Bank",
+        "Taken over: Example Brokerage",
+    ]
+    answers.append(PASSWORD)
+    with pytest.raises(SystemExit, match="Household: There is nothing to take over."):
+        launcher.main(["connections", "take-over", "home"])
+
+    answers.append(PASSWORD)
+    launcher.main(["connections", "refresh", "home"])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Reading from Plaid. This can take a minute."
+    assert lines[1:3] == ["  Example Brokerage", "  First Example Bank"]
+    assert lines[3].startswith("Example Brokerage: 2 accounts, 5 positions")
+    assert lines[4].startswith("First Example Bank: 2 accounts, 3 new or changed transactions")
+    assert lines[5:] == [
+        "All connections were read.",
+        "A safety copy of the profile was made first.",
+    ]
+
+    answers.append(PASSWORD)
+    launcher.main(["connections", "list", "home"])
+    listed = capsys.readouterr().out.splitlines()
+    assert len(listed) == 2 and listed[0].startswith("Example Brokerage  (last refreshed: 20")
+
+    # The profile was closed each time, and holds what was read.
+    profile = store.open("home", PASSWORD)
+    assert count(profile, "accounts") == 4 and count(profile, "transactions") == 3
+    profile.close()
+
+    # A wrong password and an unknown profile are refused as for any command.
+    answers.append(OTHER_PASSWORD)
+    with pytest.raises(SystemExit, match="does not open the home profile"):
+        launcher.main(["connections", "refresh", "home"])
+    with pytest.raises(SystemExit, match="no profile named 'other'"):
+        launcher.main(["connections", "list", "other"])

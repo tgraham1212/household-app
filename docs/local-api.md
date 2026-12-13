@@ -7,11 +7,14 @@ the screen run in its own window later without being rewritten (requirement 5.5)
 
 - **Code:** `engine/household/api/__init__.py` (the requests),
   `engine/household/protection/signin.py` (the sign-in state), `engine/household/api/session.py`
-  (the session key and the rules sent with every answer), `engine/household/launcher.py`
+  (the session key and the rules sent with every answer),
+  `engine/household/connections/views.py` (what the accounts, transactions and holdings
+  views are given), `engine/household/launcher.py`
   (starting the engine), `ui/src/api/client.ts` (the screen's one data client)
 - **Runs:** whenever the app is running, on 127.0.0.1. Started with `uv run household` the
   port is 8321; started by the window program it is a free port chosen at that start.
 - **Tests:** `tests/test_app_shell.py`, `tests/test_sign_in.py`, `tests/test_privacy.py`,
+  `tests/test_connected_api.py`,
   `ui/src/App.test.tsx`
 
 ## Who can reach it
@@ -99,13 +102,30 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/profiles/open` | yes | Locks: closes the open profile. |
 | POST | `/api/profiles/open/recovery-key/copy` | yes | Puts the recovery key that was just issued on the Windows clipboard, marked to stay out of clipboard history. The request carries no text. |
 | DELETE | `/api/profiles/open/recovery-key` | yes | The owner has saved the key and continued; the engine forgets it. |
+| GET | `/api/accounts` | no | Lists every account of the open profile with its kind, institution, latest balance and that balance's date. |
+| PUT | `/api/accounts/{account_id}/kind` | yes | The owner sets an account's kind, which later refreshes keep. With no kind given, the account goes back to what its institution reports. |
+| GET | `/api/accounts/{account_id}/transactions` | no | One page (100) of an account's transactions, newest first, with the number of pages and the date its history begins. |
+| GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
+| GET | `/api/connections` | no | Lists the connected institutions and what needs attention, how many logins held on this PC are waiting to be taken over, how many of Plaid's 10 logins are used, and how a refresh or a linking page under way is going. Contacts nothing outside the PC. |
+| POST | `/api/connections/take-over` | yes | Attaches the logins already held on this PC to the open profile. Asks Plaid once about each; creates no login. |
+| POST | `/api/connections` | yes | Starts connecting a new institution: opens Plaid's page in the owner's default browser and waits for it in the background. |
+| POST | `/api/connections/{connection_id}/renewal` | yes | Starts renewing a connection on Plaid's page, with the login it already has. |
+| POST | `/api/connections/refresh` | yes | Starts a refresh in the background: reads every connection of the open profile and stores what was read. |
 | POST | `/api/profiles/{name}/password` | yes | Sets a new password, given the recovery key or the Windows account, and opens the profile. For the Windows account the engine first checks that the account can open the profile on this PC, then has Windows show its own prompt; it answers 403 if the account cannot open it or Windows does not confirm, and the password is unchanged. |
 
 `tests/test_app_shell.py::test_changing_routes_are_local_only` compares this table with the
 engine's own description of itself. It fails if a request is added without being listed
 here, if the "Changes data" column is wrong, or if a request that changes data touches
-anything other than the owner's local records: profiles, categories and settings
-(requirement 5.3). No request reaches a financial account. See `docs/read-only.md`.
+anything other than the owner's local records: profiles, accounts, connections and the
+data read through them, categories and settings (requirement 5.3). No request reaches a
+financial account. See `docs/read-only.md`.
+
+The four `/api/connections` requests that change data are the only ones that make the engine
+contact anything outside the PC, and what they send is a read or sets up a read-only
+connection (`docs/connected-accounts.md`). They answer at once with code 202; the work goes
+on in the background and `GET /api/connections` reports how it is going. Amounts are sent
+as whole minor units with a currency code, and an amount the institution did not give is
+sent as nothing at all, never as 0.
 
 ## When a request is refused
 
@@ -115,9 +135,10 @@ A refused request comes back with a short message in plain language and one of t
 |---|---|
 | 400 | The profile name uses characters that are not allowed, a new password is shorter than 12 characters, what was typed cannot be a recovery key, the request was badly formed, or it was addressed to a name other than this PC's. |
 | 401 | The request did not carry the session key, or `/enter` was given a wrong or used-up key. |
-| 403 | A wrong password or recovery key, or Windows did not confirm the person. After a wrong password the answer states the wait in seconds. |
-| 404 | There is no profile with that name. |
-| 409 | A profile with that name already exists, or the profile is open in another copy of the app. |
+| 403 | A wrong password or recovery key, or Windows did not confirm the person. After a wrong password the answer states the wait in seconds. Also: a connection was asked for in the demo profile. |
+| 404 | There is no profile with that name, or no account or connection with that number. |
+| 409 | A profile with that name already exists, or the profile is open in another copy of the app. Also: a refresh or a linking page is already under way, there is nothing to take over, or Plaid's keys or a connection's token are not on this PC. |
+| 502 | Plaid refused a request or could not be reached. |
 | 422 | The profile's file is damaged, or was written in a format this version does not know. |
 | 423 | The request needs an open profile and none is open. |
 | 429 | A wait after wrong passwords is in force. The answer states the seconds left, and the password offered was not looked at. |

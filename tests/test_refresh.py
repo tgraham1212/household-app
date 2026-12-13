@@ -441,3 +441,65 @@ def test_closing_the_profile_mid_refresh_leaves_the_file_unchanged(store, double
     reopened = store.open("home", PASSWORD)
     assert count(reopened, "accounts") == 0
     reopened.close()
+
+
+# -- requirement 10.5 ------------------------------------------------------------
+
+VIEWS = ("/api/status", "/api/accounts", "/api/holdings", "/api/connections")
+
+
+def test_plaid_is_contacted_only_on_request(started, store, double):
+    import time
+
+    from conftest import enter
+    from household import launcher
+    from protection_tools import sign_in
+
+    profile, _ = store.create("home", PASSWORD)
+    connected(
+        profile,
+        double,
+        bank("First Example Bank", "b1"),
+        bank("Second Example Bank", "b2"),
+        broker("Example Brokerage", "k1"),
+        broker("Other Example Brokerage", "k2"),
+        card_and_mortgage(),
+    )
+    profile.close()
+    double.requests.clear()
+
+    # Starting the app and signing in to a profile with 5 connections sends nothing.
+    launcher.main(["--no-browser", "--port", "8399"])
+    engine = started["app"]
+    client = enter(engine)
+    assert client.get("/api/profiles").status_code == 200
+    assert sign_in(client, "home").status_code == 200
+    for path in VIEWS:
+        assert client.get(path).status_code == 200
+    assert len(client.get("/api/connections").json()["connections"]) == 5
+    assert double.requests == []
+    assert started["opened"] == [], "and no browser was opened"
+
+    # The owner asks for a refresh: requests are sent until it ends, and none after.
+    assert client.post("/api/connections/refresh").status_code == 202
+    deadline = time.monotonic() + 20
+    while client.get("/api/connections").json()["refresh"]["state"] != "finished":
+        assert time.monotonic() < deadline, "the refresh did not finish"
+        time.sleep(0.05)
+    sent = double.paths()
+    assert sent.count("/item/get") == 5 and sent.count("/accounts/get") == 5
+    assert set(sent) == {
+        "/item/get", "/accounts/get", "/transactions/sync", "/investments/holdings/get",
+        "/investments/transactions/get", "/liabilities/get",
+    }, "every request sent outside the PC is a read"
+    assert double.linking_requests() == []
+
+    for path in VIEWS:
+        assert client.get(path).status_code == 200
+    accounts = client.get("/api/accounts").json()["accounts"]
+    assert len(accounts) == 10
+    assert client.get(f"/api/accounts/{accounts[0]['id']}/transactions").status_code == 200
+    assert client.delete("/api/profiles/open").status_code == 200
+    assert sign_in(client, "home").status_code == 200
+    time.sleep(0.2)
+    assert double.paths() == sent, "nothing is sent after the refresh ends"

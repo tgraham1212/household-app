@@ -30,6 +30,7 @@ CREATE TABLE accounts_new (
     ),
     currency           TEXT    CHECK (currency IS NULL OR length(currency) = 3),
     connection_id      INTEGER REFERENCES connections (id),
+    institution        TEXT,                          -- for an account that has no connection
     source_id          TEXT,                          -- the institution's own id of the account
     official_name      TEXT,
     mask               TEXT,                          -- the last digits of the account number
