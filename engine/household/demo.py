@@ -122,9 +122,14 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
     profile, _ = store.create(DEMO_NAME, DEMO_PASSWORD, cost=locks.LIGHT, windows=False)
     try:
         with profile.change() as connection:
-            connection.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?)", accounts)
             connection.executemany(
-                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?)", transactions
+                "INSERT INTO accounts (id, name, kind, currency) VALUES (?, ?, ?, ?)", accounts
+            )
+            connection.executemany(
+                "INSERT INTO transactions"
+                " (id, account_id, posted_on, description, amount_minor, currency)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                transactions,
             )
     finally:
         profile.close()

@@ -2,6 +2,7 @@
 
 import pytest
 from household import net
+from household.allowed_hosts import ALLOWED_HOSTS, ALLOWED_POSTS
 from household.sources.base import DataSource
 
 from tools.checks import ENGINE, read_only
@@ -35,8 +36,51 @@ def test_source_check_names_a_non_fetch_operation():
     assert read_only.non_fetch_operations(Risky) == ["transfer"]
 
 
-def test_engine_sends_get_requests_only():
+def test_engine_sends_read_requests_only():
     assert read_only.scan_requests(ENGINE) == []
+
+    # The written list: 9 addresses, each with a reason, none of them dangerous.
+    assert len(ALLOWED_POSTS) == 9
+    assert read_only.scan_post_list(ALLOWED_POSTS, set(ALLOWED_HOSTS)) == []
+
+
+def test_post_list_check_names_a_bad_address():
+    hosts = {"production.plaid.com"}
+    bad = {
+        "https://production.plaid.com/item/remove": "tidy up",
+        "https://production.plaid.com/transfer/create": "pay a bill",
+        "https://production.plaid.com/investments/auth/get": "move holdings",
+        "https://elsewhere.test/accounts/get": "another host",
+        "https://production.plaid.com/accounts/get": " ",
+    }
+    findings = read_only.scan_post_list(bad, hosts)
+    assert sum("may never be listed" in f for f in findings) == 3
+    assert any("elsewhere.test" in f and "allow list" in f for f in findings)
+    assert any("/accounts/get" in f and "no stated reason" in f for f in findings)
+
+
+def test_post_is_refused_off_the_written_list(monkeypatch):
+    sent = []
+    monkeypatch.setattr(net, "send", lambda request, timeout: sent.append(request) or b"{}")
+
+    refused = [
+        # an unlisted address on the listed host
+        ("https://production.plaid.com/item/remove", "written list"),
+        ("https://production.plaid.com/accounts/get?extra=1", "written list"),
+        # a listed path on another host
+        ("https://api.example-bank.test/accounts/get", "allow list"),
+        # no encryption
+        ("http://production.plaid.com/accounts/get", "https"),
+    ]
+    for url, reason in refused:
+        with pytest.raises(net.NetError, match=reason):
+            net.post_listed(url, {"x": 1})
+    assert sent == [], "a refused request never reaches the sender"
+
+    assert net.post_listed("https://production.plaid.com/accounts/get", {"x": 1}) == b"{}"
+    assert len(sent) == 1
+    assert sent[0].get_method() == "POST"
+    assert sent[0].data == b'{"x": 1}'
 
 
 def test_request_check_names_file_and_line(tmp_path):
@@ -53,6 +97,32 @@ def test_request_check_names_file_and_line(tmp_path):
     assert any("net.py:3" in f and "POST" in f for f in findings)
     assert any("net.py:3" in f and "request body" in f for f in findings)
     assert any("sneaky.py:1" in f and "httpx" in f for f in findings)
+
+
+def test_request_check_guards_the_post_function(tmp_path):
+    # A POST function that builds its request before checking the list.
+    (tmp_path / "net.py").write_text(
+        "import urllib.request\n"
+        "def post_listed(url, body):\n"
+        "    request = urllib.request.Request(url, data=body, method='POST')\n"
+        "    return urllib.request.urlopen(request)\n"
+        "def erase(url):\n"
+        "    return urllib.request.Request(url, method='DELETE')\n"
+    )
+    findings = read_only.scan_requests(tmp_path)
+    assert any("net.py:2" in f and "check_post" in f for f in findings)
+    assert any("net.py:6" in f and "DELETE" in f for f in findings)
+    assert not any("net.py:3" in f for f in findings), "POST is allowed inside post_listed"
+
+    # The same function with the check first passes.
+    (tmp_path / "net.py").write_text(
+        "import urllib.request\n"
+        "def post_listed(url, body):\n"
+        "    check_post(url)\n"
+        "    request = urllib.request.Request(url, data=body, method='POST')\n"
+        "    return urllib.request.urlopen(request)\n"
+    )
+    assert read_only.scan_requests(tmp_path) == []
 
 
 def test_wrapper_refuses_hosts_off_the_allow_list():

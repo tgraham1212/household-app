@@ -2,23 +2,23 @@
 
 ## 1. Branch and plan
 
-- [ ] 1.1 Commit this change's planning files to the branch `connected-accounts` (made from an up-to-date `main`); verify `git branch --show-current` prints `connected-accounts`, `git status` is clean and `openspec validate connected-accounts --strict` passes
+- [x] 1.1 Commit this change's planning files to the branch `connected-accounts` (made from an up-to-date `main`); verify `git branch --show-current` prints `connected-accounts`, `git status` is clean and `openspec validate connected-accounts --strict` passes
 
 ## 2. The read-only rule
 
-- [ ] 2.1 Add `production.plaid.com` with its reason to `ALLOWED_HOSTS` and the nine addresses of design Decision 2 to a new `ALLOWED_POSTS` in `engine/household/allowed_hosts.py`; update `tests/test_privacy.py::test_outbound_hosts_match_allow_list` to both scenarios of requirement 2.6; verify it passes
-- [ ] 2.2 Add `post_listed` to `engine/household/net.py` (refuses any host or path off the lists before building a request; sends JSON; one replaceable sending function shared with `get`) with `tests/test_read_only.py::test_post_is_refused_off_the_written_list` (an unlisted path on the listed host, a listed path on another host, plain http); verify it passes and nothing was sent
-- [ ] 2.3 Change `tools/checks/read_only.py` per design Decision 2 (POST and a request body allowed only inside `post_listed` in `net.py`; PUT, PATCH, DELETE fail anywhere; the list check for unlisted hosts, missing reasons and the "never" addresses); rename the engine check to `tests/test_read_only.py::test_engine_sends_read_requests_only` and extend the sample-code tests to a POST outside `post_listed`, a `post_listed` that skips the list check, and a "never" address on the list; verify `tests/test_read_only.py` passes
-- [ ] 2.4 Add a fixture in `tests/conftest.py` that applies to every test and makes the real sending function raise; verify a throwaway test that calls `net.get` on the listed host fails with that message, then remove the throwaway test
-- [ ] 2.5 Bring `docs/read-only.md` (layers 2 and 3, the nine addresses, what is left off and why) and the "Read-only" standard in `openspec/config.yaml` in line with requirement 1.2; verify `uv run pytest tests/test_feature_docs.py tests/test_read_only.py` passes and `openspec list --json` parses the config without a warning
+- [x] 2.1 Add `production.plaid.com` with its reason to `ALLOWED_HOSTS` and the nine addresses of design Decision 2 to a new `ALLOWED_POSTS` in `engine/household/allowed_hosts.py`; update `tests/test_privacy.py::test_outbound_hosts_match_allow_list` to both scenarios of requirement 2.6; verify it passes
+- [x] 2.2 Add `post_listed` to `engine/household/net.py` (refuses any host or path off the lists before building a request; sends JSON; one replaceable sending function shared with `get`) with `tests/test_read_only.py::test_post_is_refused_off_the_written_list` (an unlisted path on the listed host, a listed path on another host, plain http); verify it passes and nothing was sent
+- [x] 2.3 Change `tools/checks/read_only.py` per design Decision 2 (POST and a request body allowed only inside `post_listed` in `net.py`; PUT, PATCH, DELETE fail anywhere; the list check for unlisted hosts, missing reasons and the "never" addresses); rename the engine check to `tests/test_read_only.py::test_engine_sends_read_requests_only` and extend the sample-code tests to a POST outside `post_listed`, a `post_listed` that skips the list check, and a "never" address on the list; verify `tests/test_read_only.py` passes
+- [x] 2.4 Add a fixture in `tests/conftest.py` that applies to every test and makes the real sending function raise; verify a throwaway test that calls `net.get` on the listed host fails with that message, then remove the throwaway test
+- [x] 2.5 Bring `docs/read-only.md` (layers 2 and 3, the nine addresses, what is left off and why) and the "Read-only" standard in `openspec/config.yaml` in line with requirement 1.2; verify `uv run pytest tests/test_feature_docs.py tests/test_read_only.py` passes and `openspec list --json` parses the config without a warning
 
 ## 3. Amounts and the database layout
 
-- [ ] 3.1 Add `Money.from_decimal_number` to `engine/household/money.py` and `tests/test_money.py::test_decimal_numbers_become_exact_minor_units` covering the four scenarios of requirement 4.6; verify it passes
-- [ ] 3.2 Write `engine/household/connections/convert.py` (design Decision 8: sign, balances of debts, quantities and prices as decimal text, dates, "not given", kinds from type and subtype, currencies without a code) with unit tests for each rule, using invented values only; verify they pass
-- [ ] 3.3 Add "Calc 3" to `docs/calculations.md` describing the rules of 3.1 and 3.2 (module, formula, data sources, plain-English description, assumptions and decisions); verify `uv run pytest tests/test_calculations_doc.py` passes
-- [ ] 3.4 Write layout 2 as `engine/household/storage/migrations/002_connected_accounts.sql` (design Decision 9, with the `accounts` table rebuilt) and tests: a layout-1 profile with the demo's three accounts and their transactions upgrades with every row intact; a new profile is created at layout 2; a safety copy precedes the upgrade; verify they pass
-- [ ] 3.5 Update "How the database layout changes over time" and the storage description in `docs/profiles.md` for layout 2; verify the tables named there match the migration file and `uv run pytest tests/test_feature_docs.py` passes
+- [x] 3.1 Add `Money.from_decimal_number` to `engine/household/money.py` and `tests/test_money.py::test_decimal_numbers_become_exact_minor_units` covering the four scenarios of requirement 4.6; verify it passes
+- [x] 3.2 Write `engine/household/connections/convert.py` (design Decision 8: sign, balances of debts, quantities and prices as decimal text, dates, "not given", kinds from type and subtype, currencies without a code) with unit tests for each rule, using invented values only; verify they pass
+- [x] 3.3 Add "Calc 3" to `docs/calculations.md` describing the rules of 3.1 and 3.2 (module, formula, data sources, plain-English description, assumptions and decisions); verify `uv run pytest tests/test_calculations_doc.py` passes
+- [x] 3.4 Write layout 2 as `engine/household/storage/migrations/002_connected_accounts.sql` (design Decision 9, with the `accounts` table rebuilt) and tests: a layout-1 profile with the demo's three accounts and their transactions upgrades with every row intact; a new profile is created at layout 2; a safety copy precedes the upgrade; verify they pass
+- [x] 3.5 Update "How the database layout changes over time" and the storage description in `docs/profiles.md` for layout 2; verify the tables named there match the migration file and `uv run pytest tests/test_feature_docs.py` passes
 
 ## 4. The Plaid source and its stand-in
 

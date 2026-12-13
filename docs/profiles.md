@@ -7,10 +7,11 @@ trying things out.
 
 - **Code:** `engine/household/profiles.py` (list, create, open, set a new password),
   `engine/household/storage/__init__.py` (the profile's database, held in memory),
-  `engine/household/storage/migrations/001_initial.sql` (the database layout),
+  `engine/household/storage/migrations/001_initial.sql` and
+  `engine/household/storage/migrations/002_connected_accounts.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
-- **Tests:** `tests/test_profiles.py`, `tests/test_demo_profile.py`,
+- **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
   `tests/test_launcher.py`
 
 ## Where the data is stored
@@ -95,10 +96,22 @@ file (`docs/backups.md`), then applies the newer files in order
 and saves the profile, so old profiles are brought up to date without losing data. A change
 that needs new tables adds the next numbered file; existing files are never edited.
 
+| Layout | File | Tables |
+|---|---|---|
+| 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
+| 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
+
+Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
+to an existing table: a new table is made, every row is copied, the old table is dropped and
+the new one takes its name. Every account and transaction of a layout 1 profile is kept
+(`tests/test_layout.py`). What each table holds is described in
+`docs/connected-accounts.md`.
+
 ## How amounts are stored
 
 Every amount is a whole number of minor units (cents) with a currency code. See Calc 1 in
-`docs/calculations.md`.
+`docs/calculations.md`. An amount an institution did not give is stored as empty, never as
+0 (Calc 3).
 
 ## Keeping This Document Current
 

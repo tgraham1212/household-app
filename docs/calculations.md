@@ -41,6 +41,7 @@ of a cent. Amounts are turned back into text only when shown.
 - Amounts in different currencies cannot be added or subtracted. Currency conversion, when it
   is needed, will be its own calculation with its own section.
 - Negative amounts are money going out; positive amounts are money coming in.
+- An amount that arrives as a number instead of text is read by Calc 3.
 
 The screen writes full amounts by the same Display formula, in `ui/src/format/money.ts`,
 from the whole minor units the engine sends. It uses a true minus sign (`−`) where the
@@ -79,3 +80,74 @@ pointing at a whole-unit figure shows it in full.
   number, because dividing first can be off by 1 for amounts near the largest whole number
   the screen can hold (about 90 trillion US dollars).
 - A currency with no minor units (Japanese yen, Korean won) has nothing to round.
+
+## Calc 3: Records from connected institutions
+
+**Module:** `engine/household/connections/convert.py`, with the amount rule in
+`engine/household/money.py` (`Money.from_decimal_number`)
+
+**Formula:**
+
+- Amount to minor units: write the received number in its shortest form (19.99, not
+  19.989999999999998), then `minor = that number × 10^d`, where `d` is the currency's
+  number of decimal places (Calc 1). If digits remain after the decimal point, round to the
+  nearest whole number; exactly half goes to the even neighbour (234.5 becomes 234, 235.5
+  becomes 236).
+- Transaction and investment activity amounts: `stored = −minor`.
+- Balances, position values, cost basis, statement balances and payments:
+  `stored = minor`.
+- Quantity, unit price and interest rate: the number's shortest written form, kept as text
+  with no rounding (12.3456 stays `12.3456`).
+
+**Data sources:** The answers Plaid gives for accounts, transactions, positions, investment
+activity and card and loan details (`docs/connected-accounts.md`).
+
+**Description:** Institutions send amounts as fractional numbers. A computer cannot hold
+most of those exactly: 19.99 is held as 19.989999999999998. The shortest way of writing the
+held number that still reads back as the same number is `19.99`, which is what the
+institution meant, so that written form is what becomes 1999 cents. From there on the amount
+is a whole number and Calc 1 applies.
+
+Plaid writes money leaving an account as a positive number. This app writes it as negative
+(Calc 1), so transaction and investment activity amounts have their sign turned. A purchase
+of 19.99 is stored as −1999; a paycheck Plaid gives as −2850 is stored as 285000; buying
+shares for 250.25 is stored as −25025.
+
+A balance keeps the institution's meaning. For a checking or investment account it is what
+the account holds. For a credit card or a loan it is what is owed, stored as a positive
+figure; the account's kind says that it is a debt.
+
+Shares and unit prices are not money and often have more than two decimal places, so they
+are kept as exact text and never rounded. A position's value and cost basis are money and
+become minor units.
+
+An account's kind comes from the institution's type and subtype:
+
+| Reported type | Reported subtype | Kind in the app |
+|---|---|---|
+| depository | checking | checking |
+| depository | savings, money market, cd | savings |
+| depository | anything else | other |
+| credit | any | credit card |
+| loan | any | loan |
+| investment, brokerage | any | investment |
+| anything else | any | other |
+
+**Assumptions:**
+
+- A value the institution did not give is stored as "not given" (empty), never as 0. A fee
+  given as 0 is stored as 0.
+- An amount whose currency has no 3-letter ISO code (Plaid's "unofficial" currencies, such
+  as a cryptocurrency) is stored as not given, and the record is kept.
+- Half-to-even rounding applies only where an institution sends more decimal places than the
+  currency has, which is rare. It is chosen because it does not push totals up or down over
+  many amounts.
+- Card and loan details carry no currency of their own; they take the currency of the
+  account they belong to.
+- For a credit card with several interest rates, the purchase rate is the one kept.
+- A transaction's date is the date it posted. The date of the purchase is kept beside it
+  when the institution gives one.
+- The reported type and subtype are always stored. The kind follows them unless the owner
+  has set the kind by hand (`docs/connected-accounts.md`).
+- A record that cannot be read (an amount sent as text, a missing date or id) is skipped and
+  counted; it is never guessed at.

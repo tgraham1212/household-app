@@ -34,6 +34,7 @@ code = [
     "engine/household/profiles.py",
     "engine/household/storage/__init__.py",
     "engine/household/storage/migrations/001_initial.sql",
+    "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
