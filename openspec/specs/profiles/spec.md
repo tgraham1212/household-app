@@ -74,8 +74,8 @@ The app SHALL build the `demo` profile from generated data that is identical on 
 
 #### Scenario: The demo profile is built twice
 - **WHEN** the demo profile is built 2 times with seed 1
-- **THEN** both builds hold the same accounts and the same transactions
+- **THEN** both builds hold the same accounts, transactions, positions and balance records
 
 #### Scenario: The demo profile is inspected
 - **WHEN** the demo profile is built
-- **THEN** it holds at least 3 accounts and at least 12 months of transactions, all generated
+- **THEN** it holds at least 5 accounts, among them 1 investment account with at least 4 positions and 1 loan, at least 12 months of transactions and at least 12 months of balance records, all generated

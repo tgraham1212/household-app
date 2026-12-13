@@ -1,0 +1,251 @@
+# connected-accounts Specification
+
+## Purpose
+
+Reads the owner's accounts from connected financial institutions and shows them: which
+institutions are connected and how they are kept working, how a refresh stores what it
+reads, and the accounts, transactions, holdings and connections views.
+
+## Requirements
+
+### Requirement: 10.1 Connections belong to a profile
+Each profile SHALL hold its own list of connected institutions.
+
+**Rationale:** Profiles are separate sets of data; a connection made for one must not feed another.
+**Traces to:** 10, 3
+**Verified by:** Test: `tests/test_connections.py::test_connections_belong_to_a_profile`
+
+#### Scenario: Two profiles
+- **WHEN** `home` holds 2 connections and `rental` holds 0, and `rental` is opened
+- **THEN** the connections list is empty and a refresh contacts no outside service
+
+#### Scenario: The demo profile
+- **WHEN** the demo profile is built
+- **THEN** it holds 0 connections
+
+### Requirement: 10.2 A login already held on this PC is taken over
+The app SHALL attach a Plaid login already held in Windows Credential Manager to the open profile without creating a login at Plaid.
+
+**Rationale:** Plaid's free plan allows 10 logins for the life of the account; the 5 made in the trial are to be used, not made again.
+**Traces to:** 10
+**Verified by:** Test: `tests/test_connections.py::test_existing_logins_are_taken_over`
+
+#### Scenario: Logins from the trial
+- **WHEN** Credential Manager holds 5 logins that the open profile does not, and the owner takes them over
+- **THEN** the profile lists 5 connections with their institutions' names and 0 linking requests were sent to Plaid
+
+#### Scenario: Nothing to take over
+- **WHEN** every login in Credential Manager is already in the open profile
+- **THEN** the app says there is nothing to take over and the profile is unchanged
+
+### Requirement: 10.3 An institution is connected in the owner's browser
+The app SHALL start a new connection by opening Plaid's linking page in the owner's default browser.
+
+**Rationale:** The owner signs in on the bank's own site; the app and its window never see a bank password or show an outside page.
+**Traces to:** 10, 2
+**Verified by:** Test: `tests/test_connections.py::test_connecting_runs_in_the_browser`
+
+#### Scenario: The owner finishes linking
+- **WHEN** the owner starts a connection and completes Plaid's page for `First Example Bank`
+- **THEN** the profile lists `First Example Bank` within 10 seconds of the page finishing
+
+#### Scenario: The owner abandons linking
+- **WHEN** the owner starts a connection and closes Plaid's page without finishing
+- **THEN** the profile's connections are unchanged and the app says no institution was connected
+
+#### Scenario: Plaid's page is not finished in time
+- **WHEN** 30 minutes pass after a connection is started with nothing finished
+- **THEN** the app stops waiting and says no institution was connected
+
+### Requirement: 10.4 A refresh reads every connected institution
+A refresh SHALL read accounts, balances, transactions, positions, investment activity and card and loan details from each connection of the open profile.
+
+**Traces to:** 10
+**Verified by:** Test: `tests/test_refresh.py::test_refresh_reads_every_connection`
+
+#### Scenario: A bank and a broker
+- **WHEN** a profile with a bank connection and a broker connection is refreshed
+- **THEN** the profile holds the bank's accounts, balances and transactions and the broker's accounts, balances, positions and investment activity
+
+#### Scenario: A card and a mortgage
+- **WHEN** a connection with a credit card and a mortgage is refreshed
+- **THEN** the profile holds the card's statement balance, minimum payment and next due date, and the mortgage's interest rate and next payment date
+
+### Requirement: 10.5 Plaid is contacted only when the owner asks
+The app SHALL send requests to Plaid only while carrying out a refresh, a connection, a renewal or a take-over that the owner asked for.
+
+**Rationale:** The owner decides when data moves; starting or signing in to the app sends nothing.
+**Traces to:** 10, 2
+**Verified by:** Test: `tests/test_refresh.py::test_plaid_is_contacted_only_on_request`
+
+#### Scenario: Starting and signing in
+- **WHEN** the app is started and a profile with 5 connections is signed in to
+- **THEN** 0 requests have been sent to Plaid
+
+#### Scenario: The owner asks for a refresh
+- **WHEN** the owner asks for a refresh
+- **THEN** requests are sent to Plaid until the refresh ends, and none after
+
+### Requirement: 10.6 One failing institution does not stop the rest
+A refresh SHALL store what it read from every connection that answered and name each connection that did not.
+
+**Traces to:** 10
+**Verified by:** Test: `tests/test_refresh.py::test_one_failure_does_not_stop_the_rest`
+
+#### Scenario: One of three fails
+- **WHEN** 3 connections are refreshed and `Second Example Bank` answers with an error
+- **THEN** the other 2 are updated, `Second Example Bank` keeps its earlier data, and the result names `Second Example Bank` with the reason
+
+#### Scenario: Plaid cannot be reached
+- **WHEN** a refresh is asked for while the PC has no connection to the internet
+- **THEN** the profile is unchanged and the app says Plaid could not be reached
+
+### Requirement: 10.7 Repeated refreshes hold each record once
+The app SHALL hold each transaction and each item of investment activity once, however many times it is read.
+
+**Rationale:** Figures that double when the same day is read twice cannot be trusted.
+**Traces to:** 10, 4
+**Verified by:** Test: `tests/test_refresh.py::test_repeated_refresh_holds_each_record_once`
+
+#### Scenario: The same data twice
+- **WHEN** a refresh is run 2 times with nothing new at the institution
+- **THEN** the number of transactions and of investment activity items is the same after both
+
+#### Scenario: A pending payment posts
+- **WHEN** a card payment read as pending is later read in its posted form
+- **THEN** the profile holds 1 transaction for it, the posted one
+
+#### Scenario: The institution withdraws a transaction
+- **WHEN** an institution reports that a transaction read earlier no longer exists
+- **THEN** the transaction is removed from the profile
+
+### Requirement: 10.8 Balances and positions keep one record per day
+The app SHALL keep 1 balance record per account per day and 1 record per position per day.
+
+**Rationale:** Institutions give only today's balance and positions; keeping each day's builds the history that net worth over time will need.
+**Traces to:** 10
+**Verified by:** Test: `tests/test_refresh.py::test_balances_and_positions_keep_one_record_per_day`
+
+#### Scenario: Two refreshes on one day
+- **WHEN** an account is refreshed 2 times on 2027-01-10
+- **THEN** it holds 1 balance record for 2027-01-10, with the later figures
+
+#### Scenario: Refreshes on two days
+- **WHEN** an account is refreshed on 2027-01-10 and on 2027-01-11
+- **THEN** it holds 2 balance records, one for each day
+
+### Requirement: 10.9 A value that is not given stays empty
+The app SHALL store a value that an institution does not give as "not given".
+
+**Rationale:** The trial met an account without a balance, positions without a cost basis and a security without a ticker symbol; a zero in their place would be a false figure.
+**Traces to:** 10, 4
+**Verified by:** Test: `tests/test_refresh.py::test_values_not_given_stay_empty`
+
+#### Scenario: An account without a balance
+- **WHEN** an institution gives an account with no current balance
+- **THEN** the account is stored with its balance not given, and the accounts view shows `not given` in place of a figure
+
+#### Scenario: A position without a cost basis
+- **WHEN** an institution gives a position with a value and no cost basis
+- **THEN** the position's value is stored and its cost basis is not given
+
+### Requirement: 10.10 The owner's choice of account kind is kept
+The app SHALL keep the kind the owner has set for an account when a later refresh reports a different kind.
+
+**Rationale:** In the trial one account's reported kind changed between two reads minutes apart.
+**Traces to:** 10
+**Verified by:** Test: `tests/test_refresh.py::test_owner_kind_is_kept`
+
+#### Scenario: The institution's label changes
+- **WHEN** the owner has set an account to `investment` and the next refresh reports it as another kind
+- **THEN** the account is still `investment`, and the reported label is stored beside it
+
+#### Scenario: The owner has set nothing
+- **WHEN** an account whose kind the owner never set is reported with a new kind
+- **THEN** the account takes the reported kind
+
+### Requirement: 10.11 A connection that needs attention is reported
+The app SHALL report each connection whose permission has ended, ends within 30 days, or was refused at the last refresh.
+
+**Rationale:** Each institution's permission lasts about 12 months; the owner should learn of it before the figures go stale.
+**Traces to:** 10
+**Verified by:** Test: `tests/test_connections.py::test_connections_needing_attention_are_reported`
+
+#### Scenario: Permission ends soon
+- **WHEN** today is 2027-11-20 and a connection's permission ends on 2027-12-08
+- **THEN** the connection is reported as ending in 18 days
+
+#### Scenario: The institution asks for a new sign-in
+- **WHEN** a refresh is told that a connection needs the owner to sign in again
+- **THEN** the connection is reported as needing renewal and keeps its earlier data
+
+### Requirement: 10.12 A connection is renewed without a new login
+The app SHALL renew a connection through Plaid's page in the owner's browser using the connection's existing login.
+
+**Rationale:** A renewal that made a new login would use up one of the 10.
+**Traces to:** 10
+**Verified by:** Test: `tests/test_connections.py::test_renewal_keeps_the_login`
+
+#### Scenario: A renewal is completed
+- **WHEN** the owner renews `First Example Bank` and completes Plaid's page
+- **THEN** the connection has the same login as before, its new permission date is stored, and the profile's number of connections is unchanged
+
+### Requirement: 10.13 The accounts view lists every account
+The accounts view SHALL list every account of the open profile, grouped by kind, with its institution, its latest balance and that balance's date.
+
+**Traces to:** 10, 7
+**Verified by:** Test: `ui/src/screens/AccountsScreen.test.tsx::lists every account by kind with its latest balance and date`
+
+#### Scenario: Accounts of several kinds
+- **WHEN** the open profile holds 1 checking account, 1 credit card and 2 investment accounts
+- **THEN** the view shows 3 groups, and each account shows its institution, balance and balance date
+
+#### Scenario: No accounts yet
+- **WHEN** the open profile holds 0 accounts
+- **THEN** the view says there are no accounts yet and points to the connections view
+
+### Requirement: 10.14 The transactions view lists an account's transactions
+The transactions view SHALL list the transactions of the chosen account, or of all accounts together, newest first, each with its date, description, category, amount and a mark when it is pending; with all accounts together, each transaction also names its account.
+
+**Traces to:** 10, 7
+**Verified by:** Test: `ui/src/screens/TransactionsScreen.test.tsx::lists transactions newest first with date, description, category and amount`
+
+#### Scenario: An account with pending and posted transactions
+- **WHEN** the view shows an account with 2 pending and 40 posted transactions
+- **THEN** all 42 are listed newest first and the 2 pending ones carry the word `pending`
+
+#### Scenario: The oldest transaction held
+- **WHEN** the view shows an account whose earliest transaction is dated 2026-10-14
+- **THEN** the view says the history begins on 2026-10-14
+
+#### Scenario: All accounts together
+- **WHEN** the owner chooses `All accounts` and the profile holds transactions in a checking account and a credit card
+- **THEN** the transactions of both are listed together newest first, each with its account's name
+
+### Requirement: 10.15 The holdings view lists every position
+The holdings view SHALL list the latest positions of each investment account with the security's name and symbol, the quantity, the price, the value and the cost basis.
+
+**Traces to:** 10, 7
+**Verified by:** Test: `ui/src/screens/HoldingsScreen.test.tsx::lists each position with symbol, quantity, price, value and cost basis`
+
+#### Scenario: Positions in two accounts
+- **WHEN** the open profile holds 3 positions in one investment account and 2 in another
+- **THEN** the view shows 2 groups with 3 and 2 rows, each group with its total value
+
+#### Scenario: A security without a symbol
+- **WHEN** a position's security has no ticker symbol
+- **THEN** the row shows the security's name and `not given` for the symbol
+
+### Requirement: 10.16 The connections view shows each connection's state
+The connections view SHALL show, for each connection, the institution, when it was last refreshed, and what needs attention.
+
+**Traces to:** 10, 7
+**Verified by:** Test: `ui/src/screens/ConnectionsScreen.test.tsx::shows each connection with its last refresh and what needs attention`
+
+#### Scenario: A healthy and a failing connection
+- **WHEN** the view shows one connection refreshed today and one refused at the last refresh
+- **THEN** the first shows today's date and time, and the second shows its earlier refresh and the reason it was refused
+
+#### Scenario: A refresh is running
+- **WHEN** the owner chooses `Refresh`
+- **THEN** the `Refresh` control is unavailable until the refresh ends, and the connections view then shows what was updated and what was not
