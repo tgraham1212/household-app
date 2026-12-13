@@ -548,13 +548,16 @@ def test_demo_profile_opens_on_its_accounts(start):
             names.update(running.started())
             for found in tools.outside_connections(names):
                 outside.setdefault(found, round(time.monotonic() - began, 1))
-            time.sleep(0.05)
+            # Five looks a second leave the browser part room to start on a small machine;
+            # the encrypted connections a browser makes stay open far longer than that.
+            time.sleep(0.2)
 
     watcher = threading.Thread(target=watch, daemon=True)
     watcher.start()
     try:
-        window = running.window()
-        running.shows(f"http://{tools.THIS_PC}:{running.engine_port()}/")
+        window = running.window(seconds=30)
+        # A first start of the browser part is slow on GitHub's machines.
+        running.shows(f"http://{tools.THIS_PC}:{running.engine_port()}/", seconds=30)
         page = running.page()
         page.wait_for_button("Sign in")
         tools.type_into(page, window, "Password", demo.DEMO_PASSWORD)
