@@ -228,9 +228,7 @@ def create_app(
         response = RedirectResponse("/", status_code=303)
         # No expiry date: the cookie lasts as long as the window. HttpOnly keeps
         # it from page scripts; SameSite=Strict keeps it from other sites' requests.
-        response.set_cookie(
-            session_key.COOKIE, issued, httponly=True, samesite="strict", path="/"
-        )
+        response.set_cookie(session_key.COOKIE, issued, httponly=True, samesite="strict", path="/")
         return response
 
     @app.get("/api/status")
@@ -291,6 +289,10 @@ def create_app(
     @app.get("/api/accounts/{account_id}/transactions")
     def list_transactions(account_id: int, page: int = 1) -> dict:
         return views.transactions(sign_in.opened(), account_id, page)
+
+    @app.get("/api/transactions")
+    def list_all_transactions(page: int = 1) -> dict:
+        return views.transactions(sign_in.opened(), None, page)
 
     @app.get("/api/holdings")
     def list_holdings() -> dict:

@@ -22,6 +22,7 @@ REQUESTS = [
     ("get", "/api/accounts"),
     ("put", "/api/accounts/1/kind"),
     ("get", "/api/accounts/1/transactions"),
+    ("get", "/api/transactions"),
     ("get", "/api/holdings"),
     ("get", "/api/connections"),
     ("post", "/api/connections/take-over"),
@@ -175,6 +176,32 @@ def test_transactions_newest_first_in_pages(home, double):
     assert (empty["transactions"], empty["total"], empty["history_begins_on"]) == ([], 0, None)
 
 
+def test_transactions_of_all_accounts_together(home, double):
+    assert home.get("/api/transactions").json()["total"] == 0
+    by_name = {one.institution: one for one in double.logins.values()}
+    by_name["First Example Bank"].batch(
+        added=[spend("b1-a", "b1-chk-0001", 1.0, "2027-01-02", "Bakery")]
+    )
+    by_name["Example Credit Union"].batch(
+        added=[spend("c1-a", "c1-crd-0005", 2.0, "2026-12-20", "Hardware")]
+    )
+    _refreshed(home)
+    accounts = {a["id"]: a["name"] for a in home.get("/api/accounts").json()["accounts"]}
+    each = sum(home.get(f"/api/accounts/{one}/transactions").json()["total"] for one in accounts)
+
+    answer = home.get("/api/transactions")
+    assert answer.headers["cache-control"] == "no-store"
+    together = answer.json()
+    assert together["account"] is None
+    assert (together["total"], together["page"], together["pages"]) == (each, 1, 1)
+    dates = [t["posted_on"] for t in together["transactions"]]
+    assert dates == sorted(dates, reverse=True)
+    named = {accounts[t["account_id"]] for t in together["transactions"]}
+    assert {"Everyday Checking", "Rewards Card"} <= named
+    assert together["history_begins_on"] == min(dates)
+    assert home.get("/api/transactions?page=x").status_code == 400
+
+
 def test_holdings(home, double):
     login = next(one for one in double.logins.values() if one.institution == "Example Brokerage")
     login.securities[1]["ticker_symbol"] = None
@@ -190,8 +217,12 @@ def test_holdings(home, double):
     assert [p["symbol"] for p in retirement["positions"]] == ["EXIDX", None, "EXCSH"]
     index, bond, _ = retirement["positions"]
     assert index == {
-        "name": "Example Index Fund", "symbol": "EXIDX", "quantity": "123.4567",
-        "price": "200.01", "price_on": "2027-01-08", "currency": "USD",
+        "name": "Example Index Fund",
+        "symbol": "EXIDX",
+        "quantity": "123.4567",
+        "price": "200.01",
+        "price_on": "2027-01-08",
+        "currency": "USD",
         "value": {"minor": 2469257, "currency": "USD"},
         "cost_basis": {"minor": 1800000, "currency": "USD"},
     }
@@ -202,21 +233,32 @@ def test_holdings(home, double):
 def test_connections_take_over_and_refresh(home, double, engine):
     before = home.get("/api/connections").json()
     assert before == {
-        "connections": [], "waiting": 3, "logins_used": 3, "login_limit": 10,
-        "can_connect": True, "refresh": {"state": "idle"}, "linking": {"state": "idle"},
+        "connections": [],
+        "waiting": 3,
+        "logins_used": 3,
+        "login_limit": 10,
+        "can_connect": True,
+        "refresh": {"state": "idle"},
+        "linking": {"state": "idle"},
     }
     assert double.requests == [], "looking at the list contacts nothing"
 
     taken = home.post("/api/connections/take-over").json()
     assert sorted(taken["taken"]) == [
-        "Example Brokerage", "Example Credit Union", "First Example Bank"
+        "Example Brokerage",
+        "Example Credit Union",
+        "First Example Bank",
     ]
     assert taken["refused"] == [] and taken["waiting"] == 0
     assert [c["institution"] for c in taken["connections"]] == sorted(taken["taken"])
     assert taken["connections"][0] == {
-        "id": taken["connections"][0]["id"], "institution": "Example Brokerage",
-        "refreshed_at": None, "tried_at": None, "permission_ends_on": "2027-12-08",
-        "connected_here": True, "attention": [],
+        "id": taken["connections"][0]["id"],
+        "institution": "Example Brokerage",
+        "refreshed_at": None,
+        "tried_at": None,
+        "permission_ends_on": "2027-12-08",
+        "connected_here": True,
+        "attention": [],
     }
     again = home.post("/api/connections/take-over")
     assert again.status_code == 409 and "nothing to take over" in again.json()["detail"]
@@ -230,7 +272,9 @@ def test_connections_take_over_and_refresh(home, double, engine):
     assert state["state"] == "finished"
     assert state["result"]["message"] == "2 of 3 connections were read."
     assert [(c["institution"], c["ok"]) for c in state["result"]["connections"]] == [
-        ("Example Brokerage", True), ("Example Credit Union", True), ("First Example Bank", False)
+        ("Example Brokerage", True),
+        ("Example Credit Union", True),
+        ("First Example Bank", False),
     ]
     listed = {c["institution"]: c for c in home.get("/api/connections").json()["connections"]}
     assert listed["Example Brokerage"]["refreshed_at"] == NOW
@@ -255,7 +299,9 @@ def test_connecting_and_renewing(home, double, engine, credentials):
     assert answer.status_code == 202
     body = answer.json()
     assert body["linking"] == {
-        "state": "finished", "ok": True, "message": "Connected Fourth Example Bank."
+        "state": "finished",
+        "ok": True,
+        "message": "Connected Fourth Example Bank.",
     }
     assert len(engine.state.pages) == 1
     assert "Fourth Example Bank" in [c["institution"] for c in body["connections"]]
@@ -270,8 +316,10 @@ def test_connecting_and_renewing(home, double, engine, credentials):
     del credentials["plaid-secret"]
     refused = home.post("/api/connections")
     assert refused.status_code == 409 and "plaid-secret" in refused.json()["detail"]
-    assert home.post("/api/connections/refresh").json()["refresh"]["result"]["message"].startswith(
-        "Plaid's keys are not in Windows Credential Manager"
+    assert (
+        home.post("/api/connections/refresh")
+        .json()["refresh"]["result"]["message"]
+        .startswith("Plaid's keys are not in Windows Credential Manager")
     )
 
 

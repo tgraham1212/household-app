@@ -44,7 +44,20 @@ export function sumOf(amounts: (Amount | null)[]): Amount | null {
   return { minor: given.reduce((total, amount) => total + amount.minor, 0), currency };
 }
 
-export function TransactionsTable({ caption, transactions }: { caption: string; transactions: Transaction[] }) {
+/**
+ * Transactions, newest first. Given the accounts, each row also names its account,
+ * as the Register does for all accounts together.
+ */
+export function TransactionsTable({
+  caption,
+  transactions,
+  accounts,
+}: {
+  caption: string;
+  transactions: Transaction[];
+  accounts?: Pick<AccountName, "id" | "name" | "mask">[];
+}) {
+  const named = new Map(accounts?.map((account) => [account.id, accountTitle(account)]));
   return (
     <DataTable
       caption={caption}
@@ -52,6 +65,7 @@ export function TransactionsTable({ caption, transactions }: { caption: string; 
       rowKey={(row) => String(row.id)}
       columns={[
         { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
+        ...(accounts ? [{ id: "account", header: "Account", cell: (row: Transaction) => named.get(row.account_id) ?? <NotGiven /> }] : []),
         {
           id: "description",
           header: "Description",

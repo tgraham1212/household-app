@@ -169,7 +169,7 @@ The entries are given invented names and answers and never call the engine.
 | `ui/src/screens/RecoveryKeyScreen.tsx` | The new recovery key, shown once, with Copy, Print and a tick box to confirm it was saved. |
 | `ui/src/screens/ResetPasswordScreen.tsx` | Set a new password with the recovery key or the Windows account. |
 | `ui/src/screens/AccountsScreen.tsx` | Assets, Accounts: every account by kind with its balance and date, the net of them all, and the chosen account's figures beside the list with its latest transactions or its positions. |
-| `ui/src/screens/TransactionsScreen.tsx` | Spending, Register: one account's transactions, newest first, 100 to a page, and the day its history begins; the account picker for the views row. |
+| `ui/src/screens/TransactionsScreen.tsx` | Spending, Register: all accounts' transactions together, each naming its account, or one account's; newest first, 100 to a page, and the day the history begins; the account picker for the views row. |
 | `ui/src/screens/HoldingsScreen.tsx` | Investments, Holdings: each investment account's positions and total. |
 | `ui/src/screens/ConnectionsScreen.tsx` | Settings, Connections: each connection, its last refresh and what needs attention; the last refresh's result; adding the logins made earlier; connecting and renewing. |
 | `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, as reported or as the owner sets it. |

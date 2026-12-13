@@ -164,6 +164,8 @@ export interface Account extends AccountName {
 
 export interface Transaction {
   id: number;
+  /** The account it belongs to, one of those `listAccounts` gives. */
+  account_id: number;
   posted_on: string;
   description: string;
   merchant: string | null;
@@ -173,7 +175,8 @@ export interface Transaction {
 }
 
 export interface TransactionPage {
-  account: AccountName;
+  /** The chosen account, or null when the page holds every account's transactions. */
+  account: AccountName | null;
   /** Newest first. */
   transactions: Transaction[];
   total: number;
@@ -213,8 +216,10 @@ export function setAccountKind(accountId: number, kind: AccountKind | null): Pro
   return send<void>("PUT", `accounts/${accountId}/kind`, { kind });
 }
 
-export function listTransactions(accountId: number, page = 1): Promise<TransactionPage> {
-  return request<TransactionPage>(`accounts/${accountId}/transactions?page=${page}`);
+/** One account's transactions, or with null every account's together. */
+export function listTransactions(accountId: number | null, page = 1): Promise<TransactionPage> {
+  const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
+  return request<TransactionPage>(`${path}?page=${page}`);
 }
 
 export function listHoldings(): Promise<HoldingsAccount[]> {

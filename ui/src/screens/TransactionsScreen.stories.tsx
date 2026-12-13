@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { accounts, transactionPage } from "../fixtures/sample";
+import { accounts, allAccountsPage, transactionPage } from "../fixtures/sample";
 import { AccountPicker, TransactionsScreen } from "./TransactionsScreen";
 
 const meta = {
@@ -12,6 +12,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const AllAccounts: Story = { name: "all accounts", args: { page: allAccountsPage } };
+
 export const OneAccount: Story = { name: "one account" };
 
 export const NoTransactions: Story = {
@@ -22,5 +24,5 @@ export const NoTransactions: Story = {
 /** The account picker sits at the right of the views row. */
 export const Picker: Story = {
   name: "account picker",
-  render: () => <AccountPicker accounts={accounts} chosenId={1} onChoose={() => {}} />,
+  render: () => <AccountPicker accounts={accounts} chosenId={null} onChoose={() => {}} />,
 };

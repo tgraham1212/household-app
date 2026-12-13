@@ -91,14 +91,22 @@ def set_kind(profile: OpenProfile, account_id: int, kind: str | None) -> None:
         )
 
 
-def transactions(profile: OpenProfile, account_id: int, page: int = 1) -> dict:
-    """One page of an account's transactions, newest first, and where its history begins."""
+def transactions(profile: OpenProfile, account_id: int | None, page: int = 1) -> dict:
+    """One page of transactions, newest first, and where their history begins.
+
+    With an account, only that account's; with none, every account's together, each
+    transaction naming its account.
+    """
+    # Fixed text: only the question mark carries a value.
+    which = "WHERE account_id = ?" if account_id is not None else "WHERE ? IS NULL"
     with profile.read() as connection:
-        row = connection.execute(f"{_ACCOUNT} WHERE accounts.id = ?", (account_id,)).fetchone()
-        if row is None:
-            raise ConnectionProblem("missing", "There is no such account.")
+        row = None
+        if account_id is not None:
+            row = connection.execute(f"{_ACCOUNT} WHERE accounts.id = ?", (account_id,)).fetchone()
+            if row is None:
+                raise ConnectionProblem("missing", "There is no such account.")
         total, begins = connection.execute(
-            "SELECT COUNT(*), MIN(posted_on) FROM transactions WHERE account_id = ?",
+            f"SELECT COUNT(*), MIN(posted_on) FROM transactions {which}",  # noqa: S608
             (account_id,),
         ).fetchone()
         pages = max(1, -(-total // PAGE))
@@ -106,6 +114,7 @@ def transactions(profile: OpenProfile, account_id: int, page: int = 1) -> dict:
         listed = [
             {
                 "id": found["id"],
+                "account_id": found["account_id"],
                 "posted_on": found["posted_on"],
                 "description": found["description"],
                 "merchant": found["merchant"],
@@ -114,13 +123,13 @@ def transactions(profile: OpenProfile, account_id: int, page: int = 1) -> dict:
                 "amount": money(found["amount_minor"], found["currency"]),
             }
             for found in connection.execute(
-                "SELECT * FROM transactions WHERE account_id = ?"
+                f"SELECT * FROM transactions {which}"  # noqa: S608
                 " ORDER BY posted_on DESC, id DESC LIMIT ? OFFSET ?",
                 (account_id, PAGE, (page - 1) * PAGE),
             )
         ]
     return {
-        "account": _account(row),
+        "account": _account(row) if row is not None else None,
         "transactions": listed,
         "total": total,
         "page": page,

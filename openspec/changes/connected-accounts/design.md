@@ -299,6 +299,7 @@ second refresh on the same day replaces that day's record.
 | `GET /api/accounts` | no | Accounts with latest balance, grouped data for the accounts view |
 | `PUT /api/accounts/{id}/kind` | yes | The owner sets an account's kind |
 | `GET /api/accounts/{id}/transactions` | no | An account's transactions, newest first, in pages |
+| `GET /api/transactions` | no | Every account's transactions together, newest first, in pages, each naming its account |
 | `GET /api/holdings` | no | Latest positions per investment account |
 | `GET /api/connections` | no | Connections, what needs attention, logins waiting to be taken over, and the state of any refresh or linking under way |
 | `POST /api/connections/take-over` | yes | Decision 5 |

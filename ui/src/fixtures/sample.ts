@@ -198,8 +198,10 @@ const spent = (
   category: string | null,
   minor: number | null,
   pending = false,
+  account_id = 1,
 ) => ({
   id,
+  account_id,
   posted_on,
   description,
   merchant: null,
@@ -221,6 +223,23 @@ export const transactionPage: TransactionPage = {
   total: 1214,
   page: 1,
   pages: 13,
+  history_begins_on: "2025-06-14",
+};
+
+/** Every account's transactions together: the Register's "All accounts". */
+export const allAccountsPage: TransactionPage = {
+  account: null,
+  transactions: [
+    spent(3862, "2026-12-12", "Corner Market", "Groceries", -8417, true),
+    spent(3861, "2026-12-11", "Northwind Fuel", "Car", -4630, false, 4),
+    spent(3860, "2026-12-10", "Payroll, Ridgeline Design", "Income", 294000),
+    spent(3859, "2026-12-10", "Transfer to Rainy Day Savings", "Transfers", 50000, false, 3),
+    spent(3858, "2026-12-09", "Lakeshore Bank mortgage payment", "Loan payments", -161240, false, 2),
+    spent(3857, "2026-12-08", "Paper Lantern Books", "Shopping", -2899, false, 4),
+  ],
+  total: 3862,
+  page: 1,
+  pages: 39,
   history_begins_on: "2025-06-14",
 };
 

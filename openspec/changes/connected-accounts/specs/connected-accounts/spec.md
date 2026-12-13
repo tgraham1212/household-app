@@ -205,7 +205,7 @@ The accounts view SHALL list every account of the open profile, grouped by kind,
 - **THEN** the view says there are no accounts yet and points to the connections view
 
 ### Requirement: 10.14 The transactions view lists an account's transactions
-The transactions view SHALL list the transactions of the chosen account, newest first, each with its date, description, category, amount and a mark when it is pending.
+The transactions view SHALL list the transactions of the chosen account, or of all accounts together, newest first, each with its date, description, category, amount and a mark when it is pending; with all accounts together, each transaction also names its account.
 
 **Traces to:** 10, 7
 **Verified by:** Test: `ui/src/screens/TransactionsScreen.test.tsx::lists transactions newest first with date, description, category and amount`
@@ -217,6 +217,10 @@ The transactions view SHALL list the transactions of the chosen account, newest 
 #### Scenario: The oldest transaction held
 - **WHEN** the view shows an account whose earliest transaction is dated 2026-10-14
 - **THEN** the view says the history begins on 2026-10-14
+
+#### Scenario: All accounts together
+- **WHEN** the owner chooses `All accounts` and the profile holds transactions in a checking account and a credit card
+- **THEN** the transactions of both are listed together newest first, each with its account's name
 
 ### Requirement: 10.15 The holdings view lists every position
 The holdings view SHALL list the latest positions of each investment account with the security's name and symbol, the quantity, the price, the value and the cost basis.

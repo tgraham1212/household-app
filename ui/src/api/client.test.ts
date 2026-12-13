@@ -162,6 +162,7 @@ test("the accounts requests go to the addresses of docs/local-api.md and give ba
     { status: 204 },
     { status: 200, body: transactionPage },
     { status: 200, body: { ...transactionPage, page: 3 } },
+    { status: 200, body: { ...transactionPage, account: null } },
     { status: 200, body: { accounts: holdings } },
   );
 
@@ -170,6 +171,7 @@ test("the accounts requests go to the addresses of docs/local-api.md and give ba
   expect(await setAccountKind(4, null)).toBeUndefined();
   expect((await listTransactions(1)).history_begins_on).toBe("2025-06-14");
   expect((await listTransactions(1, 3)).page).toBe(3);
+  expect((await listTransactions(null, 2)).account).toBeNull();
   expect(await listHoldings()).toEqual(holdings);
 
   expect(sent).toEqual([
@@ -178,6 +180,7 @@ test("the accounts requests go to the addresses of docs/local-api.md and give ba
     { method: "PUT", path: "/api/accounts/4/kind", body: { kind: null } },
     { method: "GET", path: "/api/accounts/1/transactions?page=1", body: undefined },
     { method: "GET", path: "/api/accounts/1/transactions?page=3", body: undefined },
+    { method: "GET", path: "/api/transactions?page=2", body: undefined },
     { method: "GET", path: "/api/holdings", body: undefined },
   ]);
 });

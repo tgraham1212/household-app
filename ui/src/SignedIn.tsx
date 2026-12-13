@@ -85,7 +85,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AccountDetail>(null);
   const [registerPage, setRegisterPage] = useState<TransactionPage | null>(null);
-  const [registerAt, setRegisterAt] = useState<{ id: number; page: number } | null>(null);
+  // The Register opens on all accounts together; a null id is all of them.
+  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number }>({ id: null, page: 1 });
   const [takenOver, setTakenOver] = useState<Pick<TakenOver, "taken" | "refused"> | null>(null);
 
   // A refusal is shown in the engine's own words; anything else means the engine did not answer.
@@ -106,8 +107,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     if (accounts && accounts.length > 0 && !accounts.some((account) => account.id === chosenId)) {
       setChosenId(accounts[0].id);
     }
-    if (accounts && accounts.length > 0 && registerAt === null) setRegisterAt({ id: accounts[0].id, page: 1 });
-  }, [accounts, chosenId, registerAt]);
+  }, [accounts, chosenId]);
 
   // The chosen account's transactions, or its positions.
   const chosen = accounts?.find((account) => account.id === chosenId) ?? null;
@@ -129,7 +129,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   }, [chosen, place.section, failed]);
 
   useEffect(() => {
-    if (place.section !== "spending" || registerAt === null) return;
+    if (place.section !== "spending") return;
     let current = true;
     listTransactions(registerAt.id, registerAt.page).then((page) => current && setRegisterPage(page), failed);
     return () => {
@@ -204,7 +204,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
       />
     );
   } else if (shown === "spending/register" && accounts) {
-    view = <TransactionsScreen accounts={accounts} page={registerPage} onChoose={(id) => setRegisterAt({ id, page: 1 })} onPage={(page) => registerAt && setRegisterAt({ ...registerAt, page })} />;
+    view = <TransactionsScreen accounts={accounts} page={registerPage} onChoose={(id) => setRegisterAt({ id, page: 1 })} onPage={(page) => setRegisterAt({ ...registerAt, page })} />;
   } else if (shown === "investments/holdings" && holdings) {
     view = <HoldingsScreen accounts={holdings} />;
   } else if (shown === "settings/connections" && connections) {
@@ -239,7 +239,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
 
   const controls =
     shown === "spending/register" && accounts && accounts.length > 0 ? (
-      <AccountPicker accounts={accounts} chosenId={registerAt?.id ?? null} onChoose={(id) => setRegisterAt({ id, page: 1 })} />
+      <AccountPicker accounts={accounts} chosenId={registerAt.id} onChoose={(id) => setRegisterAt({ id, page: 1 })} />
     ) : undefined;
 
   return (

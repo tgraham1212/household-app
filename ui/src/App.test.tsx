@@ -1,7 +1,7 @@
 // The app follows the engine's state (requirements 7.17, 8.3, 8.13, 8.14 and 9.8).
 // The engine is replaced by a stand-in data client.
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App, { STATUS_EVERY_MS } from "./App";
@@ -392,7 +392,14 @@ test("each view is reached from the header", async () => {
 
   fireEvent.click(screen.getByRole("link", { name: "Spending" }));
   expect(await screen.findByText(/History begins/)).toBeTruthy();
-  expect(screen.getByRole("combobox", { name: "Account" })).toBeTruthy();
+  // The Register opens on all accounts together, and the picker narrows it to one.
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1);
+  const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
+  expect(picker.selectedOptions[0].textContent).toBe("All accounts");
+  fireEvent.change(picker, { target: { value: String(accounts[2].id) } });
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1));
+  fireEvent.change(picker, { target: { value: "all" } });
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
   expect(await screen.findByRole("heading", { name: "Rollover IRA …8842" })).toBeTruthy();

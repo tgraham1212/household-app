@@ -105,6 +105,7 @@ logs warnings only, and never the body of a request.
 | GET | `/api/accounts` | no | Lists every account of the open profile with its kind, institution, latest balance and that balance's date. |
 | PUT | `/api/accounts/{account_id}/kind` | yes | The owner sets an account's kind, which later refreshes keep. With no kind given, the account goes back to what its institution reports. |
 | GET | `/api/accounts/{account_id}/transactions` | no | One page (100) of an account's transactions, newest first, with the number of pages and the date its history begins. |
+| GET | `/api/transactions` | no | The same for every account together; each transaction names its account. |
 | GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
 | GET | `/api/connections` | no | Lists the connected institutions and what needs attention, how many logins held on this PC are waiting to be taken over, how many of Plaid's 10 logins are used, and how a refresh or a linking page under way is going. Contacts nothing outside the PC. |
 | POST | `/api/connections/take-over` | yes | Attaches the logins already held on this PC to the open profile. Asks Plaid once about each; creates no login. |

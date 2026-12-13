@@ -4,14 +4,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Transaction, TransactionPage } from "../api/client";
-import { accounts, transactionPage } from "../fixtures/sample";
-import { TransactionsScreen } from "./TransactionsScreen";
+import { accounts, allAccountsPage, transactionPage } from "../fixtures/sample";
+import { AccountPicker, TransactionsScreen } from "./TransactionsScreen";
 
 afterEach(cleanup);
 
 function transaction(id: number, posted_on: string, pending = false): Transaction {
   return {
     id,
+    account_id: 1,
     posted_on,
     description: `Purchase ${id}`,
     merchant: null,
@@ -37,6 +38,38 @@ test("lists transactions newest first with date, description, category and amoun
   expect(rows[2].textContent).toBe("30 Nov 2026Purchase 40Groceries−$10.40");
   expect(rows.filter((row) => row.textContent?.includes("pending")).length).toBe(2);
   expect(screen.getByText(/History begins 14 Oct 2026/)).toBeTruthy();
+});
+
+test("all accounts together, each transaction naming its account", () => {
+  render(<TransactionsScreen accounts={accounts} page={allAccountsPage} onChoose={() => {}} onPage={() => {}} />);
+
+  expect(screen.getByRole("heading", { name: "All accounts" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Account" })).toBeTruthy();
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows.length).toBe(6);
+  expect(rows[0].textContent).toContain("Everyday Checking …4417");
+  expect(rows[1].textContent).toContain("Rewards Card …7751");
+  expect(rows[4].textContent).toContain("Joint Checking …2093");
+  expect(screen.getByText("1 to 6 of 3,862")).toBeTruthy();
+});
+
+test("one account's transactions leave out the account column", () => {
+  render(<TransactionsScreen accounts={accounts} page={transactionPage} onChoose={() => {}} onPage={() => {}} />);
+  expect(screen.queryByRole("columnheader", { name: "Account" })).toBeNull();
+});
+
+test("the picker offers all accounts first, then each account", () => {
+  const onChoose = vi.fn();
+  render(<AccountPicker accounts={accounts} chosenId={null} onChoose={onChoose} />);
+  const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
+
+  expect(picker.options.length).toBe(accounts.length + 1);
+  expect(picker.options[0].textContent).toBe("All accounts");
+  expect(picker.value).toBe("all");
+  fireEvent.change(picker, { target: { value: String(accounts[1].id) } });
+  expect(onChoose).toHaveBeenLastCalledWith(accounts[1].id);
+  fireEvent.change(picker, { target: { value: "all" } });
+  expect(onChoose).toHaveBeenLastCalledWith(null);
 });
 
 test("a missing category or amount is shown as such", () => {

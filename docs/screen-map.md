@@ -44,7 +44,7 @@ Tabs with nothing built yet are hidden, and the app opens on Assets.
 | Spending | Calendar | Spending by day | Look, round 3 | Planned |
 | Spending | Category charts | One small chart for each category | Look, round 3 | Planned |
 | Spending | By category | One category's months and transactions | Look, round 3 | Planned |
-| Spending | Register | Every transaction, newest first, for all accounts or one | Look, round 3; accounts, round 2, 2026-12-13 | Built by connected-accounts for one account at a time; all accounts together is not built yet |
+| Spending | Register | Every transaction, newest first, for all accounts or one | Look, round 3; accounts, round 2, 2026-12-13 | Built by connected-accounts; opens on all accounts |
 | Investments | Holdings | Each investment account's positions | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
 | Assets | Accounts | Every account by kind with its balance; the chosen account's latest transactions or positions beside it | Accounts, round 2 (layout B of round 1), 2026-12-13 | Built by connected-accounts |
 | Projections | (none yet) | Where net worth is heading | Not drawn | Planned |
