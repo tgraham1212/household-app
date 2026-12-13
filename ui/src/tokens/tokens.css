@@ -6,6 +6,7 @@
   --color-rule-hair: oklch(0.29 0.018 165);
   --color-rule-grid: oklch(0.26 0.016 165);
   --color-rule-axis: oklch(0.44 0.02 165);
+  --color-rule-control: oklch(0.54 0.02 165);
   --color-text: oklch(0.94 0.02 95);
   --color-text-quiet: oklch(0.76 0.025 130);
   --color-accent: oklch(0.86 0.085 92);

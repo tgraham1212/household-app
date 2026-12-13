@@ -1,0 +1,31 @@
+/* Shared by the five screens shown on the plate. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Quiet actions under the main one, centred. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-6);
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+.aside {
+  color: var(--color-text-quiet);
+}
+
+/* On paper the recovery key is all that is wanted: no buttons, no tick box. */
+@media print {
+  .screenOnly {
+    display: none;
+  }
+}

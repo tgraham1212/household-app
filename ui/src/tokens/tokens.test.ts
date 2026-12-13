@@ -100,3 +100,17 @@ test("generated files match the token list", () => {
   expect(committed("../../public/favicon.svg"), "run `npm run tokens`").toBe(faviconSvg());
   expect(tokensCss()).toContain("--color-surface: oklch(0.165 0.014 165);");
 });
+
+test("field and button outlines reach 3 to 1", () => {
+  expect(contrastFindings(colors, pairings.outlines, MARK_MINIMUM)).toEqual([]);
+
+  // The mock-ups drew outlines in the table-rule colour, which falls short on both
+  // backgrounds. That measurement is why rule-control exists.
+  const asDrawn = contrastFindings(
+    withChange({ "rule-control": colors["rule-axis"] }),
+    pairings.outlines,
+    MARK_MINIMUM,
+  );
+  expect(asDrawn.length).toBe(2);
+  expect(asDrawn[0]).toMatch(/^rule-control on surface has a contrast ratio of \d\.\d\d to 1; it needs at least 3 to 1\.$/);
+});

@@ -15,6 +15,10 @@ from tools.checks import UI_SRC, relative
 
 TOKENS_DIR = "tokens"
 COMPONENT_DIRS = ("components", "charts")
+# Whole screens: each file named for a screen has an entry too. Other files in the
+# folder are parts the screens share.
+SCREENS_DIR = "screens"
+SCREEN_FILES = "*Screen.tsx"
 
 _HEX = re.compile(r"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b")
 _FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(")
@@ -71,10 +75,11 @@ def colour_findings(ui_src: Path = UI_SRC) -> list[str]:
 
 
 def catalogue_entry_findings(ui_src: Path = UI_SRC) -> list[str]:
-    """Components with no entry in the living style guide (requirement 7.14)."""
+    """Components and screens with no entry in the living style guide (requirement 7.14)."""
     findings = []
-    for folder in COMPONENT_DIRS:
-        for path in sorted((ui_src / folder).glob("*.tsx")):
+    parts = [(folder, "*.tsx") for folder in COMPONENT_DIRS] + [(SCREENS_DIR, SCREEN_FILES)]
+    for folder, pattern in parts:
+        for path in sorted((ui_src / folder).glob(pattern)):
             if path.name.endswith((".stories.tsx", ".test.tsx")):
                 continue
             entry = path.with_name(f"{path.stem}.stories.tsx")

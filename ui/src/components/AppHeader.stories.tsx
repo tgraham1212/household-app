@@ -35,6 +35,12 @@ export const SpendingYearGrid: Story = {
   },
 };
 
+/** While a profile is open the header offers Lock beside its name. */
+export const WithLock: Story = {
+  name: "with Lock",
+  args: { profile: "home", onLock: () => {} },
+};
+
 export const NoProfileOpen: Story = {
   name: "no profile open",
   args: { profile: null },

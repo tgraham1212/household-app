@@ -12,8 +12,9 @@ and changed in one place.
   icon's drawing), `tools/checks/style.py` (checks on the screen's files),
   `ui/.storybook/main.ts` and `ui/.storybook/preview.ts` (the living style guide's settings),
   `ui/src/tokens/Tokens.stories.tsx` (the tokens page), `ui/src/base.css` (page-wide
-  styles), the components in `ui/src/components/` and the charts in `ui/src/charts/` (both
-  listed below), `ui/src/fixtures/sample.ts` (the invented figures the guide shows)
+  styles), the components in `ui/src/components/`, the charts in `ui/src/charts/` and the
+  screens in `ui/src/screens/` (all listed below), `ui/src/fixtures/sample.ts` (the invented
+  figures the guide shows)
 - **Runs:** the colour rules run with the screen's tests (`npm --prefix ui test`); the file
   checks run with the engine's tests (`uv run pytest`); both run on every push, and the
   style guide is built on every push (`.github/workflows/ci.yml`)
@@ -85,12 +86,19 @@ token as a plain colour value from `tokenHex()` in `ui/src/tokens/hex.ts`.
 | Every colour is an OKLCH value a standard (sRGB) screen can show | 7.2 | `ui/src/tokens/tokens.test.ts` |
 | Text reaches 4.5:1 against every background it is used on | 7.3 | same |
 | Chart marks and focus rings reach 3:1 | 7.4 | same |
+| The outlines of fields and buttons reach 3:1 | 7.18 | same |
 | At most 8 category colours, in one fixed order | 7.5 | same |
 | Neighbouring category colours stay apart for colour-blind readers | 7.6 | same |
 
 The contrast rules know which colours are used together from the **pairings** list at the
 bottom of `ui/src/tokens/tokens.ts`. Using a colour on a new background means adding that
 combination to the list; the checks then cover it.
+
+Fields and buttons are outlined in `rule-control`. It is the same hue as the hairline rules
+(`rule-hair`, `rule-axis`) and lighter: those two are quiet on purpose and measure about 2.5:1
+against the page, short of the 3:1 an outline needs. A field holding a wrong value is
+outlined in the loss colour, and a message beside it carries a "!" mark, so the colour is
+never the only sign.
 
 Gains are teal and losses red-orange, not green and red, because that pair stays apart for
 the commonest form of colour blindness. A gain or loss always carries a sign as well.
@@ -130,11 +138,44 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour. | 7.7 |
 | `ui/src/components/Legend.tsx` | Names beside their colours, for charts. | 7.13 |
 | `ui/src/components/MonthStepper.tsx` | Previous and next buttons around a month's name. It reports the button pressed; it holds no data. | 7.12 |
+| `ui/src/components/Plate.tsx` | The centred layout of every screen shown before a profile is open: the icon, the app's name, a double rule, an optional heading, then the screen's content. Three widths: 360, 400 and 480 pixels. | 7.17 |
+| `ui/src/components/TextField.tsx` | A labelled field for text or a password, with an optional hint below it. Marked wrong, its outline takes the loss colour. The browser is told not to remember or suggest what is typed. | 7.18, 2.12 |
+| `ui/src/components/SelectField.tsx` | A labelled drop-down list. It shares its styles with `TextField` (`TextField.module.css`). | 7.18 |
+| `ui/src/components/Button.tsx` | A button in one of three kinds: main (filled, one per screen), plain (outlined) and link (underlined text). | 7.12, 7.18 |
+| `ui/src/components/Checkbox.tsx` | A tick box with its sentence beside it. | 7.18 |
+| `ui/src/components/Notice.tsx` | A message that something was refused: a "!" mark, what happened, and an optional second line such as how long to wait. Screen readers announce it when it appears. | 7.18 |
+| `ui/src/components/KeyGrid.tsx` | A recovery key as 8 groups of 4 characters in a grid 4 wide, closed by a double rule. | 8.7 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
 spending, where a rise is the bad direction, the screens that show spending will need the
 colours the other way round; that option is not built yet and belongs to the change that
 adds those screens.
+
+## Screens
+
+Whole screens live in `ui/src/screens/`. Each file named `...Screen.tsx` has an entry in the
+living style guide beside it, under **Screens**, showing the screen in its ordinary state and
+with each kind of wrong value; a screen with no entry fails `tests/test_visual_style.py`.
+The entries are given invented names and answers and never call the engine.
+
+| Screen | What it is |
+|---|---|
+| `ui/src/screens/SignInScreen.tsx` | Choose a profile and type its password. |
+| `ui/src/screens/LockedScreen.tsx` | The open profile was locked; type its password to carry on. |
+| `ui/src/screens/NewProfileScreen.tsx` | Name a new profile and type its password twice. |
+| `ui/src/screens/RecoveryKeyScreen.tsx` | The new recovery key, shown once, with Copy, Print and a tick box to confirm it was saved. |
+| `ui/src/screens/ResetPasswordScreen.tsx` | Set a new password with the recovery key or the Windows account. |
+
+They share `ui/src/screens/attempt.tsx` (what to show when a password is refused, and the
+countdown until the next try is allowed) and `ui/src/screens/screens.module.css` (the
+spacing of a form on the plate). All five are drawn on the `Plate` (requirement 7.17). What
+each screen asks the engine is described in `docs/profile-protection.md`.
+
+**Printing.** The recovery key screen can be printed. On paper the colour tokens are swapped
+for the system's own paper and ink colours (`Canvas` and `CanvasText`, in the print block of
+`ui/src/base.css`), so the key prints black on white, and the buttons and tick box are left
+off the page. These are colour names every browser supplies, not colours the app states, so
+the rule that screens state no colour of their own still holds.
 
 ### How to add a component
 
@@ -187,5 +228,5 @@ asks for a TradingView credit; its licence terms are to be confirmed in that cha
 
 Update this document in the same change as any edit to the files listed under **Code**
 above. The table of colour rules must match the requirements numbered 7.1 to 7.6 in the
-`visual-style` spec, and the component and chart tables must list every component in
-`ui/src/components/` and every chart in `ui/src/charts/`.
+`visual-style` spec, and the component, chart and screen tables must list every component in
+`ui/src/components/`, every chart in `ui/src/charts/` and every screen in `ui/src/screens/`.

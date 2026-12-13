@@ -79,3 +79,15 @@ def test_catalogue_check_names_a_component_without_an_entry(tmp_path):
     assert "Hidden.tsx has no entry" in findings[0]
     assert "Add Hidden.stories.tsx" in findings[0]
     assert "Trend.tsx has no entry" in findings[1]
+
+
+def test_catalogue_check_names_a_screen_without_an_entry(tmp_path):
+    (tmp_path / "screens").mkdir()
+    for name in ("SignInScreen.tsx", "SignInScreen.stories.tsx", "LockedScreen.tsx", "shared.tsx"):
+        (tmp_path / "screens" / name).write_text("export {};\n")
+
+    findings = style.catalogue_entry_findings(tmp_path)
+
+    # A part the screens share is not a screen and needs no entry of its own.
+    assert len(findings) == 1
+    assert "LockedScreen.tsx has no entry" in findings[0]

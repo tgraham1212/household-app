@@ -1,35 +1,358 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+// The app follows the engine's state (requirements 7.17, 8.3, 8.13, 8.14 and 9.8).
+// The engine is replaced by a stand-in data client.
 
-import App from "./App";
-import { getStatus } from "./api/client";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("./api/client");
+import App, { STATUS_EVERY_MS } from "./App";
+import * as client from "./api/client";
+import { Refusal, type ProfileList, type Status } from "./api/client";
+import { RECOVERY_KEY } from "./fixtures/sample";
+
+vi.mock("./api/client", async (original) => ({
+  ...(await original<typeof client>()),
+  getStatus: vi.fn(),
+  listProfiles: vi.fn(),
+  createProfile: vi.fn(),
+  signIn: vi.fn(),
+  lock: vi.fn(),
+  copyRecoveryKey: vi.fn(),
+  forgetRecoveryKey: vi.fn(),
+  setNewPassword: vi.fn(),
+}));
+
+const engine = vi.mocked(client);
+
+const SIGNED_OUT: Status = {
+  app: "Household",
+  version: "0.1.0",
+  profile: null,
+  locked: null,
+  recovery_key_waiting: false,
+  backup: null,
+};
+const MADE = { newest: "2026-12-13T10:15:00Z", missed: null };
+const OPEN: Status = { ...SIGNED_OUT, profile: "home", backup: MADE };
+const LOCKED: Status = { ...SIGNED_OUT, locked: "home" };
+const LIST: ProfileList = {
+  profiles: ["demo", "home"],
+  last_used: "home",
+  demo: { name: "demo", password: "household-demo" },
+};
+const WRONG = new Refusal(403, "That password does not open the home profile.", 8);
+
+beforeEach(() => {
+  engine.listProfiles.mockResolvedValue(LIST);
+});
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
-test("shows version and open profile", async () => {
-  vi.mocked(getStatus).mockResolvedValue({
-    app: "Household",
-    version: "0.1.0",
-    profile: "demo",
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function choose(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+/** Let answers from the stand-in engine arrive, and move the clock on. */
+async function pass(milliseconds = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
   });
+}
+
+test("shows version and open profile", async () => {
+  engine.getStatus.mockResolvedValue({ ...OPEN, profile: "demo" });
 
   render(<App />);
 
   expect(await screen.findByRole("heading", { name: "Household" })).toBeTruthy();
   expect(screen.getByText("0.1.0")).toBeTruthy();
   expect(screen.getByText("demo")).toBeTruthy();
+  expect(screen.getByText("demo profile, read-only")).toBeTruthy();
 });
 
 test("says the engine is not running when it does not answer", async () => {
-  vi.mocked(getStatus).mockRejectedValue(new Error("timed out"));
+  engine.getStatus.mockRejectedValue(new Error("timed out"));
 
   render(<App />);
 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("The engine is not running.");
+});
+
+test("asks for the password before showing anything of a profile", async () => {
+  engine.getStatus.mockResolvedValue(SIGNED_OUT);
+  engine.signIn.mockResolvedValue(OPEN);
+
+  render(<App />);
+
+  // The profile used last is offered first; nothing of any profile is shown.
+  const profiles = (await screen.findByLabelText("Profile")) as HTMLSelectElement;
+  expect(profiles.value).toBe("home");
+  expect(screen.queryByText("0.1.0")).toBeNull();
+
+  type("Password", "an invented phrase");
+  choose("Sign in");
+
+  expect(await screen.findByText("home profile, read-only")).toBeTruthy();
+  expect(engine.signIn.mock.calls).toEqual([["home", "an invented phrase"]]);
+});
+
+test("a wrong password is refused in one sentence, with the wait counting down", async () => {
+  vi.useFakeTimers();
+  engine.getStatus.mockResolvedValue(SIGNED_OUT);
+  engine.signIn.mockRejectedValueOnce(WRONG).mockResolvedValue(OPEN);
+  render(<App />);
+  await pass();
+
+  type("Password", "not the password");
+  choose("Sign in");
+  await pass();
+
+  const notice = screen.getByRole("alert");
+  expect(notice.textContent).toContain("That password does not open the home profile.");
+  expect(notice.textContent).toContain("You can try again in 8 seconds.");
+  const password = screen.getByLabelText("Password") as HTMLInputElement;
+  expect(password.value, "the refused password is not left in the field").toBe("");
+  expect(password.getAttribute("aria-invalid")).toBe("true");
+  const button = screen.getByRole("button", { name: "Try again in 8 s" }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+
+  // The wait counts down, and nothing is sent to the engine while it runs.
+  await pass(3000);
+  expect(screen.getByRole("alert").textContent).toContain("You can try again in 5 seconds.");
+  fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+  await pass(4000);
+  expect(screen.getByRole("alert").textContent).toContain("You can try again in 1 second.");
+  expect(engine.signIn).toHaveBeenCalledTimes(1);
+
+  // When it is over the button is offered again, and the right password opens the profile.
+  await pass(1000);
+  expect(screen.getByRole("alert").textContent).toBe("!That password does not open the home profile.");
+  type("Password", "an invented phrase");
+  choose("Sign in");
+  await pass();
+  expect(screen.getByText("home profile, read-only")).toBeTruthy();
+});
+
+test("a password offered during a wait is reported as not tried", async () => {
+  engine.getStatus.mockResolvedValue(SIGNED_OUT);
+  engine.signIn.mockRejectedValue(new Refusal(429, "Wait 31 seconds before trying another password for home.", 31));
+  render(<App />);
+  await screen.findByLabelText("Profile");
+
+  type("Password", "an invented phrase");
+  choose("Sign in");
+
+  const notice = await screen.findByRole("alert");
+  expect(notice.textContent).toContain("That password was not tried.");
+  expect(notice.textContent).toContain("You can try again in 31 seconds.");
+});
+
+test("states the demo password when the demo profile is chosen", async () => {
+  engine.getStatus.mockResolvedValue(SIGNED_OUT);
+  render(<App />);
+  const profiles = await screen.findByLabelText("Profile");
+  expect(screen.queryByText(/household-demo/)).toBeNull();
+
+  fireEvent.change(profiles, { target: { value: "demo" } });
+
+  const hint = screen.getByText("The demo password is household-demo");
+  expect(screen.getByLabelText("Password").getAttribute("aria-describedby")).toBe(hint.id);
+});
+
+test("shows the locked screen once the engine has closed the profile", async () => {
+  vi.useFakeTimers();
+  engine.getStatus.mockResolvedValue(OPEN);
+  engine.signIn.mockResolvedValue(OPEN);
+  render(<App />);
+  await pass();
+  expect(screen.getByText("home profile, read-only")).toBeTruthy();
+  expect(screen.getByText("0.1.0")).toBeTruthy();
+
+  // Windows locked, so the engine closed the profile. The screen was not told;
+  // it finds out the next time it asks.
+  engine.getStatus.mockResolvedValue(LOCKED);
+  await pass(STATUS_EVERY_MS);
+
+  expect(STATUS_EVERY_MS).toBeLessThanOrEqual(5000);
+  expect(screen.getByRole("heading", { name: "home is locked" })).toBeTruthy();
+  expect(screen.queryByText("0.1.0"), "none of the profile's screen is left").toBeNull();
+  expect(screen.queryByText("home profile, read-only")).toBeNull();
+  expect(screen.queryByRole("banner")).toBeNull();
+
+  // The right password on the locked screen shows the profile again.
+  type("Password", "an invented phrase");
+  choose("Unlock");
+  await pass();
+  expect(engine.signIn.mock.calls).toEqual([["home", "an invented phrase"]]);
+  expect(screen.getByText("home profile, read-only")).toBeTruthy();
+});
+
+test("stops asking the engine once no profile is open", async () => {
+  vi.useFakeTimers();
+  engine.getStatus.mockResolvedValue(LOCKED);
+  render(<App />);
+  await pass();
+  expect(engine.getStatus).toHaveBeenCalledTimes(1);
+
+  await pass(STATUS_EVERY_MS * 5);
+
+  expect(engine.getStatus).toHaveBeenCalledTimes(1);
+});
+
+test("Lock in the header closes the profile and shows the locked screen", async () => {
+  engine.getStatus.mockResolvedValue(OPEN);
+  engine.lock.mockResolvedValue(LOCKED);
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Lock" }));
+
+  expect(await screen.findByRole("heading", { name: "home is locked" })).toBeTruthy();
+  expect(engine.lock).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("0.1.0")).toBeNull();
+});
+
+test("a new profile's recovery key is shown once, and Continue waits for the tick box", async () => {
+  engine.getStatus.mockResolvedValue(SIGNED_OUT);
+  engine.createProfile.mockImplementation(async () => {
+    engine.getStatus.mockResolvedValue({ ...OPEN, recovery_key_waiting: true });
+    return { name: "home", recovery_key: RECOVERY_KEY };
+  });
+  engine.forgetRecoveryKey.mockImplementation(async () => {
+    engine.getStatus.mockResolvedValue(OPEN);
+  });
+  engine.copyRecoveryKey.mockResolvedValue();
+  render(<App />);
+  await screen.findByLabelText("Profile");
+
+  choose("New profile");
+  type("Name", "home");
+  type("Password", "an invented phrase");
+  type("Password again", "an invented phrase");
+  choose("Create profile");
+
+  const key = await screen.findByRole("group", { name: "Recovery key, 8 groups of 4" });
+  expect(key.textContent).toBe(RECOVERY_KEY.replaceAll("-", ""));
+  expect(engine.createProfile.mock.calls).toEqual([["home", "an invented phrase"]]);
+  expect(screen.queryByRole("banner"), "the profile's own screen waits for Continue").toBeNull();
+
+  // Copy asks the engine; the screen puts nothing on the clipboard itself.
+  choose("Copy");
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  expect(engine.copyRecoveryKey).toHaveBeenCalledTimes(1);
+
+  const proceed = screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
+  expect(proceed.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "I have saved this key. It will not be shown again." }));
+  expect(proceed.disabled).toBe(false);
+  fireEvent.click(proceed);
+
+  expect(await screen.findByText("home profile, read-only")).toBeTruthy();
+  expect(engine.forgetRecoveryKey).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("K7QD")).toBeNull();
+});
+
+test("a forgotten password is reset with the recovery key", async () => {
+  engine.getStatus.mockResolvedValue(LOCKED);
+  engine.setNewPassword.mockResolvedValue(OPEN);
+  render(<App />);
+  await screen.findByRole("heading", { name: "home is locked" });
+
+  choose("Forgot the password?");
+  expect(screen.getByRole("heading", { name: "Reset the password for home" })).toBeTruthy();
+  type("Recovery key", RECOVERY_KEY);
+  type("New password", "another invented phrase");
+  type("New password again", "another invented phrase");
+  choose("Set new password");
+
+  expect(await screen.findByText("home profile, read-only")).toBeTruthy();
+  expect(engine.setNewPassword.mock.calls).toEqual([
+    ["home", "another invented phrase", { recoveryKey: RECOVERY_KEY }],
+  ]);
+});
+
+test("every screen shown without an open profile uses the plate", async () => {
+  engine.getStatus.mockResolvedValue(LOCKED);
+  engine.createProfile.mockImplementation(async () => {
+    engine.getStatus.mockResolvedValue({ ...OPEN, recovery_key_waiting: true });
+    return { name: "second", recovery_key: RECOVERY_KEY };
+  });
+  render(<App />);
+  await screen.findByRole("heading", { name: "home is locked" });
+
+  // The icon and the app's name come first, centred above the screen's own
+  // heading and fields, and there is no app header.
+  const seen: string[] = [];
+  const onThePlate = (step: string) => {
+    const main = screen.getByRole("main");
+    const first = Array.from(main.querySelectorAll("svg, h1, h2, label, input, select, button")).map(
+      (part) => part.tagName.toLowerCase(),
+    );
+    expect(first.slice(0, 2), step).toEqual(["svg", "h1"]);
+    expect(within(main).getByRole("heading", { level: 1 }).textContent, step).toBe("Household");
+    expect(screen.queryByRole("banner"), step).toBeNull();
+    // No panel and no note explains the step: a rule is stated under its field.
+    expect(main.querySelector("section"), step).toBeNull();
+    seen.push(step);
+  };
+
+  onThePlate("locked");
+  choose("Forgot the password?");
+  onThePlate("reset password");
+  expect(screen.getByText("At least 12 characters.")).toBeTruthy();
+  choose("Back to sign in");
+  choose("Switch profile");
+  expect(screen.getByLabelText("Profile")).toBeTruthy();
+  onThePlate("sign in");
+  choose("New profile");
+  onThePlate("new profile");
+  expect(screen.getByText("Letters, digits, hyphen and underscore.")).toBeTruthy();
+  expect(screen.getByText("At least 12 characters.")).toBeTruthy();
+  type("Name", "second");
+  type("Password", "an invented phrase");
+  type("Password again", "an invented phrase");
+  choose("Create profile");
+  await screen.findByRole("group", { name: "Recovery key, 8 groups of 4" });
+  onThePlate("recovery key");
+
+  expect(seen).toEqual(["locked", "reset password", "sign in", "new profile", "recovery key"]);
+});
+
+test("shows when the last backup was made or why it was missed", async () => {
+  const backupOf = () => {
+    const names = screen.getAllByRole("term").map((term) => term.textContent);
+    return screen.getAllByRole("definition")[names.indexOf("Backup")].textContent;
+  };
+
+  // The copy was made, or was already current: its date and time, as this PC shows them.
+  engine.getStatus.mockResolvedValue(OPEN);
+  render(<App />);
+  await screen.findByText("home profile, read-only");
+  const when = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" }).format(
+    new Date("2026-12-13T10:15:00Z"),
+  );
+  expect(backupOf()).toBe(`Newest copy made ${when}`);
+  expect(when).toContain("2026");
+  cleanup();
+
+  // The folder could not be reached: the screen says so and names the folder.
+  const missed = "The backup was not made: the folder D:\\Household backups could not be reached.";
+  engine.getStatus.mockResolvedValue({ ...OPEN, backup: { newest: null, missed } });
+  render(<App />);
+  await screen.findByText("home profile, read-only");
+  expect(backupOf()).toBe(missed);
+  cleanup();
+
+  // No backup folder has been set.
+  engine.getStatus.mockResolvedValue({ ...OPEN, backup: { newest: null, missed: "No backup folder is set." } });
+  render(<App />);
+  await screen.findByText("home profile, read-only");
+  expect(backupOf()).toBe("No backup folder is set.");
 });
