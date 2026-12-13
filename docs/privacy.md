@@ -17,7 +17,7 @@ so one mistake is not enough.
 | # | Safeguard | What it stops | Requirement |
 |---|---|---|---|
 | 1 | Data lives in `%APPDATA%\HouseholdApp\`, outside the project folder | Version control can only publish files inside the project folder, so it never sees a profile. The app refuses to start if the data folder is set to somewhere inside the project. | 2.1 |
-| 2 | `.gitignore` lists database, statement and export file types | A bank statement or database copied into the project folder by hand is ignored. | 2.2 |
+| 2 | `.gitignore` lists profile, database, statement and export file types | A profile file (`*.household`), a bank statement or a database copied into the project folder by hand is ignored. | 2.2 |
 | 3 | A secret scan (gitleaks) runs before every commit | A pasted token or key is caught before it is recorded, on your PC. | 2.3 |
 | 4 | The same scan runs on GitHub over the full history on every push | Catches a secret if the scan on the PC was skipped. | 2.7 |
 | 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |

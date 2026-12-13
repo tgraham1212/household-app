@@ -12,6 +12,8 @@ from household.profiles import ProfileStore
 from tools.checks import ENGINE, ROOT, read_only
 
 DATA_FILE_NAMES = [
+    "home.household",
+    "home.household.tmp",
     "home.db",
     "home.db-journal",
     "home.sqlite",

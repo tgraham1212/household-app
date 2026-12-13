@@ -31,7 +31,7 @@ measured, on the owner's PC:
 
 | Checked | Result |
 |---|---|
-| Argon2id, 256 MiB of memory, 3 passes, 4 lanes | 235 ms per password |
+| Argon2id, 256 MiB of memory, 3 passes, 4 lanes | 235 ms per password (measured again inside the project in task 1.2: 276 to 362 ms over five runs, with one run of 625 ms) |
 | Argon2id, 19 MiB, 2 passes, 1 lane | 29 ms |
 | Sign-in (check, decrypt, load) on the demo profile | 39 to 47 ms plus the password cost |
 | A wrong password; one changed bit in the data, in either lock, in the header | each noticed and refused |
@@ -102,6 +102,7 @@ A profile is the file `<name>.household` in the profiles folder.
  bytes 10-13    length of the header, N
  next N bytes   the header: readable text (JSON) holding the profile's random id,
                 the three locks (Decision 3) and their settings
+ next 32 bytes  a SHA-256 check of every byte before it (added while building; see below)
  next 12 bytes  a random value used once (a "nonce"), new at every save
  the rest       the SQLite database, encrypted with AES-256-GCM under the data key
 ```
@@ -109,6 +110,14 @@ A profile is the file `<name>.household` in the profiles folder.
 Everything before the encrypted part is fed into the encryption as "associated data".
 AES-GCM then refuses to decrypt if a single bit of the header, the nonce or the data has
 changed. That one mechanism delivers requirement 8.2 for every part of the file.
+
+*Added while building (task 2.1):* the 32-byte check after the header. The associated data
+can only be checked once the data key is in hand, and the data key comes out of a lock. A
+bit flipped on disk inside the password's own lock therefore looked like a wrong password,
+not like damage, which requirement 8.2's second scenario does not allow. The check is not a
+secret and adds no security (someone altering the file on purpose can work it out again,
+and is then caught by the associated data or simply cannot open the lock); it lets ordinary
+damage to the header be reported as damage before any password is tried.
 
 Rules that go with the format:
 

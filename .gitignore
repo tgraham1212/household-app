@@ -1,5 +1,8 @@
 # --- Personal data: never commit (requirement 2.2) -------------------------
-# Profile databases
+# Profiles (encrypted files) and their copies
+*.household
+*.household.tmp
+# Databases
 *.db
 *.db-journal
 *.db-wal

@@ -37,6 +37,13 @@ code = [
     "tools/seed_demo.py",
 ]
 
+[docs."profile-protection.md"]
+code = [
+    "engine/household/protection/__init__.py",
+    "engine/household/protection/format.py",
+    "engine/household/protection/locks.py",
+]
+
 [docs."local-api.md"]
 code = [
     "engine/household/api/__init__.py",
