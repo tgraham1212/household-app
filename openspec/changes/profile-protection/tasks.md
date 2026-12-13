@@ -60,7 +60,7 @@
 - [x] 7.2 Write `engine/household/protection/pc_lock.py` per that choice, with `tests/test_pc_lock.py::test_profile_closes_when_windows_says_locked_or_asleep`, which delivers each notice to the listener; verify it passes
 - [x] 7.3 Start the listener with the engine and connect it to the sign-in state; add a test that the status reports `locked` within 5 seconds of a notice, and a test that 60 minutes on the engine's clock with no notice leaves the profile open; verify they pass
 - [x] 7.4 Add "Locking" to `docs/profile-protection.md` (what triggers it, what does not, the modern-standby limit) and the demonstration row "App locks with the PC" (requirement 8.12) to `docs/inspection-checklist.md`; verify `uv run pytest tests/test_requirements.py tests/test_feature_docs.py` reports nothing about them
-- [ ] 7.5 Demonstrate with the owner, in the built window with the demo profile open: Windows+L and unlock, then Sleep from the Start menu and wake. Confirm the app shows the locked screen each time and opens again with the password; record the date and result in the row from 7.4 **Lock half done 2026-12-13 (passed); sleep and wake still to be shown.**
+- [x] 7.5 Demonstrate with the owner, in the built window with the demo profile open: Windows+L and unlock, then Sleep from the Start menu and wake. Confirm the app shows the locked screen each time and opens again with the password; record the date and result in the row from 7.4 **Done 2026-12-13: locked on Windows+L and on Sleep; both passed.**
 
 ## 8. The Windows-account reset
 
@@ -94,4 +94,5 @@
 - When archiving, replace the sentence in `openspec/config.yaml` and `docs/privacy.md` that makes real data wait for this change with the standing rule: real data lives only in protected profiles, and development, tests and screenshots use the demo profile only.
 - After merging, the owner runs `uv sync`, `npm --prefix ui run build` and `npm --prefix window run build` once on `main`.
 - Next change on the roadmap: the first import of real data, which adds its imports to the operations that take a safety copy first (requirement 9.4).
+- Asked for by the owner (2026-12-13): a way to delete a profile from the profile screen. Today a profile can only be deleted by a script.
 - Later changes noted in the design: a command that writes a profile out as a plain database; a second backup folder outside the PC's case; reaching the app from other devices.
