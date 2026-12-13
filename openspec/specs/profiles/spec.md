@@ -51,7 +51,7 @@ The app SHALL open the profile the owner selects and serve data from that profil
 - **THEN** the request is refused with a message and the open profile stays the same
 
 ### Requirement: 3.4 Each profile is one file
-The app SHALL keep all of a profile's data in one database file named after the profile.
+The app SHALL keep all of a profile's data in one file named after the profile.
 
 **Rationale:** One file per profile makes a profile easy to back up, move or delete as a unit.
 **Traces to:** 3
@@ -59,7 +59,11 @@ The app SHALL keep all of a profile's data in one database file named after the 
 
 #### Scenario: A profile is created and closed
 - **WHEN** the profile `home` is created and the app is closed
-- **THEN** the profiles folder holds exactly 1 file for it, named `home.db`
+- **THEN** the profiles folder holds exactly 1 file for it, named `home.household`
+
+#### Scenario: A file from before profiles were encrypted is present
+- **WHEN** the profiles folder holds a file named `old.db` from an earlier version
+- **THEN** the list of profiles leaves it out, and the `household profile list` command names it as an unprotected file that was not opened
 
 ### Requirement: 3.5 The demo profile is synthetic and repeatable
 The app SHALL build the `demo` profile from generated data that is identical on every run with the same seed number.
