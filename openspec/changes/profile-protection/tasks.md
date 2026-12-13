@@ -60,7 +60,7 @@
 - [x] 7.2 Write `engine/household/protection/pc_lock.py` per that choice, with `tests/test_pc_lock.py::test_profile_closes_when_windows_says_locked_or_asleep`, which delivers each notice to the listener; verify it passes
 - [x] 7.3 Start the listener with the engine and connect it to the sign-in state; add a test that the status reports `locked` within 5 seconds of a notice, and a test that 60 minutes on the engine's clock with no notice leaves the profile open; verify they pass
 - [x] 7.4 Add "Locking" to `docs/profile-protection.md` (what triggers it, what does not, the modern-standby limit) and the demonstration row "App locks with the PC" (requirement 8.12) to `docs/inspection-checklist.md`; verify `uv run pytest tests/test_requirements.py tests/test_feature_docs.py` reports nothing about them
-- [ ] 7.5 Demonstrate with the owner, in the built window with the demo profile open: Windows+L and unlock, then Sleep from the Start menu and wake. Confirm the app shows the locked screen each time and opens again with the password; record the date and result in the row from 7.4 **Lock half done 2026-12-13 (passed); sleep and wake still to be shown.**
+- [x] 7.5 Demonstrate with the owner, in the built window with the demo profile open: Windows+L and unlock, then Sleep from the Start menu and wake. Confirm the app shows the locked screen each time and opens again with the password; record the date and result in the row from 7.4 **Done 2026-12-13: locked on Windows+L and on Sleep; both passed.**
 
 ## 8. The Windows-account reset
 
@@ -86,7 +86,7 @@
 - [x] 10.2 Run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `npm --prefix window run build`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
 - [x] 10.3 Confirm the change's boundaries: no file in the change holds a path, name, address or password personal to the owner; `git status` lists no profile, copy or build output; the owner's own data folder holds the same files before and after the test run; Credential Manager and the clipboard are as the tests found them; verify by the four outputs
 - [x] 10.4 Run `openspec validate profile-protection --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
-- [ ] 10.5 Walk through the set-up with the owner on the branch's build: start from the Start menu, sign in to the demo profile, create a profile with a password only the owner sees, store its recovery key, set the backup folder on D:, lock and unlock. Then practise a restore on a throwaway profile made for the purpose: change it, restore the earlier backup copy, open it, delete it. Add the row "Backup and restore practised" to `docs/inspection-checklist.md` with the date and result; verify the row is present and CI is still green after the push
+- [x] 10.5 Walk through the set-up with the owner on the branch's build: start from the Start menu, sign in to the demo profile, create a profile with a password only the owner sees, store its recovery key, set the backup folder on D:, lock and unlock. Then practise a restore on a throwaway profile made for the purpose: change it, restore the earlier backup copy, open it, delete it. Add the row "Backup and restore practised" to `docs/inspection-checklist.md` with the date and result; verify the row is present and CI is still green after the push
 
 ## Workflow follow-up
 
@@ -94,4 +94,5 @@
 - When archiving, replace the sentence in `openspec/config.yaml` and `docs/privacy.md` that makes real data wait for this change with the standing rule: real data lives only in protected profiles, and development, tests and screenshots use the demo profile only.
 - After merging, the owner runs `uv sync`, `npm --prefix ui run build` and `npm --prefix window run build` once on `main`.
 - Next change on the roadmap: the first import of real data, which adds its imports to the operations that take a safety copy first (requirement 9.4).
+- Asked for by the owner (2026-12-13): a way to delete a profile from the profile screen. Today a profile can only be deleted by a script.
 - Later changes noted in the design: a command that writes a profile out as a plain database; a second backup folder outside the PC's case; reaching the app from other devices.
