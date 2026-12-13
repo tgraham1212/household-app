@@ -210,8 +210,7 @@ The app SHALL carry out a Windows-account reset only after Windows has confirmed
 
 **Rationale:** Without it, anyone at the unlocked PC could reset the password from the sign-in screen.
 **Traces to:** 8
-**Verified by:** Gap: a demonstration with the owner of the chosen prompt (task 8.6).
-**TBR:** The demonstration "Windows confirms a reset"; target 2026-12-31.
+**Verified by:** Demonstration: on a throwaway profile, a Windows-account reset with the prompt answered, and one with it cancelled ("Windows confirms a reset").
 
 #### Scenario: Windows confirms the person
 - **WHEN** a reset through the Windows account is asked for and the person satisfies Windows' prompt
