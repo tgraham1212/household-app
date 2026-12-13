@@ -12,10 +12,12 @@ import pytest
 from fastapi.testclient import TestClient
 from household import demo, launcher
 from household.api import create_app, session
+from protection_tools import PASSWORD, WRONG_PASSWORD, make_profile, sign_in
 
 from tools.checks import DOCS, ui
 
 LOCAL_RECORD_PATHS = ("/api/profiles", "/api/categories", "/api/settings")
+KEY_FORM = re.compile(r"([A-Z2-7]{4}-){7}[A-Z2-7]{4}")
 
 
 def _client(app) -> TestClient:
@@ -26,43 +28,64 @@ def _enter(client: TestClient, key: str):
     return client.get("/enter", params={"key": key})
 
 
-@pytest.fixture
-def client(data_dir):
-    """A client that has come in through /enter, as the window does."""
-    app = create_app()
-    entered = _client(app)
-    assert _enter(entered, app.state.session.start_key).status_code == 303
-    return entered
-
-
 def test_status_reports_version_and_profile(client, store):
+    # Before anyone has signed in: the version, and no profile named.
     assert client.get("/api/status").json() == {
         "app": "Household",
         "version": household.__version__,
         "profile": None,
+        "locked": None,
+        "recovery_key_waiting": False,
+        "backup": None,
     }
 
+    # With the demo profile open.
     demo.build(store)
-    store.switch("demo")
+    assert sign_in(client, "demo", demo.DEMO_PASSWORD).status_code == 200
     status = client.get("/api/status").json()
     assert status["profile"] == "demo"
+    assert status["locked"] is None
     assert status["version"] == household.__version__
+
+    # After `home` was open and has been locked: no open profile, and `home` named as locked.
+    make_profile(store, "home")
+    assert sign_in(client, "home").status_code == 200
+    assert client.delete("/api/profiles/open").status_code == 200
+    status = client.get("/api/status").json()
+    assert status["version"] == household.__version__
+    assert status["profile"] is None
+    assert status["locked"] == "home"
 
 
 def test_profiles_can_be_listed_created_and_opened(client):
-    assert client.get("/api/profiles").json() == {"profiles": [], "open": None}
+    hint = {"name": "demo", "password": "household-demo"}
+    assert client.get("/api/profiles").json() == {"profiles": [], "last_used": None, "demo": hint}
 
-    created = client.post("/api/profiles", json={"name": "home"})
+    created = client.post("/api/profiles", json={"name": "home", "password": PASSWORD})
     assert created.status_code == 201
-    assert created.json() == {"profiles": ["home"], "open": None}
+    assert created.json()["name"] == "home"
+    assert KEY_FORM.fullmatch(created.json()["recovery_key"])
+    assert client.get("/api/status").json()["profile"] == "home", "a new profile is open"
+    assert client.get("/api/profiles").json() == {
+        "profiles": ["home"],
+        "last_used": "home",
+        "demo": hint,
+    }
 
-    assert client.put("/api/profiles/open", json={"name": "home"}).json()["open"] == "home"
+    assert client.delete("/api/profiles/open").json()["locked"] == "home"
+    assert sign_in(client, "home").json()["profile"] == "home"
+
+    taken = client.post("/api/profiles", json={"name": "home", "password": PASSWORD})
+    assert taken.status_code == 409
+    bad_name = client.post("/api/profiles", json={"name": "..\\other", "password": PASSWORD})
+    assert bad_name.status_code == 400
+    assert sign_in(client, "missing").status_code == 404
     assert client.get("/api/status").json()["profile"] == "home"
 
-    assert client.post("/api/profiles", json={"name": "home"}).status_code == 409
-    assert client.post("/api/profiles", json={"name": "..\\other"}).status_code == 400
-    assert client.put("/api/profiles/open", json={"name": "missing"}).status_code == 404
-    assert client.get("/api/status").json()["profile"] == "home"
+    # Each refusal is a short message in plain words, with its code.
+    assert taken.json() == {"detail": "A profile named 'home' already exists."}
+    assert sign_in(client, "home", WRONG_PASSWORD).status_code == 403
+    assert client.get("/api/status").json()["locked"] == "home"
 
 
 def test_requests_for_another_host_name_are_refused(data_dir):
@@ -91,10 +114,15 @@ def test_requests_without_the_session_key_are_refused(data_dir, store, tmp_path,
         ("GET", "/api/profiles"),
         ("POST", "/api/profiles"),
         ("PUT", "/api/profiles/open"),
+        ("DELETE", "/api/profiles/open"),
+        ("POST", "/api/profiles/open/recovery-key/copy"),
+        ("DELETE", "/api/profiles/open/recovery-key"),
+        ("POST", "/api/profiles/home/password"),
         ("GET", "/"),
         ("GET", "/index.html"),
     ]:
-        refused = stranger.request(method, path, json={"name": "home"})
+        body = {"name": "home", "password": PASSWORD, "new_password": PASSWORD}
+        refused = stranger.request(method, path, json=body)
         assert refused.status_code == 401, f"{method} {path}"
         assert refused.text == session.REFUSAL
         assert household.__version__ not in refused.text
@@ -210,28 +238,6 @@ def test_pages_carry_a_content_security_policy(client, tmp_path, monkeypatch):
 
 
 # -- requirement 5.9, the launcher's side ---------------------------------------
-
-
-@pytest.fixture
-def started(data_dir, monkeypatch):
-    """Run launcher.start without serving: record the server, the browser and the timer."""
-    seen = {"opened": []}
-
-    def run(server):
-        seen["start_key"] = server.config.app.state.session.start_key
-
-    class Timer:
-        def __init__(self, delay, function, args=()):
-            self.function, self.args = function, args
-
-        def start(self):
-            self.function(*self.args)
-
-    monkeypatch.setattr(launcher.uvicorn.Server, "run", run)
-    monkeypatch.setattr(launcher.threading, "Timer", Timer)
-    monkeypatch.setattr(launcher.webbrowser, "open", seen["opened"].append)
-    monkeypatch.delenv(launcher.START_KEY_SETTING, raising=False)
-    return seen
 
 
 def test_launcher_opens_the_browser_with_a_key_it_made(started, capsys):

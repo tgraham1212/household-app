@@ -2,6 +2,7 @@
 
 Requirement 5.16: the page in the window is granted no access to this PC.
 Requirement 2.9: the window program's own code connects to this PC only.
+Requirement 2.12: the browser part is told to keep nothing typed into a form.
 
 The checks read the window program's settings, its source and a committed
 list of the packages built into it. They need neither Rust nor a build.
@@ -123,6 +124,15 @@ _PAGE_ACCESS_WORDS = {
     "InlinedPlugin": "declares functions that pages can be allowed to call",
     "open_devtools": "opens the browser part's developer tools",
 }
+# The browser part's two memories of forms, by the names of the settings that
+# switch them, and the one file and function that switch them off.
+FORM_MEMORIES = {
+    "SetIsPasswordAutosaveEnabled": "saved passwords",
+    "SetIsGeneralAutofillEnabled": "autofill",
+}
+FORMS_FILE = "forms.rs"
+FORMS_CALL = "forms::remember_nothing("
+_KEEPS_NOTHING = "The browser part keeps nothing that is typed (requirement 2.12)."
 _NO_GRANTS = "The window program grants pages nothing (requirement 5.16)."
 _THIS_PC_ONLY = "The window program's own code connects to this PC only (requirement 2.9)."
 
@@ -370,6 +380,43 @@ def scan_addresses(src_tauri: Path = SRC_TAURI) -> list[str]:
     return findings
 
 
+def scan_form_memory(src_tauri: Path = SRC_TAURI) -> list[str]:
+    """Findings when the browser part's memories of forms are not switched off."""
+    findings = []
+    switched_off: set[str] = set()
+    called = False
+    for path in _source_files(src_tauri):
+        lines, _ = _program_lines(path)
+        for number, line in lines:
+            if line.lstrip().startswith("//"):
+                continue
+            called = called or (path.name == "main.rs" and FORMS_CALL in line)
+            for setting, memory in FORM_MEMORIES.items():
+                if setting not in line:
+                    continue
+                if f"{setting}(false)" in line and path.name == FORMS_FILE:
+                    switched_off.add(setting)
+                else:
+                    findings.append(
+                        f"{relative(path)}:{number}: sets {setting} to something other than "
+                        f"false, or outside src/{FORMS_FILE}; {memory} must stay off. "
+                        f"{_KEEPS_NOTHING}"
+                    )
+    forms = src_tauri / "src" / FORMS_FILE
+    for setting, memory in FORM_MEMORIES.items():
+        if setting not in switched_off:
+            findings.append(
+                f"{relative(forms)}: does not switch off {memory} with {setting}(false). "
+                f"{_KEEPS_NOTHING}"
+            )
+    if not called:
+        findings.append(
+            f"{relative(src_tauri / 'src' / 'main.rs')}: does not call {FORMS_CALL}...) before "
+            f"the window is shown. {_KEEPS_NOTHING}"
+        )
+    return findings
+
+
 # -- the committed package list ------------------------------------------------
 
 
@@ -429,6 +476,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         print(f"Wrote {write_package_list()} packages to window/{PACKAGE_LIST}.")
     else:
-        found = scan_page_access() + scan_packages() + scan_addresses()
+        found = scan_page_access() + scan_packages() + scan_addresses() + scan_form_memory()
         print("\n".join(found) or "The window program meets its rules.")
         sys.exit(1 if found else 0)

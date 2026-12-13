@@ -32,6 +32,8 @@ export interface AppHeaderProps {
   currentView?: string;
   /** Called when a section or view is chosen. */
   onNavigate?: (sectionId: string, viewId?: string) => void;
+  /** Called when Lock is chosen. Lock is offered while a profile is open (requirement 8.14). */
+  onLock?: () => void;
   /** Controls shown at the right of the views row, such as a month stepper. */
   controls?: ReactNode;
 }
@@ -43,6 +45,7 @@ export function AppHeader({
   currentSection,
   currentView,
   onNavigate,
+  onLock,
   controls,
 }: AppHeaderProps) {
   const section = sections.find((candidate) => candidate.id === currentSection);
@@ -78,9 +81,16 @@ export function AppHeader({
             </nav>
           )}
         </div>
-        <span className={styles.profile}>
-          {profile === null ? "no profile open" : `${profile} profile`}, read-only
-        </span>
+        <div className={styles.right}>
+          <span className={styles.profile}>
+            {profile === null ? "no profile open" : `${profile} profile`}, read-only
+          </span>
+          {profile !== null && onLock && (
+            <button type="button" className={styles.lock} onClick={onLock}>
+              Lock
+            </button>
+          )}
+        </div>
       </div>
 
       {(views.length > 0 || controls) && (

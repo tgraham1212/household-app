@@ -115,3 +115,10 @@ export const projection = monthLabels(2026, 11, 6).map((label, step) => {
   const spread = Math.round(304000 * Math.sqrt(step + 1));
   return { label, middle, low: middle - spread, high: middle + spread };
 });
+
+// Invented values for the sign-in screens. The key is not a real recovery key:
+// it opens nothing, and it uses characters a real key never does. It is written as
+// its 8 groups so the secret scan does not take it for a real one.
+export const profileNames = ["home", "demo", "parents"];
+export const DEMO_HINT = { name: "demo", password: "household-demo" };
+export const RECOVERY_KEY = ["K7QD", "2MXR", "9TFA", "HW4C", "B6NP", "E3YZ", "J8LU", "5VGS"].join("-");

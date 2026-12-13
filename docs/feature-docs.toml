@@ -14,6 +14,7 @@ code = [
     ".pre-commit-config.yaml",
     "tools/hooks/no_push_to_main.py",
     "engine/household/config.py",
+    "engine/household/backup.py",
     "engine/household/secrets.py",
     "engine/household/allowed_hosts.py",
     "engine/household/api/session.py",
@@ -37,9 +38,33 @@ code = [
     "tools/seed_demo.py",
 ]
 
+[docs."profile-protection.md"]
+code = [
+    "engine/household/protection/__init__.py",
+    "engine/household/protection/format.py",
+    "engine/household/protection/locks.py",
+    "engine/household/protection/opened.py",
+    "engine/household/protection/saving.py",
+    "engine/household/protection/guard.py",
+    "engine/household/protection/signin.py",
+    "engine/household/protection/attempts.py",
+    "engine/household/protection/clipboard.py",
+    "engine/household/protection/pc_lock.py",
+    "engine/household/protection/windows_confirm.py",
+    "tools/checks/protection.py",
+    "tools/make_format_fixture.py",
+]
+
+[docs."backups.md"]
+code = [
+    "engine/household/backup.py",
+    "engine/household/launcher.py",
+]
+
 [docs."local-api.md"]
 code = [
     "engine/household/api/__init__.py",
+    "engine/household/protection/signin.py",
     "engine/household/api/session.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",
@@ -68,6 +93,19 @@ code = [
     "ui/src/components/Change.tsx",
     "ui/src/components/Legend.tsx",
     "ui/src/components/MonthStepper.tsx",
+    "ui/src/components/Plate.tsx",
+    "ui/src/components/TextField.tsx",
+    "ui/src/components/SelectField.tsx",
+    "ui/src/components/Button.tsx",
+    "ui/src/components/Checkbox.tsx",
+    "ui/src/components/Notice.tsx",
+    "ui/src/components/KeyGrid.tsx",
+    "ui/src/screens/SignInScreen.tsx",
+    "ui/src/screens/LockedScreen.tsx",
+    "ui/src/screens/NewProfileScreen.tsx",
+    "ui/src/screens/RecoveryKeyScreen.tsx",
+    "ui/src/screens/ResetPasswordScreen.tsx",
+    "ui/src/screens/attempt.tsx",
     "ui/src/charts/theme.ts",
     "ui/src/charts/TrendChart.tsx",
     "ui/src/charts/StackedColumns.tsx",
@@ -88,6 +126,7 @@ code = [
     "window/src-tauri/src/address.rs",
     "window/src-tauri/src/requests.rs",
     "window/src-tauri/src/browser.rs",
+    "window/src-tauri/src/forms.rs",
     "window/src-tauri/src/app_folder.rs",
     "window/src-tauri/src/message.rs",
     "window/src-tauri/Cargo.toml",

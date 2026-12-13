@@ -76,3 +76,22 @@ test("reports the section or view that is chosen", () => {
 
   expect(onNavigate.mock.calls).toEqual([["overview", undefined], ["spending", "calendar"]]);
 });
+
+// Requirement 8.14.
+test("offers Lock while a profile is open", () => {
+  const onLock = vi.fn();
+  const { rerender } = render(<AppHeader profile="home" onLock={onLock} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Lock" }));
+  expect(onLock).toHaveBeenCalledTimes(1);
+
+  // With sections and views in the header, Lock is still there.
+  rerender(
+    <AppHeader profile="home" onLock={onLock} sections={sections} currentSection="spending" currentView="year-grid" />,
+  );
+  expect(screen.getByRole("button", { name: "Lock" })).toBeTruthy();
+
+  // With no profile open there is nothing to lock.
+  rerender(<AppHeader profile={null} onLock={onLock} />);
+  expect(screen.queryByRole("button", { name: "Lock" })).toBeNull();
+});

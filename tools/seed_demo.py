@@ -19,6 +19,7 @@ def main() -> None:
     store = ProfileStore()
     demo.build(store, arguments.seed)
     print(f"Built the demo profile at {store.path(demo.DEMO_NAME)}")
+    print(f"Its password is {demo.DEMO_PASSWORD}")
 
 
 if __name__ == "__main__":

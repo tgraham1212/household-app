@@ -15,6 +15,7 @@ page inside the window can use nothing on the PC but the engine's local API
   `window/src-tauri/src/address.rs` (which addresses the window may show),
   `window/src-tauri/src/requests.rs` (which requests the browser part may make),
   `window/src-tauri/src/browser.rs` (the switches the browser part is started with),
+  `window/src-tauri/src/forms.rs` (the browser part keeps nothing that is typed),
   `window/src-tauri/src/app_folder.rs` (finding the app on disk),
   `window/src-tauri/src/message.rs` (the messages shown when a start fails),
   `window/src-tauri/Cargo.toml` and `window/src-tauri/tauri.conf.json` (settings),
@@ -43,6 +44,8 @@ page inside the window can use nothing on the PC but the engine's local API
    |  8. Open the window on  http://127.0.0.1:PORT/enter?key=KEY
    |        the browser part is started with its own connections switched off
    |        the engine swaps the key for a session and sends the window on to the screen
+   |        before the window is shown: requests are limited to the engine, and the
+   |        browser part's memory of what is typed is switched off
    |  9. Watch the engine; if it stops, say so and end
    v
  window closed, crash, or Task Manager  ->  the job closes  ->  Windows ends the engine
@@ -176,7 +179,7 @@ closed (requirement 5.18). Nothing it started is left running.
 | What | Where | Holds |
 |---|---|---|
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` | Ten numbers and yes/no values. No figures. |
-| The browser part's working files | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` (8 MB after a first start, growing to about 35 MB) | Copies of the screen's own files, the session cookie of the current start, and the browser part's settings. Answers from the engine are marked "do not store" (requirement 2.8), so no figures. |
+| The browser part's working files | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` (8 MB after a first start, growing to about 35 MB) | Copies of the screen's own files, the session cookie of the current start, and the browser part's settings. Answers from the engine are marked "do not store" (requirement 2.8), so no figures. Nothing typed into the screens is kept here (requirement 2.12); see "What is typed is not kept" below. |
 
 Both can be deleted while the app is closed; the window makes them again. Deleting the first
 makes the window open at its first-start size.
@@ -185,6 +188,66 @@ When the setting `HOUSEHOLD_DATA_DIR` is present, the browser part's folder is p
 that folder instead (under `window\`). The tests use this, so they never touch your own
 folder. The size-and-position file cannot be moved that way; the tests save your copy first
 and put it back afterwards.
+
+## What is typed is not kept
+
+A browser remembers what is typed into forms so that it can offer it again. It has two such
+memories: **saved passwords**, and **autofill** (earlier values, offered as you type). Both
+are files in the browser part's own folder, outside the profile and not encrypted with it.
+A recovery key kept there would open every copy of the profile, so the window must keep
+neither (requirement 2.12).
+
+**What the browser part did when left alone.** On 2026-12-13 the real window was driven
+with the keyboard: a wrong password, a refused reset, an accepted reset and an unlock.
+The screens already asked for nothing to be remembered. Afterwards the browser part's
+autofill file (`EBWebView\Default\Web Data`) held:
+
+| What was typed | What was kept |
+|---|---|
+| A recovery key that was refused, and the profile's own recovery key | Both keys, in plain text |
+| Each password | Not the text, but a fingerprint of it: a number worked out from the password |
+| The profile chosen | Its name |
+
+It kept no saved password and made no offer to save one. The fingerprint matters as much as
+the text would: it is quick to work out, so someone holding the file could test guesses
+against it far faster than against the profile itself.
+
+**What stops it.** Before the window is shown, the window program switches off both
+memories through WebView2's own settings (`window/src-tauri/src/forms.rs`): password
+saving (`IsPasswordAutosaveEnabled`) and autofill (`IsGeneralAutofillEnabled`). If the
+browser part does not take the settings, the window does not open and a message says why.
+With both off, the same keyboard run leaves the autofill file empty.
+
+**How it is checked.**
+
+- `tests/test_window_e2e.py::test_typed_values_are_not_kept` repeats that run on the built
+  window with real keystrokes, closes the window, and then (a) searches every file in the
+  browser part's folder for each typed value, (b) counts the browser part's own records of
+  form values, which also catches fingerprints, and (c) counts its saved passwords. All
+  three must be 0. It also watches for a window offering to save the password.
+- `tests/test_window_rules.py` checks that the source switches both settings off, in
+  `forms.rs` only, and that the window is not shown without them; each is proved on a
+  copy broken on purpose.
+
+**Copy and Print on the recovery key screen** were checked in the built window on
+2026-12-13 with a throwaway profile. After Copy, the clipboard held the key with the three
+marks that keep it out of Windows' clipboard history and off other devices
+(`docs/profile-protection.md`). Print opened the browser part's print dialog with the key
+in black on white and without the buttons or the tick box.
+
+**Limits.**
+
+- The settings are Microsoft's, and WebView2 updates itself. The test is what would notice
+  a change; it runs with the other tests and on GitHub.
+- The search looks for each value as plain text. A copy the browser part had scrambled in
+  some new way would not be seen by the search; counting its records is the check for that.
+- **This covers the window, not a browser tab.** The developer's way in
+  (`uv run household`) opens the screen in your everyday browser, which has its own
+  memory of forms and is not under the app's control. Open your own profiles in the
+  window. The demo profile is fine anywhere.
+- Files written by the browser part before this was switched off are not cleaned up by the
+  app. No real profile existed then; to be sure, delete `%LOCALAPPDATA%\HouseholdApp\EBWebView\`
+  once while the app is closed.
 
 ## How the real window is tested
 
@@ -206,6 +269,11 @@ what they are listening on, and where its window is.
   machine-wide Windows setting, and tells the tests the port
   (`HOUSEHOLD_FIXED_DEBUGGING_PORT`). The first two runs on GitHub failed in five tests
   until this was found.
+- One test types on the keyboard for real. Windows gives keystrokes to whichever window is
+  in front, so the helpers type only while the app's window is in front and fail the test
+  otherwise. **Leave the keyboard and mouse alone while the window tests run**, about
+  40 seconds for that test. Every value it types is invented. It finds fields and presses
+  buttons through the same debugging port, and checks that each field took what was typed.
 
 ### On GitHub
 
@@ -445,6 +513,7 @@ on a copy broken on purpose (`tests/test_window_rules.py`).
 | No networking library is built in | `window/packages.txt`, the list of every package built into the Windows program, holds no web client or server, no encryption layer (TLS), no site-name look-up, and no Tauri add-on beyond the two the program uses. | 2.9 |
 | No outside address is named | The program's source and settings name no address but `127.0.0.1`. | 2.9 |
 | Socket code lives in one file | Only `window/src-tauri/src/engine.rs` opens a connection, and only to this PC: once to ask Windows for a free port, and then to see whether the engine is answering. | 2.9 |
+| The browser part's memory of forms is off | `window/src-tauri/src/forms.rs` sets password saving and autofill to off, nothing else in the source sets either, and `main.rs` calls it before the window is shown. | 2.12 |
 
 ### Limits of these rules
 

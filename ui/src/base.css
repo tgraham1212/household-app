@@ -63,3 +63,20 @@ table {
 .figures {
   font-variant-numeric: tabular-nums;
 }
+
+/* On paper (the recovery key is the one thing printed) everything is the
+   system's own ink on its own paper, black on white, whatever the screen's
+   colours are. Canvas and CanvasText are those two; they are not tokens
+   because they are not the app's to choose. */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-surface: Canvas;
+    --color-surface-band: Canvas;
+    --color-text: CanvasText;
+    --color-text-quiet: CanvasText;
+    --color-accent: CanvasText;
+    --color-rule-hair: CanvasText;
+    --color-rule-control: CanvasText;
+  }
+}

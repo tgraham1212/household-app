@@ -11,10 +11,14 @@ Two things to know:
 - The page the window has loaded is read through the browser part's own
   debugging port, which the tests switch on for their starts only (the setting
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS). See docs/desktop-window.md.
+- Typing is done with real keystrokes, which Windows gives to whichever window
+  is in front. `type_text` and `press` therefore refuse to type unless the
+  app's window is the one in front.
 """
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import ctypes
 import ipaddress
@@ -69,6 +73,8 @@ if sys.platform == "win32":
         wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
     ]  # fmt: skip
     _user32.GetForegroundWindow.restype = wintypes.HWND
+    _user32.SendInput.argtypes = [wintypes.UINT, ctypes.c_void_p, ctypes.c_int]
+    _user32.SendInput.restype = wintypes.UINT
     _kernel32.OpenProcess.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     # Report real pixels, not ones scaled for a high-resolution screen.
@@ -467,6 +473,242 @@ def in_front() -> int:
     return _user32.GetForegroundWindow()
 
 
+def bring_to_front(window: int) -> None:
+    _user32.SetForegroundWindow(wintypes.HWND(window))
+
+
+# -- typing with the keyboard ----------------------------------------------------
+
+KEYS = {"enter": 0x0D, "tab": 0x09}
+_KEY_UP = 0x0002
+_KEY_IS_A_CHARACTER = 0x0004
+
+
+class _KeyStroke(ctypes.Structure):
+    _fields_ = [
+        ("wVk", wintypes.WORD),
+        ("wScan", wintypes.WORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _MouseMove(ctypes.Structure):
+    # Never sent. It is here because Windows sizes every input record by its largest kind.
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _InputKinds(ctypes.Union):
+    _fields_ = [("key", _KeyStroke), ("mouse", _MouseMove)]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("kinds", _InputKinds)]
+
+
+def _send_keys(window: int, strokes: list[tuple[int, int, int]]) -> None:
+    if in_front() != window:
+        bring_to_front(window)
+        wait_until(
+            lambda: in_front() == window,
+            3,
+            "the app's window is not in front, so nothing was typed "
+            "(the keys would have gone to another window).",
+        )
+    records = (_Input * len(strokes))()
+    for record, (key, character, flags) in zip(records, strokes, strict=True):
+        record.type = 1  # a keyboard record
+        record.kinds.key = _KeyStroke(key, character, flags, 0, 0)
+    sent = _user32.SendInput(len(strokes), records, ctypes.sizeof(_Input))
+    assert sent == len(strokes), f"Windows took {sent} of {len(strokes)} keystrokes"
+
+
+def type_text(window: int, text: str) -> None:
+    """Type `text` on the keyboard, one key down and up for each character."""
+    for character in text:
+        code = ord(character)
+        _send_keys(
+            window,
+            [(0, code, _KEY_IS_A_CHARACTER), (0, code, _KEY_IS_A_CHARACTER | _KEY_UP)],
+        )
+        time.sleep(0.01)
+
+
+def press(window: int, key: str) -> None:
+    """Press and let go of a named key: "enter" or "tab"."""
+    _send_keys(window, [(KEYS[key], 0, 0), (KEYS[key], 0, _KEY_UP)])
+    time.sleep(0.05)
+
+
+# -- the page inside the window --------------------------------------------------
+
+
+class Page:
+    """The page the window shows, asked through the browser part's debugging port.
+
+    It is used to find a field, put the cursor in it, press a button and read what
+    the screen says. It types nothing: typing is done with the keyboard.
+    """
+
+    def __init__(self, address: str) -> None:
+        # address: ws://127.0.0.1:<port>/devtools/page/<id>
+        place, _, path = address.removeprefix("ws://").partition("/")
+        host, _, port = place.partition(":")
+        self._socket = socket.create_connection((host, int(port)), timeout=10)
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        self._socket.sendall(
+            (
+                f"GET /{path} HTTP/1.1\r\nHost: {place}\r\nUpgrade: websocket\r\n"
+                f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            ).encode("ascii")
+        )
+        answer = b""
+        while b"\r\n\r\n" not in answer:
+            answer += self._socket.recv(1)
+        assert b" 101 " in answer.split(b"\r\n", 1)[0], f"the debugging port said {answer!r}"
+        self._asked = 0
+
+    def close(self) -> None:
+        self._socket.close()
+
+    def _exactly(self, count: int) -> bytes:
+        data = b""
+        while len(data) < count:
+            more = self._socket.recv(count - len(data))
+            if not more:
+                raise ConnectionError("the browser part closed the debugging connection")
+            data += more
+        return data
+
+    def _send(self, text: str) -> None:
+        data, mask = text.encode("utf-8"), os.urandom(4)
+        if len(data) < 126:
+            head = bytes([0x81, 0x80 | len(data)])
+        elif len(data) < 65536:
+            head = bytes([0x81, 0x80 | 126]) + struct.pack(">H", len(data))
+        else:
+            head = bytes([0x81, 0x80 | 127]) + struct.pack(">Q", len(data))
+        self._socket.sendall(
+            head + mask + bytes(byte ^ mask[at % 4] for at, byte in enumerate(data))
+        )
+
+    def _receive(self) -> str:
+        parts = []
+        while True:
+            first, second = self._exactly(2)
+            length = second & 0x7F
+            if length == 126:
+                length = struct.unpack(">H", self._exactly(2))[0]
+            elif length == 127:
+                length = struct.unpack(">Q", self._exactly(8))[0]
+            data = self._exactly(length)
+            kind = first & 0x0F
+            if kind == 0x8:
+                raise ConnectionError("the browser part closed the debugging connection")
+            if kind in (0x0, 0x1):
+                parts.append(data)
+                if first & 0x80:
+                    return b"".join(parts).decode("utf-8")
+
+    def evaluate(self, script: str):
+        """Run a line of JavaScript in the page and return its value."""
+        self._asked += 1
+        self._send(
+            json.dumps(
+                {
+                    "id": self._asked,
+                    "method": "Runtime.evaluate",
+                    "params": {"expression": script, "returnByValue": True},
+                }
+            )
+        )
+        while True:
+            answer = json.loads(self._receive())
+            if answer.get("id") == self._asked:
+                result = answer["result"]
+                assert "exceptionDetails" not in result, f"the page refused {script!r}: {result}"
+                return result["result"].get("value")
+
+    _FIELD = (
+        "[...document.querySelectorAll('label')]"
+        ".find((label) => label.textContent.trim() === %s)?.control"
+    )
+    _BUTTON = (
+        "[...document.querySelectorAll('button')]"
+        ".find((button) => button.textContent.trim() === %s)"
+    )
+
+    def says(self, words: str) -> bool:
+        return bool(self.evaluate(f"document.body.innerText.includes({json.dumps(words)})"))
+
+    def wait_for(self, words: str, seconds: float = 15) -> None:
+        wait_until(lambda: self.says(words), seconds, f"the screen does not say {words!r}.")
+
+    def has_button(self, name: str) -> bool:
+        return bool(self.evaluate(f"Boolean({self._BUTTON % json.dumps(name)})"))
+
+    def wait_for_button(self, name: str, seconds: float = 15) -> None:
+        wait_until(lambda: self.has_button(name), seconds, f"the screen has no {name!r} button.")
+
+    def choose(self, name: str) -> None:
+        """Press a button or link by the words on it."""
+        self.wait_for_button(name)
+        self.evaluate(f"{self._BUTTON % json.dumps(name)}.click()")
+
+    def put_cursor_in(self, label: str) -> None:
+        wait_until(
+            lambda: self.evaluate(f"Boolean({self._FIELD % json.dumps(label)})"),
+            15,
+            f"the screen has no {label!r} field.",
+        )
+        self.evaluate(f"{self._FIELD % json.dumps(label)}.focus()")
+
+    def value_of(self, label: str) -> str:
+        return self.evaluate(f"{self._FIELD % json.dumps(label)}.value")
+
+
+def type_into(page: Page, window: int, label: str, text: str) -> None:
+    """Put the cursor in a field and type on the keyboard; check the field took every key."""
+    page.put_cursor_in(label)
+    type_text(window, text)
+    wait_until(
+        lambda: page.value_of(label) == text,
+        5,
+        f"the {label!r} field did not take what was typed on the keyboard.",
+    )
+
+
+def copies_kept(folder: Path, values: dict[str, str]) -> dict[str, list[str]]:
+    """Which files under `folder` hold which of `values`, named by the keys of `values`.
+
+    Each value is looked for as plain text in the two ways Windows programs write
+    text (UTF-8 and UTF-16). A file that cannot be read is reported too, since
+    it was not searched.
+    """
+    found: dict[str, list[str]] = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError as error:
+            found.setdefault("could not be read", []).append(f"{path.name}: {error}")
+            continue
+        for what, value in values.items():
+            if value.encode("utf-8") in data or value.encode("utf-16-le") in data:
+                found.setdefault(what, []).append(str(path.relative_to(folder)))
+    return found
+
+
 def minimize(window: int) -> None:
     """Send a window down to the taskbar."""
     _user32.ShowWindow(wintypes.HWND(window), 6)
@@ -535,6 +777,12 @@ class Running:
         except OSError:
             return []
         return [entry for entry in listed if entry.get("type") == "page"]
+
+    def page(self) -> Page:
+        """The one page the window shows, to look at and to press its buttons."""
+        pages = wait_until(self.pages, 10, "the window shows no page.")
+        assert len(pages) == 1, f"expected 1 page, found {len(pages)}"
+        return Page(pages[0]["webSocketDebuggerUrl"])
 
     def shows(self, address: str, seconds: float = 10) -> list[dict]:
         """Wait until the window has loaded `address`, and nothing else; return its pages."""

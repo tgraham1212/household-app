@@ -5,42 +5,61 @@ time and shows only that profile's data. You might keep one profile for your hou
 another for someone else's finances, and the built-in `demo` profile holds invented data for
 trying things out.
 
-- **Code:** `engine/household/profiles.py` (list, create, switch),
-  `engine/household/storage/__init__.py` (opening a profile's database),
+- **Code:** `engine/household/profiles.py` (list, create, open, set a new password),
+  `engine/household/storage/__init__.py` (the profile's database, held in memory),
   `engine/household/storage/migrations/001_initial.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
-- **Runs:** when the app starts, and from the `household profile` and `household demo`
-  commands
-- **Tests:** `tests/test_profiles.py`, `tests/test_demo_profile.py`
+- **Runs:** at sign-in, and from the `household profile` and `household demo` commands
+- **Tests:** `tests/test_profiles.py`, `tests/test_demo_profile.py`,
+  `tests/test_launcher.py`
 
 ## Where the data is stored
 
-Each profile is a single database file named after the profile, in
-`%APPDATA%\HouseholdApp\profiles\`. The profile `home` is the file `home.db`. Because a
-profile is one file, backing it up, moving it to another PC or deleting it is a matter of
-copying or deleting that file while the app is closed.
+Each profile is a single encrypted file named after the profile, in
+`%APPDATA%\HouseholdApp\profiles\`. The profile `home` is the file `home.household`. It
+opens only with the profile's password or its recovery key; how it is protected is
+described in `docs/profile-protection.md`. Copies of it, restoring one, and moving a profile
+to another PC are described in `docs/backups.md`.
 
-The name of the profile that is open is kept in `%APPDATA%\HouseholdApp\settings.json`, so
-the app reopens the same profile next time.
+Two small files sit beside the profiles folder, in `%APPDATA%\HouseholdApp\`:
 
-None of this is inside the project folder. See `docs/privacy.md`.
+| File | Holds |
+|---|---|
+| `settings.json` | The name of the profile used last, so the sign-in screen offers it first. |
+| `attempts.json` | For each profile, how many wrong passwords were typed in a row and when the last one was. This is what the wait after a wrong password is counted from. |
+
+Neither holds a password, a key or a figure. None of this is inside the project folder. See
+`docs/privacy.md`.
 
 ## Commands
 
 Run these from the project folder.
 
 ```powershell
-uv run household profile list            # list profiles; the open one is marked
-uv run household profile create home     # create an empty profile named "home"
-uv run household profile open home       # choose which profile the app opens
-uv run household demo                    # rebuild the demo profile
+uv run household profile list                   # list profiles; the one used last is marked
+uv run household profile create home            # create an empty profile named "home"
+uv run household profile new-recovery-key home  # replace the recovery key of "home"
+uv run household demo                           # rebuild the demo profile
 ```
+
+`profile create` asks for the new password twice, without showing it, and then prints the
+profile's recovery key. The key is shown that once and kept nowhere by the app, so write it
+down before closing the terminal. `profile new-recovery-key` asks for the profile's password
+and prints a new key; the earlier key stops working.
+
+A profile is chosen and opened on the sign-in screen, with its password. The earlier
+`profile open` command was removed, and says so if it is run.
 
 A profile name is 1 to 40 characters: letters, digits, hyphen and underscore. Other
 characters are refused because the name becomes a file name. Names differing only in
 capital letters count as the same profile.
 
-If the app is running when you switch profiles, refresh the screen to see the change.
+## Files from before profiles were encrypted
+
+Earlier versions of the app kept each profile as an ordinary database file ending in `.db`.
+The app no longer opens those. `uv run household profile list` names any that are still in
+the profiles folder and says they were not opened. Only the demo profile ever existed in
+that form, and rebuilding the demo removes its old `demo.db`.
 
 ## The demo profile
 
@@ -50,7 +69,19 @@ a generator from a seed number, and the same seed always produces exactly the sa
 tests and screenshots stay stable. Its last transaction is dated 30 November 2026 regardless
 of when it is built.
 
-The first time the app starts with no profiles, it builds the demo profile and opens it.
+Its password is `household-demo`. The password is published on purpose: the sign-in screen
+shows it when `demo` is chosen, and `uv run household demo` prints it. Because anyone may
+know it, the demo profile uses a lighter password setting than a real profile and has no
+Windows lock (see `docs/profile-protection.md`).
+
+The first time the app starts with no profiles, it builds the demo profile. It is not opened
+until its password is typed, like any profile. For development there is a shortcut:
+
+```powershell
+uv run household --demo                  # start with the demo profile already open
+```
+
+The app started from the Start menu never uses that shortcut.
 
 All development, tests and screenshots use the demo profile. Real data is never needed to
 work on the app.
@@ -59,9 +90,10 @@ work on the app.
 
 The layout of a profile's database (its tables and columns) is defined by numbered files in
 `engine/household/storage/migrations/`. Each profile records which number it has reached.
-When the app opens a profile made by an older version, it applies the newer files in order,
-so old profiles are brought up to date without losing data. A change that needs new tables
-adds the next numbered file; existing files are never edited.
+When the app opens a profile made by an older version, it first makes a safety copy of the
+file (`docs/backups.md`), then applies the newer files in order
+and saves the profile, so old profiles are brought up to date without losing data. A change
+that needs new tables adds the next numbered file; existing files are never edited.
 
 ## How amounts are stored
 

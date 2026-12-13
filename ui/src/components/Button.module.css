@@ -1,0 +1,61 @@
+.main,
+.plain {
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-rule-control);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.plain:hover:not(:disabled) {
+  border-color: var(--color-text-quiet);
+  background: var(--color-surface-band);
+}
+
+/* The main action is a filled "paper" button, like the current tab. */
+.main {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.main:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+/* Switched off: outlined and quiet, whichever kind it is. */
+.main:disabled,
+.plain:disabled {
+  border-color: var(--color-rule-control);
+  background: transparent;
+  color: var(--color-text-quiet);
+  font-weight: 400;
+  cursor: default;
+}
+
+.grow {
+  flex: 1 1 0;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.link:disabled {
+  color: var(--color-text-quiet);
+  cursor: default;
+}

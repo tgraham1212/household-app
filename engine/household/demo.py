@@ -10,10 +10,12 @@ from __future__ import annotations
 import random
 from datetime import date, timedelta
 
-from household import storage
 from household.profiles import ProfileStore
+from household.protection import locks
 
 DEMO_NAME = "demo"
+# Published on purpose: the demo's data is invented, so anyone may open it.
+DEMO_PASSWORD = "household-demo"  # noqa: S105
 DEFAULT_SEED = 1
 # A fixed last day keeps the data identical whenever it is built.
 LAST_DAY = date(2026, 11, 30)
@@ -105,14 +107,24 @@ def generate(seed: int = DEFAULT_SEED) -> tuple[list[tuple], list[tuple]]:
 
 
 def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
-    """Create the demo profile afresh, replacing any earlier one."""
+    """Create the demo profile afresh, replacing any earlier one. It is left closed.
+
+    Its password is published and its lock is the light one (requirement 8.15).
+    It is made without a Windows lock: with a published password it needs no
+    other way in, and rebuilding it then leaves nothing behind in Credential
+    Manager.
+    """
     if store.exists(DEMO_NAME):
         store.delete(DEMO_NAME)
+    # The demo as it was before profiles were encrypted: an ordinary database file.
+    (store.folder / f"{DEMO_NAME}.db").unlink(missing_ok=True)
     accounts, transactions = generate(seed)
-    connection = storage.open_profile(store.path(DEMO_NAME))
+    profile, _ = store.create(DEMO_NAME, DEMO_PASSWORD, cost=locks.LIGHT, windows=False)
     try:
-        connection.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?)", accounts)
-        connection.executemany("INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?)", transactions)
-        connection.commit()
+        with profile.change() as connection:
+            connection.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?)", accounts)
+            connection.executemany(
+                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?)", transactions
+            )
     finally:
-        connection.close()
+        profile.close()

@@ -19,6 +19,7 @@ export const colors = {
   "rule-hair": [0.29, 0.018, 165], // hairlines, control outlines at rest
   "rule-grid": [0.26, 0.016, 165], // chart grid lines
   "rule-axis": [0.44, 0.02, 165], // table header rule, chart axis
+  "rule-control": [0.54, 0.02, 165], // outlines of fields and buttons: rule-axis, lightened to reach 3 to 1
   // Text
   text: [0.94, 0.02, 95], // main text; also the "paper" fill of the current tab
   "text-quiet": [0.76, 0.025, 130], // secondary text, column headings
@@ -112,6 +113,12 @@ export const pairings = {
       foreground,
       on: ["surface", "surface-band"] as const,
     })),
+  ],
+  // Outlines of fields and buttons: at least 3 to 1 (requirement 7.18).
+  outlines: [
+    { foreground: "rule-control", on: ["surface", "surface-band"] }, // at rest, and switched off
+    { foreground: "loss", on: ["surface", "surface-band"] }, // a field holding a wrong value
+    { foreground: "text", on: ["surface"] }, // the main button is filled with the text colour
   ],
 } as const satisfies Record<string, readonly Pairing[]>;
 

@@ -8,6 +8,8 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "keyring>=25",
+    "cryptography>=51.0.1",
+    "argon2-cffi>=25.1.0",
 ]
 
 [project.scripts]
@@ -34,6 +36,9 @@ packages = ["engine/household"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = [
+    "real_credentials: the test uses Windows Credential Manager itself, under names of its own",
+]
 
 [tool.ruff]
 line-length = 100
@@ -47,5 +52,11 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S603", "S607", "S108"]
+"tests/**" = [
+    "S603",
+    "S607",
+    "S108",
+    "S105",  # tests open invented profiles with invented passwords
+    "S106",
+]
 "tools/**" = ["S603", "S607"]

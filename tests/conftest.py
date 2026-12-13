@@ -1,6 +1,25 @@
 import pytest
-from household import config
+from fastapi.testclient import TestClient
+from household import config, secrets
+from household.api import create_app
 from household.profiles import ProfileStore
+from protection_tools import TEST_COST, Clock
+
+
+@pytest.fixture(autouse=True)
+def credentials(request, monkeypatch):
+    """Keep tests out of Windows Credential Manager, unless marked `real_credentials`.
+
+    Secrets set during a test are held in a dictionary and gone when it ends.
+    """
+    if request.node.get_closest_marker("real_credentials"):
+        yield None
+        return
+    held: dict[str, str] = {}
+    monkeypatch.setattr(secrets, "set_secret", held.__setitem__)
+    monkeypatch.setattr(secrets, "get_secret", held.get)
+    monkeypatch.setattr(secrets, "delete_secret", lambda name: held.pop(name, None))
+    yield held
 
 
 @pytest.fixture
@@ -12,5 +31,60 @@ def data_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def store(data_dir):
-    return ProfileStore()
+def clock():
+    """The time, as the engine is told it. A test moves it forward by hand."""
+    return Clock()
+
+
+@pytest.fixture
+def store(data_dir, clock):
+    """A profile store in the throwaway data folder, with the quick password setting."""
+    return ProfileStore(cost=TEST_COST, clock=clock)
+
+
+@pytest.fixture
+def app(store):
+    """The engine's app on the throwaway store. Its sign-in state is `app.state.sign_in`."""
+    engine = create_app(store=store)
+    yield engine
+    engine.state.sign_in.lock()  # let go of any profile a test left open
+
+
+def enter(engine) -> TestClient:
+    """A client that has come in through /enter, as the window does."""
+    client = TestClient(engine, base_url="http://127.0.0.1", follow_redirects=False)
+    entered = client.get("/enter", params={"key": engine.state.session.start_key})
+    assert entered.status_code == 303
+    return client
+
+
+@pytest.fixture
+def client(app):
+    return enter(app)
+
+
+@pytest.fixture
+def started(data_dir, monkeypatch):
+    """Run launcher.start without serving: record the app, the browser and the timer."""
+    from household import launcher
+
+    seen = {"opened": []}
+
+    def run(server):
+        seen["app"] = server.config.app
+        seen["start_key"] = server.config.app.state.session.start_key
+
+    class Timer:
+        def __init__(self, delay, function, args=()):
+            self.function, self.args = function, args
+
+        def start(self):
+            self.function(*self.args)
+
+    monkeypatch.setattr(launcher.uvicorn.Server, "run", run)
+    monkeypatch.setattr(launcher.threading, "Timer", Timer)
+    monkeypatch.setattr(launcher.webbrowser, "open", seen["opened"].append)
+    monkeypatch.delenv(launcher.START_KEY_SETTING, raising=False)
+    yield seen
+    if "app" in seen:
+        seen["app"].state.sign_in.lock()  # let go of any profile the start opened

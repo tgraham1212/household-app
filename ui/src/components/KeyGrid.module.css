@@ -1,0 +1,27 @@
+/* Ruled like a ledger table: a line above, the double rule below. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--color-text);
+  border-bottom: 3px double var(--color-text);
+  border-left: 1px solid var(--color-rule-hair);
+}
+
+.group {
+  padding: 14px 0;
+  border-top: 1px solid var(--color-rule-hair);
+  border-right: 1px solid var(--color-rule-hair);
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.group[data-first-row] {
+  border-top: 0;
+}
+
+.group[data-banded] {
+  background: var(--color-surface-band);
+}

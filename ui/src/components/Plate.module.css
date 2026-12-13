@@ -1,0 +1,41 @@
+.page {
+  display: flex;
+  min-height: 100vh;
+  padding: 0 var(--space-8) 20px;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding-top: 20px;
+}
+
+.plate[data-width="medium"] {
+  max-width: 400px;
+}
+
+.plate[data-width="wide"] {
+  max-width: 480px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--color-text);
+}
+
+.name {
+  font-size: var(--text-2xl);
+}
+
+.heading {
+  font-size: var(--text-lg);
+  text-align: center;
+}

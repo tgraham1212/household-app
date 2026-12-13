@@ -7,6 +7,7 @@ import pytest
 from household import secrets
 
 
+@pytest.mark.real_credentials
 @pytest.mark.skipif(sys.platform != "win32", reason="the app targets Windows")
 def test_secret_round_trip_uses_credential_store(data_dir):
     name = f"test-{uuid.uuid4().hex}"

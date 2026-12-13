@@ -4,14 +4,16 @@ import subprocess
 
 import pytest
 from fastapi.testclient import TestClient
-from household import config
+from household import backup, config
 from household.allowed_hosts import ALLOWED_HOSTS
-from household.api import create_app
 from household.profiles import ProfileStore
+from protection_tools import PASSWORD, WRONG_PASSWORD
 
 from tools.checks import ENGINE, ROOT, read_only
 
 DATA_FILE_NAMES = [
+    "home.household",
+    "home.household.tmp",
     "home.db",
     "home.db-journal",
     "home.sqlite",
@@ -54,7 +56,7 @@ def test_data_folder_is_outside_project(monkeypatch):
 
 def test_creating_a_profile_adds_no_project_files(store):
     before = _project_files()
-    store.create("home")
+    store.create("home", PASSWORD)[0].close()
     assert store.path("home").is_file()
     assert ROOT not in store.path("home").parents
     assert _project_files() == before
@@ -86,22 +88,59 @@ def test_default_store_uses_the_data_folder(data_dir):
     assert ProfileStore().folder == data_dir.resolve() / "profiles"
 
 
-def test_api_answers_are_marked_not_to_be_stored(data_dir):
+def test_api_answers_are_marked_not_to_be_stored(app):
     """Requirement 2.8: a browser's disk cache gets no copy of an API answer."""
-    app = create_app()
     window = TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
     stranger = TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
+    home = {"name": "home", "password": PASSWORD}
 
     answers = [
         stranger.get("/api/status"),  # refused: no session key
         window.get("/enter", params={"key": app.state.session.start_key}),
         window.get("/api/status"),
         window.get("/api/profiles"),
-        window.post("/api/profiles", json={"name": "home"}),
-        window.post("/api/profiles", json={"name": "home"}),  # refused: exists
-        window.put("/api/profiles/open", json={"name": "missing"}),  # refused: missing
+        window.post("/api/profiles", json=home),  # answers with the recovery key
+        window.post("/api/profiles", json=home),  # refused: exists
+        window.delete("/api/profiles/open/recovery-key"),
+        window.delete("/api/profiles/open"),
+        window.put("/api/profiles/open", json={**home, "password": WRONG_PASSWORD}),
+        window.put("/api/profiles/open", json=home),  # refused: a wait is in force
+        window.put("/api/profiles/open", json={**home, "name": "missing"}),
+        window.put("/api/profiles/open", json={"name": "home"}),  # refused: badly formed
+        window.post("/api/profiles/open/recovery-key/copy"),  # refused: none open
+        window.post("/api/profiles/home/password", json={"new_password": PASSWORD}),
         window.get("/api/no-such-request"),
     ]
-    assert [a.status_code for a in answers] == [401, 303, 200, 200, 201, 409, 404, 404]
+    assert [a.status_code for a in answers] == [
+        401, 303, 200, 200, 201, 409, 204, 200, 403, 429, 404, 400, 423, 400, 404,
+    ]  # fmt: skip
     for answer in answers:
         assert answer.headers["cache-control"] == "no-store", answer.request.url
+
+
+# -- requirement 2.11 -----------------------------------------------------------
+
+
+def test_backup_folder_is_outside_project(store, tmp_path):
+    outside = tmp_path / "second disk" / "Household backups"
+    assert backup.set_backup_folder(store, str(outside)) == outside.resolve()
+    assert backup.backup_folder(store) == outside.resolve()
+    before = _project_files()
+
+    # A folder inside the project is refused, however it is written, and nothing is made.
+    inside = ROOT / "backups-refused-by-test"
+    for written in (str(inside), str(ROOT), str(ROOT / "docs" / ".." / "copies-refused-by-test")):
+        with pytest.raises(backup.BackupError, match="inside the project folder"):
+            backup.set_backup_folder(store, written)
+    assert not inside.exists()
+    assert backup.backup_folder(store) == outside.resolve(), "the earlier setting stays"
+
+    # A setting changed by hand to a place inside the project is not used either.
+    store.set_setting(backup.BACKUP_FOLDER_SETTING, str(inside))
+    store.create("home", PASSWORD)[0].close()
+    outcome = backup.at_sign_in(store, "home")
+    assert outcome.newest is None and "inside the project folder" in outcome.missed
+    with pytest.raises(backup.BackupError):
+        backup.backup_copy(store, "home")
+    assert not inside.exists()
+    assert _project_files() == before
