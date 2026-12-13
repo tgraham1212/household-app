@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from household import backup, config
+from household import secrets as credentials
 from household.protection import (
     ProtectionError,
     SaveFailed,
@@ -176,8 +177,34 @@ class ProfileStore:
         """Open a profile with its password (requirement 8.3)."""
         stored = self.stored_name(name)
         profile = self._open_with_password(stored, password)
+        self._lock_for_this_windows_account(profile)
         self.remember(stored)
         return profile
+
+    def _lock_for_this_windows_account(self, profile: OpenProfile) -> None:
+        """Make the Windows-account reset available on this PC, if it is not already.
+
+        A profile brought from another PC carries a Windows lock that nothing on
+        this PC opens. The first time it is opened here its data key is locked
+        again under a secret of this PC's Windows account, so a reset through
+        that account works from then on (requirement 8.10). A profile made
+        without a Windows lock (the demo profile) is left without one. Failing
+        to do this never stops the profile from opening.
+        """
+        try:
+            header = profile.header
+            if not locks.has_windows_lock(header) or locks.windows_lock_opens(header):
+                return
+            data_key = profile.unlocked_copy_of_key()
+            profile.replace_locks(windows=locks.windows_lock(locks.profile_id(header), data_key))
+        except (SaveFailed, credentials.Unavailable):
+            pass
+
+    def check_windows_account_opens(self, name: str) -> None:
+        """Refuse, without opening anything, when this PC's Windows account cannot open
+        the profile. Asked before Windows is asked to confirm the person."""
+        header = format.read(saving.read(self.path(self.stored_name(name)))).header
+        locks.open_with_windows_account(header)
 
     def before_bulk_rewrite(self, stored: str) -> None:
         """Called before an operation that rewrites a profile in bulk: a safety copy is
@@ -216,6 +243,7 @@ class ProfileStore:
         except BaseException:
             profile.close()
             raise
+        self._lock_for_this_windows_account(profile)
         self.attempts.clear(stored)
         self.remember(stored)
         return profile

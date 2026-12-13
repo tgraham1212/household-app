@@ -1,4 +1,5 @@
-"""Requirements 5.16 and 2.9: the window program grants pages nothing and reaches this PC only.
+"""Requirements 5.16, 2.9 and 2.12: the window program grants pages nothing, reaches this
+PC only, and tells the browser part to keep nothing that is typed.
 
 Each rule is run on the real window program, and then on a copy of it that has
 been broken on purpose, to prove the rule can fail and names what is wrong.
@@ -58,10 +59,15 @@ def test_window_program_has_no_network_library():
     assert window.scan_addresses() == []
 
 
+def test_window_switches_off_the_browser_parts_memory_of_forms():
+    assert window.scan_form_memory() == []
+
+
 def test_the_copy_starts_out_clean(copy):
     assert window.scan_page_access(copy / "src-tauri") == []
     assert window.scan_packages(copy) == []
     assert window.scan_addresses(copy / "src-tauri") == []
+    assert window.scan_form_memory(copy / "src-tauri") == []
 
 
 def test_package_list_is_what_cargo_builds():
@@ -270,6 +276,49 @@ def test_code_hidden_after_the_unit_tests_is_named(copy):
 
     assert _named(findings, "address.rs:", "end of the file")
     assert _named(findings, "address.rs:", "https://example.invalid")
+
+
+# -- the browser part's memory of forms (requirement 2.12) ----------------------
+
+
+def test_a_form_memory_left_on_is_named(copy):
+    forms = copy / "src-tauri" / "src" / "forms.rs"
+    _change(forms, "SetIsGeneralAutofillEnabled(false)", "SetIsGeneralAutofillEnabled(true)")
+
+    findings = window.scan_form_memory(copy / "src-tauri")
+
+    assert _named(findings, "forms.rs:", "SetIsGeneralAutofillEnabled", "autofill must stay off")
+    assert not _named(findings, "saved passwords")
+
+
+def test_a_form_memory_that_is_not_switched_off_is_named(copy):
+    forms = copy / "src-tauri" / "src" / "forms.rs"
+    _change(forms, "                settings.SetIsPasswordAutosaveEnabled(false)?;\n", "")
+
+    findings = window.scan_form_memory(copy / "src-tauri")
+
+    assert _named(findings, "forms.rs", "does not switch off saved passwords")
+
+
+def test_a_form_memory_switched_back_on_elsewhere_is_named(copy):
+    (copy / "src-tauri" / "src" / "extra.rs").write_text(
+        "pub fn undo(settings: &Settings) {\n"
+        "    let _ = settings.SetIsPasswordAutosaveEnabled(true);\n"
+        "}\n"
+    )
+
+    findings = window.scan_form_memory(copy / "src-tauri")
+
+    assert _named(findings, "extra.rs:2", "SetIsPasswordAutosaveEnabled")
+
+
+def test_a_window_shown_without_the_switch_off_is_named(copy):
+    main = copy / "src-tauri" / "src" / "main.rs"
+    _change(main, "forms::remember_nothing(&window)", "Ok::<(), String>(())")
+
+    findings = window.scan_form_memory(copy / "src-tauri")
+
+    assert _named(findings, "main.rs", "does not call forms::remember_nothing(")
 
 
 # -- the Start menu entry (requirement 5.12) ------------------------------------

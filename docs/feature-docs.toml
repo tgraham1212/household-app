@@ -124,6 +124,7 @@ code = [
     "window/src-tauri/src/address.rs",
     "window/src-tauri/src/requests.rs",
     "window/src-tauri/src/browser.rs",
+    "window/src-tauri/src/forms.rs",
     "window/src-tauri/src/app_folder.rs",
     "window/src-tauri/src/message.rs",
     "window/src-tauri/Cargo.toml",

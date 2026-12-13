@@ -20,6 +20,13 @@ context: |
     tests and screenshots use the synthetic demo profile only. A change that imports real data
     waits until the profile-protection change (encryption and backup) is archived.
     See docs/privacy.md.
+  - Protected storage: profile data reaches disk only through the protected file. A profile
+    is one encrypted file (<name>.household); while open it is held in memory, and it is saved
+    whole by engine/household/protection/saving.py, the one place in the engine that writes a
+    file. Engine code connects SQLite to memory only, and only in
+    engine/household/storage/__init__.py. Passwords and recovery keys are written nowhere.
+    Checked by tests/test_protection.py (the rule itself is tools/checks/protection.py).
+    See docs/profile-protection.md.
   - Money: amounts are whole minor units plus a currency code (engine/household/money.py),
     never floating point.
   - Colour: colours are defined and adjusted in OKLCH (reference: https://oklch.fyi/). Fix a

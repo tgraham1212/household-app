@@ -12,6 +12,7 @@ mod address;
 mod app_folder;
 mod browser;
 mod engine;
+mod forms;
 mod message;
 mod requests;
 
@@ -86,6 +87,12 @@ fn open(app: &mut tauri::App) -> Result<(), Problem> {
     requests::only_to_the_engine(&window, port).map_err(|error| {
         Problem::Other(format!(
             "The window could not be limited to the engine's address: {error}"
+        ))
+    })?;
+    // And it keeps nothing that is typed into the screens (requirement 2.12).
+    forms::remember_nothing(&window).map_err(|error| {
+        Problem::Other(format!(
+            "The window could not be told to forget what is typed: {error}"
         ))
     })?;
     window

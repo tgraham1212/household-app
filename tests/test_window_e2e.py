@@ -1,4 +1,4 @@
-"""Tests of the real window: requirements 2.10, 5.11 and 5.13 to 5.18.
+"""Tests of the real window: requirements 2.10, 2.12, 5.11 and 5.13 to 5.18.
 
 These start the built window program (window/src-tauri/target/release/Household.exe),
 so windows open on the screen for a few seconds while they run. They are
@@ -8,8 +8,10 @@ already open; with HOUSEHOLD_REQUIRE_WINDOW=1 (set on GitHub) they fail instead.
 Build the program with:  npm --prefix window run build
 """
 
+import contextlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -18,6 +20,9 @@ import urllib.request
 
 import pytest
 import window_tools as tools
+from household.profiles import ProfileStore
+from household.protection import locks
+from protection_tools import TEST_COST
 
 REQUIRE_WINDOW = "HOUSEHOLD_REQUIRE_WINDOW"
 # The windows Windows reports for every start: two unseen 16-pixel helpers (the
@@ -96,6 +101,11 @@ def test_window_opens_on_the_engine(start):
     assert tools.text_of(window) == "Household"
     assert len(running.windows()) == 1
     assert [(page["url"], page["title"]) for page in pages] == [(engine_address, "Household")]
+    # It opens on the sign-in screen, with no profile open (requirement 8.3).
+    screen = running.page()
+    screen.wait_for_button("Sign in")
+    assert not screen.has_button("Lock")
+    screen.close()
 
     # Scenario: The engine's address is checked
     assert tools.listeners(running.engine()) == [(tools.THIS_PC, port)]
@@ -380,6 +390,143 @@ def test_running_window_makes_no_outside_connection(start):
         ]
         assert connections == [], f"the {kind} start connected to other computers: {connections}"
         assert "msedgewebview2.exe" in seen["programs"].values(), "the browser part was watched"
+
+
+# -- requirement 2.12 ----------------------------------------------------------
+
+# Invented values, each typed in one place only, so a copy found afterwards says where
+# it was typed.
+FIRST_PASSWORD = "first-password-zqxj-4410"
+WRONG_PASSWORD = "wrong-password-zqxj-7731"
+REFUSED_PASSWORD = "refused-password-zqxj-2958"
+SECOND_PASSWORD = "second-password-zqxj-6603"
+
+
+def _open_on_the_screen(start):
+    running = start()
+    window = running.window()
+    running.shows(f"http://{tools.THIS_PC}:{running.engine_port()}/")
+    return running, window, running.page()
+
+
+def _close(running, window, page):
+    # A moment for the browser part to write down whatever it means to keep.
+    time.sleep(2)
+    page.close()
+    family = running.started()
+    tools.ask_to_close(window)
+    assert running.has_ended(seconds=10), "the window program ended"
+    tools.wait_until(
+        lambda: not tools.still_running(family), 10, "the browser part is still running."
+    )
+
+
+def _saved_passwords(browser_folder) -> int:
+    """How many passwords the browser part has saved. It keeps them encrypted, so a
+    search for their text would not see them; its own list of them is counted instead."""
+    total = 0
+    for file in browser_folder.rglob("Login Data*"):
+        if file.name.endswith("-journal"):
+            continue
+        with contextlib.closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)) as saved:
+            total += saved.execute("SELECT COUNT(*) FROM logins").fetchone()[0]
+    return total
+
+
+def _form_values_recorded(browser_folder) -> dict[str, int]:
+    """The browser part's own records of values typed into forms, by table, where any.
+
+    It records a password as a short fingerprint, not as text, so a search for
+    the text would not see it; any record at all of a form value is counted.
+    """
+    recorded = {}
+    for file in browser_folder.rglob("Web Data"):
+        with contextlib.closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)) as kept:
+            listed = kept.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            tables = [name for (name,) in listed]
+            for table in tables:
+                if "autofill" not in table:
+                    continue
+                columns = [row[1] for row in kept.execute(f'PRAGMA table_info("{table}")')]
+                rows = kept.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]  # noqa: S608
+                if "value" in columns and rows:
+                    recorded[table] = rows
+    return recorded
+
+
+def test_typed_values_are_not_kept(start, data_dir):
+    # A profile for the window's own engine to open. It is made without a Windows lock,
+    # as the demo profile is, so the test leaves nothing in Credential Manager.
+    home, recovery_key = ProfileStore(cost=TEST_COST).create(
+        "home", FIRST_PASSWORD, windows=False
+    )
+    home.close()
+    refused_key = locks.new_recovery_key()
+    browser_folder = data_dir / "window"
+    typed = {
+        "the wrong password typed on the sign-in screen": WRONG_PASSWORD,
+        "the recovery key that was refused": refused_key,
+        "the new password that was refused with it": REFUSED_PASSWORD,
+        "the profile's recovery key": recovery_key,
+        "the profile's recovery key without its hyphens": recovery_key.replace("-", ""),
+        "the new password": SECOND_PASSWORD,
+    }
+
+    # Scenario: Values are typed and the window is closed
+    running, window, page = _open_on_the_screen(start)
+    page.wait_for_button("Sign in")
+    tools.type_into(page, window, "Password", WRONG_PASSWORD)
+    tools.press(window, "enter")
+    page.wait_for("That password does not open the home profile.")
+
+    page.choose("Forgot the password?")
+    tools.type_into(page, window, "Recovery key", refused_key)
+    tools.type_into(page, window, "New password", REFUSED_PASSWORD)
+    tools.type_into(page, window, "New password again", REFUSED_PASSWORD)
+    tools.press(window, "enter")
+    page.wait_for("That recovery key does not open the profile.")
+
+    # Once more with values that are accepted, which is when a browser records a form.
+    page.choose("Back to sign in")
+    page.choose("Forgot the password?")
+    tools.type_into(page, window, "Recovery key", recovery_key)
+    tools.type_into(page, window, "New password", SECOND_PASSWORD)
+    tools.type_into(page, window, "New password again", SECOND_PASSWORD)
+    tools.press(window, "enter")
+    page.wait_for_button("Lock")  # the profile is open
+
+    # And on the locked screen.
+    page.choose("Lock")
+    page.wait_for("home is locked")
+    tools.type_into(page, window, "Password", SECOND_PASSWORD)
+    tools.press(window, "enter")
+    page.wait_for_button("Lock")
+    _close(running, window, page)
+
+    searched = [path for path in browser_folder.rglob("*") if path.is_file()]
+    assert len(searched) > 20, f"the browser part's folder was searched ({len(searched)} files)"
+    assert tools.copies_kept(browser_folder, typed) == {}
+    assert _form_values_recorded(browser_folder) == {}
+
+    # Scenario: A password is typed and the window is closed
+    running, window, page = _open_on_the_screen(start)
+    page.wait_for_button("Sign in")
+    family = {running.pid, *running.started()}
+    before = set(tools.visible_windows(family))
+    tools.type_into(page, window, "Password", SECOND_PASSWORD)
+    tools.press(window, "enter")
+    page.wait_for_button("Lock")
+    # An offer to save the password would be a window of the browser part's own.
+    seen, end = set(), time.monotonic() + 3
+    while time.monotonic() < end:
+        seen.update(tools.visible_windows({running.pid, *running.started()}))
+        time.sleep(0.1)
+    assert seen - before == set(), "the window opened nothing new after the password was sent"
+    _close(running, window, page)
+
+    assert tools.copies_kept(browser_folder, typed) == {}
+    assert _form_values_recorded(browser_folder) == {}
+    assert _saved_passwords(browser_folder) == 0
 
 
 # -- the tests' own tools ------------------------------------------------------

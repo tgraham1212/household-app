@@ -114,16 +114,20 @@ def create_app(
     start_key: str | None = None,
     store: ProfileStore | None = None,
     copy_to_clipboard: Callable[[str], None] = clipboard.copy_secret,
+    confirm_windows: Callable[[str], bool] | None = None,
 ) -> FastAPI:
     """The engine's app. With no start-up key given, it makes its own.
 
     `store` is for tests, which hand in one with a lighter password setting.
+    `confirm_windows` asks Windows to confirm the person before a reset through the
+    Windows account (requirement 8.11). The launcher hands in the real prompt; with
+    none given every such reset is declined, so no test can put a prompt on the screen.
     """
     app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None)
     session = session_key.Session(start_key)
     app.state.session = session
     profiles = store if store is not None else ProfileStore(data_dir)
-    sign_in = SignIn(profiles, copy_to_clipboard)
+    sign_in = SignIn(profiles, copy_to_clipboard, confirm_windows)
     app.state.sign_in = sign_in
 
     # Answer only requests that carry this start's session key. The one way in

@@ -143,6 +143,8 @@ class SignIn:
             if recovery_key is None:
                 if not windows_account:
                     raise InvalidRecoveryKey("A recovery key is 8 groups of 4 characters.")
+                # Windows is not asked about a profile its account cannot open anyway.
+                self.store.check_windows_account_opens(stored)
                 if self._confirm_windows is None or not self._confirm_windows(stored):
                     raise Declined(
                         "Windows did not confirm that it is you, so the password was not changed."

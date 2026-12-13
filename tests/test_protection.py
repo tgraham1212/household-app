@@ -531,17 +531,20 @@ def test_profile_made_on_another_pc_opens(store, credentials):
     store.path("moved").write_bytes(blob)
     assert store.list() == ["moved"]
 
+    # The Windows account of the first PC is not a way in here, and says so.
+    with pytest.raises(NotAvailable):
+        store.reset_password("moved", OTHER_PASSWORD, windows_account=True)
+    assert store.path("moved").read_bytes() == blob
+
     # Its password opens it, and it holds the accounts it was made with.
     moved = store.open("moved", facts["password"])
     assert account_names(moved) == facts["accounts"].split("; ")
     with moved.read() as connection:
         count = connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
     assert count == int(facts["transactions"])
+    # Having been opened here, it is now locked for this PC's Windows account too.
+    assert locks.windows_lock_opens(moved.header)
     moved.close()
-
-    # The Windows account of the first PC is not a way in here, and says so.
-    with pytest.raises(NotAvailable):
-        store.reset_password("moved", OTHER_PASSWORD, windows_account=True)
 
     # Its recovery key sets a new password here, and the new password opens it.
     store.reset_password("moved", OTHER_PASSWORD, recovery_key=facts["recovery key"]).close()

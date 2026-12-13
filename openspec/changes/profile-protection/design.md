@@ -541,6 +541,36 @@ to the owner, as the outside connection did in the last change.
 The developer's browser route is a full browser with its own memory of forms.
 `docs/profile-protection.md` says to open real profiles in the window only.
 
+*Found while building (task 9.1, 2026-12-13):* the test can fail, and layer 1 alone is not
+enough. The test was run on the built window with the screens' "do not remember" marks in
+place and layer 2 absent. (The task planned to take the marks away for the run; that turned
+out to be unnecessary, because the values were kept even with them.) After a wrong
+password, a refused reset, an accepted reset and an unlock, all typed on the keyboard, the
+browser part's folder held, in the file `EBWebView\Default\Web Data`:
+
+| What was typed | What was kept |
+|---|---|
+| The recovery key that was refused | The key in plain text |
+| The profile's own recovery key | The key in plain text |
+| Each password (sign-in, new password, new password again) | Not the text, but a number worked out from it (a 64-bit fingerprint), marked "masked" |
+| The profile chosen in the drop-down | The name in plain text |
+
+These were in tables named `autofill_edge_field_values` and
+`autofill_edge_field_client_info`, Microsoft Edge's own record of forms; `Login Data`
+(saved passwords) held nothing and no offer to save a password appeared. Two things follow:
+
+- The fingerprint of a password matters as much as the text. It is not salted and not slow
+  to work out, so someone with the file could test guesses against it far faster than
+  against the profile, which would undo the point of Argon2id. A search for the typed text
+  cannot see it. The test therefore also counts the rows of every such table and expects
+  none.
+- Edge does not honour the screens' marks for this record, so layer 2 is what does the
+  work. Layer 1 is kept because it costs nothing.
+
+Layer 2 was then built as planned (`window/src-tauri/src/forms.rs`, both settings off
+before the window is shown). The result of the test on that build is recorded in
+`docs/desktop-window.md`.
+
 ### 17. Documents
 
 - New `docs/profile-protection.md`: what is defended and what is not (Decision 1), the

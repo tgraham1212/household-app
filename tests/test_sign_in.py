@@ -6,7 +6,7 @@ import sys
 
 import pytest
 from conftest import enter
-from household import launcher
+from household import launcher, secrets
 from household.api import NOT_UNDERSTOOD, create_app
 from household.profiles import ProfileStore
 from household.protection import NotOpen, clipboard, format, locks
@@ -429,6 +429,127 @@ def test_recovery_key_sets_a_new_password(app, client, store):
     assert _reset(client, "home", PASSWORD, recovery_key).status_code == 200
     assert _status(client)["profile"] == "home"
     assert _reset(client, "missing", PASSWORD, recovery_key).status_code == 404
+
+
+# -- requirements 8.10 and 8.11 ---------------------------------------------------
+
+
+def test_windows_account_sets_a_new_password(store, credentials):
+    # Windows' own prompt is replaced by a stand-in whose answers the test sets.
+    answers, asked = [], []
+
+    def windows_confirms(name):
+        asked.append(name)
+        return answers.pop(0)
+
+    engine = create_app(store=store, confirm_windows=windows_confirms)
+    client = enter(engine)
+    try:
+        client.post("/api/profiles", json={"name": "home", "password": PASSWORD})
+        home = engine.state.sign_in.opened()
+        add_account(home, "Home Checking")
+        with home.change() as connection:
+            connection.execute(
+                "INSERT INTO transactions"
+                " (account_id, posted_on, description, amount_minor, currency)"
+                " VALUES (1, '2026-11-30', 'Paycheck', 285000, 'USD')"
+            )
+        before = _contents(home)
+        client.delete("/api/profiles/open")
+
+        # Windows confirms the person: the new password is set and the profile opens.
+        answers.append(True)
+        done = _reset(client, "home", OTHER_PASSWORD, windows_account=True)
+        assert done.status_code == 200 and done.json()["profile"] == "home"
+        assert asked == ["home"], "Windows was asked once, about this profile"
+        assert _contents(engine.state.sign_in.opened()) == before, "the same contents"
+        client.delete("/api/profiles/open")
+        assert sign_in(client, "home", PASSWORD).status_code == 403
+        store.attempts.clear("home")
+        assert sign_in(client, "home", OTHER_PASSWORD).status_code == 200
+        assert _contents(engine.state.sign_in.opened()) == before
+        client.delete("/api/profiles/open")
+
+        # The prompt is cancelled or failed: refused, and nothing is changed.
+        untouched = store.path("home").read_bytes()
+        answers.append(False)
+        declined = _reset(client, "home", PASSWORD, windows_account=True)
+        assert declined.status_code == 403
+        assert declined.json() == {
+            "detail": "Windows did not confirm that it is you, so the password was not changed."
+        }
+        assert store.path("home").read_bytes() == untouched
+        assert _status(client)["profile"] is None
+        assert sign_in(client, "home", OTHER_PASSWORD).status_code == 200
+        client.delete("/api/profiles/open")
+
+        # An engine that was handed no prompt declines every such reset.
+        bare = create_app(store=store)
+        refused = _reset(enter(bare), "home", PASSWORD, windows_account=True)
+        assert refused.status_code == 403 and "did not confirm" in refused.json()["detail"]
+
+        # The file on a PC where this Windows account has never opened it: Credential
+        # Manager holds nothing for the profile. Refused, and Windows is not even asked.
+        credentials.clear()
+        asked.clear()
+        elsewhere = _reset(client, "home", PASSWORD, windows_account=True)
+        assert elsewhere.status_code == 403
+        assert elsewhere.json() == {"detail": locks.NOT_ON_THIS_PC}
+        assert "recovery key" in locks.NOT_ON_THIS_PC
+        assert asked == [] and store.path("home").read_bytes() == untouched
+
+        # Opened there with its password for the first time: from then on the
+        # Windows account can reset it on that PC too.
+        assert sign_in(client, "home", OTHER_PASSWORD).status_code == 200
+        header = engine.state.sign_in.opened().header
+        assert locks.credential_name(header["profile_id"]) in credentials
+        assert _contents(engine.state.sign_in.opened()) == before
+        client.delete("/api/profiles/open")
+        answers.append(True)
+        assert _reset(client, "home", PASSWORD, windows_account=True).status_code == 200
+        assert asked == ["home"]
+        client.delete("/api/profiles/open")
+        assert sign_in(client, "home", PASSWORD).status_code == 200
+        client.delete("/api/profiles/open")
+
+        # A secret that is this PC's but does not fit the file (the file was last
+        # opened on another PC) is treated the same way.
+        name = locks.credential_name(header["profile_id"])
+        credentials[name] = format.to_text(bytes(32))
+        assert _reset(client, "home", OTHER_PASSWORD, windows_account=True).status_code == 403
+        assert sign_in(client, "home", PASSWORD).status_code == 200
+        client.delete("/api/profiles/open")
+        answers.append(True)
+        assert _reset(client, "home", OTHER_PASSWORD, windows_account=True).status_code == 200
+        client.delete("/api/profiles/open")
+
+        # A profile made without a Windows lock stays without one, and says so.
+        store.create("plain", PASSWORD, windows=False)[0].close()
+        assert sign_in(client, "plain", PASSWORD).status_code == 200
+        assert engine.state.sign_in.opened().header["locks"]["windows"] is None
+        client.delete("/api/profiles/open")
+        assert _reset(client, "plain", OTHER_PASSWORD, windows_account=True).status_code == 403
+        assert _reset(client, "missing", PASSWORD, windows_account=True).status_code == 404
+    finally:
+        engine.state.sign_in.lock()
+
+
+def test_opening_is_not_stopped_when_the_windows_lock_cannot_be_renewed(
+    store, credentials, monkeypatch
+):
+    make_profile(store, "home", "Home Checking")
+    credentials.clear()
+
+    def unavailable(name, value):
+        raise secrets.Unavailable("Credential Manager is not answering")
+
+    monkeypatch.setattr(secrets, "set_secret", unavailable)
+    home = store.open("home", PASSWORD)
+    try:
+        assert account_names(home) == ["Home Checking"]
+        assert not locks.windows_lock_opens(home.header)
+    finally:
+        home.close()
 
 
 # -- requirement 8.9 ------------------------------------------------------------

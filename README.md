@@ -47,19 +47,40 @@ Add `-- -Desktop` to the shortcut command for a desktop icon as well, and run it
 
 ## Everyday use
 
-Choose **Household** in the Start menu. The app opens in its own window, and closing the
-window stops it. After a change to the screen or the window program, build them again
-(`npm --prefix ui run build`, `npm --prefix window run build`).
+Choose **Household** in the Start menu. The app opens in its own window on the sign-in
+screen: choose a profile and type its password. Closing the window stops the app. After a
+change to the screen or the window program, build them again (`npm --prefix ui run build`,
+`npm --prefix window run build`).
+
+- **The demo profile** holds invented figures and is there from the first start. Its
+  password is `household-demo`. It is published here on purpose: the demo holds nothing
+  real.
+- **Your own profile** is created from the sign-in screen (New profile) with a password of
+  at least 12 characters. The app then shows a **recovery key** once. Keep it somewhere
+  safe outside this PC: it sets a new password if the password is forgotten, and nothing
+  else can on another PC.
+- **Lock**, at the top right, closes the profile until the password is typed again.
+
+Each profile is one encrypted file. How it is protected, what the sign-in defends against
+and what it does not, is in [docs/profile-protection.md](docs/profile-protection.md).
+Copies, restoring and moving to another PC are in [docs/backups.md](docs/backups.md).
 
 ## Everyday commands
 
 ```powershell
 uv run household                         # the developer's way in: start the app in a browser tab
+uv run household --demo                  # the same, with the demo profile already open
 uv run household demo                    # rebuild the synthetic demo profile
 uv run household profile list            # list profiles
-uv run household profile create home     # create an empty profile named "home"
-uv run household profile open home       # choose which profile the app opens
+uv run household profile create home     # create an empty profile named "home"; asks for a password
+uv run household profile new-recovery-key home   # replace the recovery key of "home"; asks for the password
+uv run household backup now home         # make a backup copy of "home" now
+uv run household backup list home        # list the safety and backup copies of "home"
 ```
+
+The backup folder is set once, and a copy is put back with `restore`; both are described,
+with examples, in [docs/backups.md](docs/backups.md). Open your own profiles in the app's
+window, not in a browser tab: a browser keeps its own memory of what is typed.
 
 To stop an app started with `uv run household`, press Ctrl+C in the terminal where it is
 running.
@@ -106,8 +127,8 @@ program they are skipped and say so.
 | `docs/` | Plain-language documents for each part of the app |
 | `openspec/` | Requirements (specs) and the changes that deliver them |
 
-Your own data is **not** in this folder. Profiles live in `%APPDATA%\HouseholdApp\profiles\`.
-See [docs/profiles.md](docs/profiles.md).
+Your own data is **not** in this folder. Profiles live in `%APPDATA%\HouseholdApp\profiles\`,
+one encrypted file each. See [docs/profiles.md](docs/profiles.md).
 
 ## How changes are made
 

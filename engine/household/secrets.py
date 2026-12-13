@@ -7,9 +7,11 @@ Manager through the `keyring` library. They are never written to a file.
 from __future__ import annotations
 
 import keyring
-from keyring.errors import PasswordDeleteError
+from keyring.errors import KeyringError, PasswordDeleteError
 
 SERVICE = "HouseholdApp"
+# What the functions below raise when Credential Manager cannot be used.
+Unavailable = KeyringError
 
 
 def set_secret(name: str, value: str) -> None:

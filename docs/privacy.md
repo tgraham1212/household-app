@@ -28,6 +28,7 @@ so one mistake is not enough.
 | 9 | The window program holds no networking library, and its own code connects to this PC only | The program that starts the engine and shows the screen has no means to send anything to another computer. See `docs/desktop-window.md`. | 2.9 |
 | 10 | The window's browser part is started with its own connections to Microsoft switched off, and a test watches real starts for any connection | Left to itself, Microsoft's WebView2 contacts Microsoft at every start (a configuration service, a sign-in library, an updater). In the window it makes no connection to another computer. See "Connections to other computers" in `docs/desktop-window.md`. | 2.10 |
 | 11 | The backup folder is refused if it is inside the project folder | Backup copies are profile files. The rule that keeps profiles out of version control's reach applies to them too. See `docs/backups.md`. | 2.11 |
+| 12 | The window's browser part is told to remember nothing typed into a form, and a test types into the real window and searches its files | Left to itself, the browser part kept typed recovery keys in plain text, and a fingerprint of each password, in a file of its own outside the encrypted profile. In the window it keeps neither. See "What is typed is not kept" in `docs/desktop-window.md`. | 2.12 |
 
 ## Where your data is
 
@@ -60,6 +61,10 @@ are invented.
   itself. Safeguard 10's test would fail if a connection came back; it is run with the
   other tests and on GitHub. What was found, what stops it and what is still unknown
   are in `docs/desktop-window.md`.
+- **Safeguard 12 covers the window, not a browser tab.** Started the developer's way
+  (`uv run household`), the screen opens in your everyday browser, which keeps its own
+  memory of what is typed and is outside the app's control. Open your own profiles in
+  the window; the demo profile is fine anywhere.
 - **A profile is as safe as its password.** Each profile, and every copy of it, is
   encrypted (`docs/profile-protection.md`). Someone who gets hold of a file can try
   passwords against it for as long as they like, so the password should be long and
