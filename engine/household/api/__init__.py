@@ -3,39 +3,86 @@
 Every request is listed in docs/local-api.md. Requests that change something
 change only the owner's local records, never a financial account
 (requirement 5.3). Only the window or browser tab this engine was started for
-gets an answer (requirements 5.8 and 5.9; see session.py).
+gets an answer (requirements 5.8 and 5.9; see session.py), and a profile's
+data is served only after that profile has been opened with its password
+(requirement 8.3; see household/protection/signin.py).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool, StrictStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import RedirectResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from household import APP_NAME, __version__, config
+from household import APP_NAME, __version__, config, demo
 from household.api import session as session_key
 from household.profiles import ProfileError, ProfileStore
+from household.protection import ProtectionError, clipboard
+from household.protection.signin import SignIn
 
-_STATUS_FOR = {"invalid": 400, "exists": 409, "missing": 404}
+_PROFILE_REFUSALS = {"invalid": 400, "exists": 409, "missing": 404}
+_PROTECTION_REFUSALS = {
+    "invalid": 400,  # a new password shorter than 12 characters
+    "invalid_key": 400,  # not 8 groups of 4
+    "wrong": 403,  # a wrong password or recovery key
+    "declined": 403,  # Windows did not confirm the person
+    "unavailable": 403,  # this PC's Windows account cannot open the profile
+    "in_use": 409,  # open in another copy of the app
+    "damaged": 422,
+    "unknown_format": 422,
+    "not_open": 423,
+    "wait": 429,
+    "save_failed": 503,
+}
+# The standard answer to a badly formed request repeats what was sent, which for
+# these requests could be a password. This sentence is sent instead.
+NOT_UNDERSTOOD = "The request was not understood."
 
 
-class ProfileName(BaseModel):
-    name: str
+class SignInRequest(BaseModel):
+    name: StrictStr
+    password: StrictStr
+
+
+class NewProfile(BaseModel):
+    name: StrictStr
+    password: StrictStr
+
+
+class NewPassword(BaseModel):
+    new_password: StrictStr
+    recovery_key: StrictStr | None = None
+    windows_account: StrictBool = False
 
 
 class Status(BaseModel):
     app: str
     version: str
     profile: str | None
+    locked: str | None
+    recovery_key_waiting: bool
+
+
+class DemoHint(BaseModel):
+    name: str
+    password: str
 
 
 class ProfileList(BaseModel):
     profiles: list[str]
-    open: str | None
+    last_used: str | None
+    demo: DemoHint
+
+
+class Created(BaseModel):
+    name: str
+    recovery_key: str
 
 
 def _built_screen() -> Path | None:
@@ -46,11 +93,29 @@ def _built_screen() -> Path | None:
     return built if (built / "index.html").is_file() else None
 
 
-def create_app(data_dir: Path | None = None, start_key: str | None = None) -> FastAPI:
-    """The engine's app. With no start-up key given, it makes its own."""
+def refusal(code: int, message: str, wait_seconds: int | None = None) -> JSONResponse:
+    content: dict = {"detail": message}
+    if wait_seconds is not None:
+        content["wait_seconds"] = wait_seconds
+    return JSONResponse(content, status_code=code)
+
+
+def create_app(
+    data_dir: Path | None = None,
+    start_key: str | None = None,
+    store: ProfileStore | None = None,
+    copy_to_clipboard: Callable[[str], None] = clipboard.copy_secret,
+) -> FastAPI:
+    """The engine's app. With no start-up key given, it makes its own.
+
+    `store` is for tests, which hand in one with a lighter password setting.
+    """
     app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None)
     session = session_key.Session(start_key)
     app.state.session = session
+    profiles = store if store is not None else ProfileStore(data_dir)
+    sign_in = SignIn(profiles, copy_to_clipboard)
+    app.state.sign_in = sign_in
 
     # Answer only requests that carry this start's session key. The one way in
     # without it is /enter, which exchanges the start-up key for it, once.
@@ -69,15 +134,30 @@ def create_app(data_dir: Path | None = None, start_key: str | None = None) -> Fa
     # Added last, so it is checked first.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
-    def store() -> ProfileStore:
-        return ProfileStore(data_dir)
+    @app.exception_handler(RequestValidationError)
+    async def badly_formed(request: Request, error: RequestValidationError) -> JSONResponse:
+        return refusal(400, NOT_UNDERSTOOD)
 
-    def listing() -> ProfileList:
-        profiles = store()
-        return ProfileList(profiles=profiles.list(), open=profiles.open_name())
+    @app.exception_handler(ProfileError)
+    async def profile_refused(request: Request, error: ProfileError) -> JSONResponse:
+        return refusal(_PROFILE_REFUSALS[error.kind], str(error))
 
-    def refuse(error: ProfileError) -> HTTPException:
-        return HTTPException(status_code=_STATUS_FOR[error.kind], detail=str(error))
+    @app.exception_handler(ProtectionError)
+    async def protection_refused(request: Request, error: ProtectionError) -> JSONResponse:
+        return refusal(_PROTECTION_REFUSALS.get(error.kind, 500), str(error), error.wait_seconds)
+
+    @app.exception_handler(clipboard.ClipboardError)
+    async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
+        return refusal(503, str(error))
+
+    def status_now() -> Status:
+        return Status(
+            app=APP_NAME,
+            version=__version__,
+            profile=sign_in.open_name,
+            locked=sign_in.locked_name,
+            recovery_key_waiting=sign_in.recovery_key_waiting,
+        )
 
     @app.get(session_key.ENTER_PATH, response_model=None)
     def enter(key: str = "") -> Response:
@@ -94,27 +174,48 @@ def create_app(data_dir: Path | None = None, start_key: str | None = None) -> Fa
 
     @app.get("/api/status")
     def status() -> Status:
-        return Status(app=APP_NAME, version=__version__, profile=store().open_name())
+        return status_now()
 
     @app.get("/api/profiles")
     def list_profiles() -> ProfileList:
-        return listing()
+        return ProfileList(
+            profiles=profiles.list(),
+            last_used=profiles.last_used(),
+            demo=DemoHint(name=demo.DEMO_NAME, password=demo.DEMO_PASSWORD),
+        )
 
     @app.post("/api/profiles", status_code=201)
-    def create_profile(body: ProfileName) -> ProfileList:
-        try:
-            store().create(body.name)
-        except ProfileError as error:
-            raise refuse(error) from error
-        return listing()
+    def create_profile(body: NewProfile) -> Created:
+        recovery_key = sign_in.create(body.name, body.password)
+        return Created(name=sign_in.opened().name, recovery_key=recovery_key)
 
     @app.put("/api/profiles/open")
-    def open_profile(body: ProfileName) -> ProfileList:
-        try:
-            store().switch(body.name)
-        except ProfileError as error:
-            raise refuse(error) from error
-        return listing()
+    def open_profile(body: SignInRequest) -> Status:
+        sign_in.open(body.name, body.password)
+        return status_now()
+
+    @app.delete("/api/profiles/open")
+    def lock_profile() -> Status:
+        sign_in.lock()
+        return status_now()
+
+    @app.post("/api/profiles/open/recovery-key/copy", status_code=204)
+    def copy_recovery_key() -> None:
+        sign_in.copy_recovery_key()
+
+    @app.delete("/api/profiles/open/recovery-key", status_code=204)
+    def forget_recovery_key() -> None:
+        sign_in.forget_recovery_key()
+
+    @app.post("/api/profiles/{name}/password")
+    def set_new_password(name: str, body: NewPassword) -> Status:
+        sign_in.reset(
+            name,
+            body.new_password,
+            recovery_key=body.recovery_key,
+            windows_account=body.windows_account,
+        )
+        return status_now()
 
     built = _built_screen()
     if built is not None:

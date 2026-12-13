@@ -42,11 +42,20 @@ code = [
     "engine/household/protection/__init__.py",
     "engine/household/protection/format.py",
     "engine/household/protection/locks.py",
+    "engine/household/protection/opened.py",
+    "engine/household/protection/saving.py",
+    "engine/household/protection/guard.py",
+    "engine/household/protection/signin.py",
+    "engine/household/protection/attempts.py",
+    "engine/household/protection/clipboard.py",
+    "tools/checks/protection.py",
+    "tools/make_format_fixture.py",
 ]
 
 [docs."local-api.md"]
 code = [
     "engine/household/api/__init__.py",
+    "engine/household/protection/signin.py",
     "engine/household/api/session.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",

@@ -16,6 +16,8 @@ class ProtectionError(Exception):
     """A profile file could not be opened, changed or saved."""
 
     kind = "protection"
+    # Seconds until another password will be looked at, when the refusal sets a wait.
+    wait_seconds: int | None = None
 
 
 class DamagedFile(ProtectionError):
@@ -34,6 +36,18 @@ class WrongSecret(ProtectionError):
     """The password or recovery key offered does not open the profile."""
 
     kind = "wrong"
+
+
+class Waiting(ProtectionError):
+    """A wait after wrong passwords is in force; the password offered was not looked at."""
+
+    kind = "wait"
+
+
+class Declined(ProtectionError):
+    """Windows did not confirm the person, so the Windows-account reset was not done."""
+
+    kind = "declined"
 
 
 class InvalidPassword(ProtectionError):
