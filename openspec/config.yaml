@@ -5,7 +5,8 @@ schema: spec-driven
 context: |
   Household is a personal, read-only home finance app that runs on the owner's Windows PC.
   Stack: Python engine (FastAPI, SQLite, pytest, ruff, uv) in engine/, TypeScript + React
-  screen (Vite, Vitest) in ui/. The owner is not a software engineer: write artifacts and
+  screen (Vite, Vitest) in ui/, and a small Rust + Tauri program in window/ that shows the
+  screen in a desktop window ("the window program"). The owner is not a software engineer: write artifacts and
   documents in plain language.
 
   Project standards (every change follows these; the checks must pass, with no exceptions list):
@@ -54,6 +55,19 @@ context: |
     docs/inspection-checklist.md, Demonstration, or Gap: what would verify it, with a **TBR:**
     line and target date). IDs are never reused (openspec/retired-requirements.md). Checked by
     tests/test_requirements.py.
+  - Window program: window/ only starts the engine and shows its screen. It registers no
+    commands and has no permission files, so the page can use nothing on the PC but the
+    engine's local API; the window shows this start's engine address and nothing else, and
+    every request a page makes for any other address is refused before it is sent. Its
+    own code connects to 127.0.0.1 only, with socket code in window/src-tauri/src/engine.rs
+    alone. The packages it names are a written list in tools/checks/window.py, and
+    window/packages.txt (every package built into the Windows program, made by
+    `uv run python -m tools.checks.window --write`) holds no networking library. Rust code
+    passes `cargo fmt --check` and `cargo clippy` with warnings as errors. Checked by
+    tests/test_window_rules.py. The browser part (Microsoft's WebView2) is started with
+    the switches in window/src-tauri/src/browser.rs, so that it makes no connection of
+    its own to another computer; tests/test_window_e2e.py watches real starts for one.
+    See docs/desktop-window.md.
   - Workflow: one branch and one pull request per change; main is never pushed to directly;
     CI (.github/workflows/ci.yml) must be green before merging.
 

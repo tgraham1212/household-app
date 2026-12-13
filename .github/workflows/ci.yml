@@ -1,5 +1,5 @@
 # Runs on GitHub for every push and pull request (requirements 6.5 and 2.7).
-# A pull request is merged only when both jobs are green.
+# A pull request is merged only when all three jobs are green.
 
 name: CI
 
@@ -53,6 +53,83 @@ jobs:
 
       - name: Engine tests and project-standard checks
         run: uv run pytest
+
+  window:
+    name: Window
+    runs-on: windows-latest
+    env:
+      # Without a built window program the window tests fail here; on a PC they are skipped.
+      HOUSEHOLD_REQUIRE_WINDOW: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            ui/package-lock.json
+            window/package-lock.json
+
+      - name: Install the Rust version named in rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      - name: Keep Rust's build files between runs
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: window/src-tauri
+          cache-on-failure: true   # a failed test does not spoil a finished build
+
+      - name: Window code layout
+        run: cargo fmt --manifest-path window/src-tauri/Cargo.toml --check
+
+      - name: Window code faults
+        run: cargo clippy --manifest-path window/src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+
+      - name: Window unit tests
+        run: cargo test --manifest-path window/src-tauri/Cargo.toml --locked
+
+      - name: Install the engine's packages
+        run: uv sync --locked
+
+      - name: Install the screen's packages
+        run: npm --prefix ui ci
+
+      - name: Build the screen
+        run: npm --prefix ui run build
+
+      - name: Install the window's build tool
+        run: npm --prefix window ci
+
+      - name: Build the window program
+        run: npm --prefix window run build
+
+      - name: Give the machine a screen large enough for the window
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Let the tests read which page the window shows
+        # The tests read it through the browser part's debugging port. They ask for
+        # the port through the environment, which WebView2 ignores for a program
+        # with administrator rights, as every program has on this machine. So the
+        # port is set the way Microsoft documents for that case: a machine-wide
+        # Windows setting. It exists on this throwaway machine only.
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name 'Household.exe' -Value '--remote-debugging-port=9333'
+          Set-ItemProperty -Path $key -Name '*' -Value '--remote-debugging-port=9333'
+          "HOUSEHOLD_FIXED_DEBUGGING_PORT=9333" >> $env:GITHUB_ENV
+
+      - name: Window rules and the real window
+        run: uv run pytest tests/test_window_rules.py tests/test_window_e2e.py -rs
 
   secret-scan:
     name: Secret scan

@@ -1,0 +1,37 @@
+# The window program: a small Windows program that starts the engine and shows
+# the screen in a window of its own. See docs/desktop-window.md.
+#
+# The packages under [dependencies] and [build-dependencies] are a written
+# list: tools/checks/window.py fails if one is added without being listed there.
+
+[package]
+name = "household-window"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+publish = false
+description = "The window the Household app opens in."
+
+[[bin]]
+name = "Household"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+getrandom = "0.3"
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+webview2-com = "0.39"
+win32job = "2"
+windows-core = "0.62"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+# No debugger information in the test and linter build: it halves that folder's size.
+[profile.dev]
+debug = 0

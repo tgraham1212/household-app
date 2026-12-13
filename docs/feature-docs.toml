@@ -16,6 +16,7 @@ code = [
     "engine/household/config.py",
     "engine/household/secrets.py",
     "engine/household/allowed_hosts.py",
+    "engine/household/api/session.py",
     ".github/workflows/ci.yml",
 ]
 
@@ -39,6 +40,7 @@ code = [
 [docs."local-api.md"]
 code = [
     "engine/household/api/__init__.py",
+    "engine/household/api/session.py",
     "engine/household/launcher.py",
     "ui/src/api/client.ts",
 ]
@@ -77,4 +79,24 @@ code = [
     "tools/checks/requirements.py",
     "tools/checks/docs.py",
     "openspec/config.yaml",
+]
+
+[docs."desktop-window.md"]
+code = [
+    "window/src-tauri/src/main.rs",
+    "window/src-tauri/src/engine.rs",
+    "window/src-tauri/src/address.rs",
+    "window/src-tauri/src/requests.rs",
+    "window/src-tauri/src/browser.rs",
+    "window/src-tauri/src/app_folder.rs",
+    "window/src-tauri/src/message.rs",
+    "window/src-tauri/Cargo.toml",
+    "window/src-tauri/tauri.conf.json",
+    "window/package.json",
+    "window/scripts/keep-windows-icons.mjs",
+    "rust-toolchain.toml",
+    "tools/checks/window.py",
+    "tools/window_shortcut.ps1",
+    "tools/window_watch.py",
+    ".github/workflows/ci.yml",
 ]

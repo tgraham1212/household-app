@@ -35,6 +35,10 @@ ui/dist/
 ui/storybook-static/
 *.tsbuildinfo
 
+# --- Window program (Rust) --------------------------------------------------
+window/src-tauri/target/
+window/src-tauri/gen/
+
 # --- Editors and operating system -------------------------------------------
 .vscode/
 .idea/

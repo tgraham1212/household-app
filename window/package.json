@@ -1,0 +1,14 @@
+{
+  "name": "household-window",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Builds the window the Household app opens in. See docs/desktop-window.md.",
+  "scripts": {
+    "build": "tauri build --no-bundle",
+    "icon": "tauri icon ../ui/public/favicon.svg && node scripts/keep-windows-icons.mjs",
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/window_shortcut.ps1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

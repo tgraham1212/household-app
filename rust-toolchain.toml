@@ -1,0 +1,7 @@
+# The exact Rust version the window program (window/) is built with, on this
+# PC and on GitHub alike. rustup reads this file and installs what it names.
+# See docs/desktop-window.md.
+
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

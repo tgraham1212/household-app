@@ -1,6 +1,7 @@
 """The `household` command: start the app, or manage profiles.
 
     uv run household                      start the engine and open the screen
+    uv run household --no-browser         start the engine and print the address to open
     uv run household demo                 rebuild the synthetic demo profile
     uv run household profile list
     uv run household profile create NAME
@@ -10,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
 import webbrowser
@@ -18,11 +20,14 @@ import uvicorn
 
 from household import demo
 from household.api import create_app
+from household.api.session import ENTER_PATH, SessionKeyError
 from household.config import ConfigError
 from household.profiles import ProfileError, ProfileStore
 
 LOOPBACK = "127.0.0.1"
 DEFAULT_PORT = 8321
+# The window program hands the engine its start-up key through this setting.
+START_KEY_SETTING = "HOUSEHOLD_START_KEY"
 
 
 class LauncherError(Exception):
@@ -39,11 +44,18 @@ def check_host(host: str) -> str:
     return host
 
 
-def make_server(host: str = LOOPBACK, port: int = DEFAULT_PORT) -> uvicorn.Server:
+def make_server(
+    host: str = LOOPBACK, port: int = DEFAULT_PORT, start_key: str | None = None
+) -> uvicorn.Server:
     settings = uvicorn.Config(
-        create_app(), host=check_host(host), port=port, log_level="warning"
+        create_app(start_key=start_key), host=check_host(host), port=port, log_level="warning"
     )
     return uvicorn.Server(settings)
+
+
+def entrance(port: int, start_key: str) -> str:
+    """The address that exchanges the start-up key for a session (requirement 5.9)."""
+    return f"http://{LOOPBACK}:{port}{ENTER_PATH}?key={start_key}"
 
 
 def prepare_first_run(store: ProfileStore) -> None:
@@ -56,12 +68,20 @@ def prepare_first_run(store: ProfileStore) -> None:
 
 
 def start(host: str, port: int, open_screen: bool) -> None:
-    server = make_server(host, port)
+    # Taken out of the environment so that nothing the engine starts inherits it.
+    supplied = os.environ.pop(START_KEY_SETTING, None)
+    server = make_server(host, port, supplied)
     prepare_first_run(ProfileStore())
-    address = f"http://{LOOPBACK}:{port}/"
-    print(f"Household is running at {address}  (press Ctrl+C to stop)")
+    way_in = entrance(port, server.config.app.state.session.start_key)
     if open_screen:
-        threading.Timer(1.0, webbrowser.open, args=(address,)).start()
+        said = f"Household is running at http://{LOOPBACK}:{port}/  (press Ctrl+C to stop)"
+        threading.Timer(1.0, webbrowser.open, args=(way_in,)).start()
+    elif supplied is None:
+        said = f"Household is running. Open it once at {way_in}  (press Ctrl+C to stop)"
+    else:
+        # Whoever supplied the key already has it; it is not repeated here.
+        said = f"Household is running on port {port} for the program that started it."
+    print(said, flush=True)  # flushed, so it is seen at once when output goes to a file
     server.run()
 
 
@@ -104,7 +124,7 @@ def main(argv: list[str] | None = None) -> None:
             _profile_command(arguments)
         else:
             start(arguments.host, arguments.port, not arguments.no_browser)
-    except (LauncherError, ProfileError, ConfigError) as error:
+    except (LauncherError, ProfileError, ConfigError, SessionKeyError) as error:
         sys.exit(f"Household: {error}")
 
 

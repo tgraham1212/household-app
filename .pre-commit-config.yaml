@@ -28,3 +28,10 @@ repos:
         stages: [pre-push]
         pass_filenames: false
         always_run: true
+
+      - id: window-format
+        name: Window program format (cargo fmt)
+        entry: cargo fmt --manifest-path window/src-tauri/Cargo.toml --check
+        language: system
+        types: [rust]
+        pass_filenames: false
