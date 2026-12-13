@@ -10,6 +10,7 @@ Build the program with:  npm --prefix window run build
 
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -149,8 +150,17 @@ def test_second_start_hands_over_to_the_first(start):
         lambda: not tools.is_minimized(window), 5, "the open window did not come back up."
     )
     tools.wait_until(lambda: tools.in_front() == window, 5, "the open window is not in front.")
-    copies = [name for _, name in tools.programs().values() if name == tools.PROGRAM]
-    assert len(copies) == 1
+
+    def only_the_first_is_left():
+        table = tools.programs()
+        return [pid for pid, (_, name) in table.items() if name == tools.PROGRAM] == [first.pid]
+
+    # Windows can go on listing a program for a moment after it has ended.
+    tools.wait_until(
+        only_the_first_is_left,
+        5,
+        f"a copy other than the first (id {first.pid}) is running; the second was id {second.pid}.",
+    )
     assert len(first.windows()) == 1
     # One engine: the first copy's. (It shows as two programs, because the
     # Python in a virtual environment is a small starter for the real one.)
@@ -370,3 +380,36 @@ def test_running_window_makes_no_outside_connection(start):
         ]
         assert connections == [], f"the {kind} start connected to other computers: {connections}"
         assert "msedgewebview2.exe" in seen["programs"].values(), "the browser part was watched"
+
+
+# -- the tests' own tools ------------------------------------------------------
+
+
+def test_the_tools_find_what_a_program_started():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])  # noqa: S603
+    try:
+        tools.wait_until(lambda: len(tools.started_by(child.pid)) >= 1, 10, "no real Python yet.")
+        family = tools.started_by(os.getpid())
+        # The Python in a virtual environment is a small starter for the real one.
+        assert family[child.pid] in tools.ENGINE_PROGRAMS
+        assert set(tools.started_by(child.pid).values()) <= {*tools.ENGINE_PROGRAMS, "conhost.exe"}
+        assert set(tools.started_by(child.pid)) <= set(family)
+    finally:
+        child.kill()
+        child.wait(timeout=10)
+
+
+def test_a_reused_program_number_is_not_taken_for_a_parent(monkeypatch):
+    # Number 500 once belonged to a program that started 600 and then ended. Now
+    # it belongs to something the window program (100) started. This is what a
+    # GitHub machine showed: the whole machine listed under the window program.
+    listing = {
+        100: (1, "Household.exe", 1_000),
+        500: (100, "python.exe", 1_010),
+        600: (500, "wininit.exe", 5),
+        700: (600, "services.exe", 6),
+        800: (500, "python.exe", 1_020),
+    }
+    monkeypatch.setattr(tools, "_listing", lambda: listing)
+
+    assert tools.started_by(100) == {500: "python.exe", 800: "python.exe"}

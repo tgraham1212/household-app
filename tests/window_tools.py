@@ -50,6 +50,7 @@ if sys.platform == "win32":
     _user32 = ctypes.WinDLL("user32", use_last_error=True)
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     _iphlpapi = ctypes.WinDLL("iphlpapi")
+    _ntdll = ctypes.WinDLL("ntdll")
     _ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     _user32.EnumWindows.argtypes = [_ENUM, wintypes.LPARAM]
     _user32.EnumChildWindows.argtypes = [wintypes.HWND, _ENUM, wintypes.LPARAM]
@@ -68,7 +69,6 @@ if sys.platform == "win32":
         wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
     ]  # fmt: skip
     _user32.GetForegroundWindow.restype = wintypes.HWND
-    _kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     _kernel32.OpenProcess.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     # Report real pixels, not ones scaled for a high-resolution screen.
@@ -105,48 +105,102 @@ def accepts_connections(port: int) -> bool:
 # -- programs ------------------------------------------------------------------
 
 
-class _ProcessEntry(ctypes.Structure):
+class _Name(ctypes.Structure):
     _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", wintypes.LONG),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", wintypes.WCHAR * 260),
+        ("length", wintypes.USHORT),
+        ("room", wintypes.USHORT),
+        ("text", ctypes.c_void_p),
     ]
+
+
+class _ProgramRecord(ctypes.Structure):
+    """The start of one entry in Windows' own list of running programs."""
+
+    _fields_ = [
+        ("next_entry", wintypes.ULONG),
+        ("threads", wintypes.ULONG),
+        ("working_set", ctypes.c_longlong),
+        ("hard_faults", wintypes.ULONG),
+        ("most_threads", wintypes.ULONG),
+        ("cycle_time", ctypes.c_ulonglong),
+        ("began", ctypes.c_longlong),
+        ("user_time", ctypes.c_longlong),
+        ("kernel_time", ctypes.c_longlong),
+        ("name", _Name),
+        ("priority", wintypes.LONG),
+        ("pid", ctypes.c_void_p),
+        ("parent", ctypes.c_void_p),
+    ]
+
+
+def _listing() -> dict[int, tuple[int, str, int]]:
+    """Every running program: its id, mapped to its parent's id, its name and when it began.
+
+    One question to Windows answers for all of them at once, system programs
+    included. The time is Windows' own count; only earlier and later matter here.
+    """
+    size = wintypes.ULONG(1 << 20)
+    while True:
+        block = ctypes.create_string_buffer(size.value)
+        status = _ntdll.NtQuerySystemInformation(5, block, size, ctypes.byref(size))
+        if status == 0:
+            break
+        code = status & 0xFFFFFFFF
+        if code != 0xC0000004:  # anything but "the block is too small"
+            raise OSError(f"Windows would not list the running programs ({code:#x}).")
+        size = wintypes.ULONG(size.value + (1 << 16))
+    found = {}
+    offset = 0
+    while True:
+        record = _ProgramRecord.from_buffer(block, offset)
+        text, length = record.name.text, record.name.length // 2
+        name = ctypes.wstring_at(text, length) if text else ""
+        found[record.pid or 0] = (record.parent or 0, name, record.began)
+        if not record.next_entry:
+            return found
+        offset += record.next_entry
+
+
+def _began(pid: int) -> int | None:
+    """When one program began, asked of the program itself. It still answers for a
+    program that has ended while this one holds it open; None if it cannot be asked."""
+    handle = _kernel32.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return None
+    times = [wintypes.FILETIME() for _ in range(4)]
+    try:
+        if not _kernel32.GetProcessTimes(wintypes.HANDLE(handle), *map(ctypes.byref, times)):
+            return None
+    finally:
+        _kernel32.CloseHandle(handle)
+    return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
 
 
 def programs() -> dict[int, tuple[int, str]]:
     """Every running program: its id, mapped to its parent's id and its name."""
-    snapshot = _kernel32.CreateToolhelp32Snapshot(0x2, 0)
-    entry = _ProcessEntry()
-    entry.dwSize = ctypes.sizeof(entry)
-    found = {}
-    try:
-        more = _kernel32.Process32FirstW(wintypes.HANDLE(snapshot), ctypes.byref(entry))
-        while more:
-            found[entry.th32ProcessID] = (entry.th32ParentProcessID, entry.szExeFile)
-            more = _kernel32.Process32NextW(wintypes.HANDLE(snapshot), ctypes.byref(entry))
-    finally:
-        _kernel32.CloseHandle(snapshot)
-    return found
+    return {pid: (parent, name) for pid, (parent, name, _) in _listing().items()}
 
 
 def started_by(pid: int) -> dict[int, str]:
-    """The programs started by one program, and by those, and so on: id mapped to name."""
-    table = programs()
+    """The programs started by one program, and by those, and so on: id mapped to name.
+
+    Windows hands the number of a finished program to a new one, and goes on
+    showing the old number as the parent of whatever the finished program had
+    started. So a program counts only if it began after the one it is listed
+    under; otherwise it belongs to an earlier holder of that number.
+    """
+    table = _listing()
     found: dict[int, str] = {}
-    queue = [pid]
+    queue = [(pid, table[pid][2] if pid in table else _began(pid))]
     while queue:
-        parent = queue.pop()
-        for child, (its_parent, name) in table.items():
-            if its_parent == parent and child not in found and child != pid:
-                found[child] = name
-                queue.append(child)
+        parent, parent_began = queue.pop()
+        for child, (its_parent, name, began) in table.items():
+            if its_parent != parent or child in found or child == pid:
+                continue
+            if parent_began is not None and began < parent_began:
+                continue
+            found[child] = name
+            queue.append((child, began))
     return found
 
 
