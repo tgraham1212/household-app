@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 from conftest import enter
-from household import demo
+from household import demo, secrets
 from household.api import create_app
 from household.connections.linking import Linking
 from household.connections.refresh import Refresher
@@ -347,13 +347,21 @@ def test_a_busy_refresh_and_an_engine_without_a_browser(store, double):
         engine.state.sign_in.lock()
 
 
-def test_the_demo_profile_takes_no_connection(engine, store, double):
+def test_the_demo_profile_takes_no_connection(engine, store, double, credentials, monkeypatch):
     demo.build(store)
     hold(double, bank())
     client = enter(engine)
     sign_in(client, demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    asked: list[str] = []
+    monkeypatch.setattr(
+        secrets, "get_secret", lambda name: asked.append(name) or credentials.get(name)
+    )
     listed = client.get("/api/connections").json()
     assert (listed["can_connect"], listed["waiting"], listed["connections"]) == (False, 0, [])
+    assert listed["logins_used"] == 0
+    assert client.get("/api/accounts").status_code == 200
+    assert client.get("/api/transactions").status_code == 200
+    assert asked == [], "the demo's views never ask Credential Manager"
     for path in ("/api/connections/take-over", "/api/connections"):
         refused = client.post(path)
         assert refused.status_code == 403 and "demo profile" in refused.json()["detail"]

@@ -303,6 +303,8 @@ def create_app(
     def connections_now() -> dict:
         profile = sign_in.opened()
         idle = {"state": "idle"}
+        # The demo takes no connection, so it never asks Credential Manager about logins.
+        is_demo = profile.name.lower() == demo.DEMO_NAME
         return {
             "connections": [
                 {
@@ -318,9 +320,9 @@ def create_app(
             ],
             # Logins held on this PC that this profile does not have yet.
             "waiting": len(connection_store.waiting(profile)),
-            "logins_used": len(connection_store.held_logins()),
+            "logins_used": 0 if is_demo else len(connection_store.held_logins()),
             "login_limit": connection_store.LOGIN_LIMIT,
-            "can_connect": profile.name.lower() != demo.DEMO_NAME,
+            "can_connect": not is_demo,
             "refresh": refresher.state() if working_for["refresh"] is profile else idle,
             "linking": (
                 linking.state()

@@ -1,4 +1,4 @@
-"""Tests of the real window: requirements 2.10, 2.12, 5.11 and 5.13 to 5.18.
+"""Tests of the real window: requirements 2.10, 2.12, 5.11, 5.13 to 5.18 and 10.13.
 
 These start the built window program (window/src-tauri/target/release/Household.exe),
 so windows open on the screen for a few seconds while they run. They are
@@ -14,12 +14,14 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 
 import pytest
 import window_tools as tools
+from household import demo
 from household.profiles import ProfileStore
 from household.protection import locks
 from protection_tools import TEST_COST
@@ -527,6 +529,51 @@ def test_typed_values_are_not_kept(start, data_dir):
     assert tools.copies_kept(browser_folder, typed) == {}
     assert _form_values_recorded(browser_folder) == {}
     assert _saved_passwords(browser_folder) == 0
+
+
+# -- requirement 10.13 ---------------------------------------------------------
+
+
+def test_demo_profile_opens_on_its_accounts(start):
+    """A real start and sign-in to the demo shows its accounts, and nothing leaves this PC."""
+    demo.build(ProfileStore())
+    shown = [name for _, name, *_ in demo.generate()["accounts"]]
+    running = start()
+    outside: dict[tuple[int, str, int], float] = {}
+    began, done = time.monotonic(), threading.Event()
+
+    def watch():
+        names = {running.pid: tools.PROGRAM}
+        while not done.is_set():
+            names.update(running.started())
+            for found in tools.outside_connections(names):
+                outside.setdefault(found, round(time.monotonic() - began, 1))
+            time.sleep(0.05)
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        window = running.window()
+        running.shows(f"http://{tools.THIS_PC}:{running.engine_port()}/")
+        page = running.page()
+        page.wait_for_button("Sign in")
+        tools.type_into(page, window, "Password", demo.DEMO_PASSWORD)
+        tools.press(window, "enter")
+
+        # Scenario: Accounts of several kinds (requirement 10.13), on the first screen.
+        page.wait_for(shown[0])
+        for name in shown:
+            assert page.says(name), f"the accounts view lists {name!r}"
+        for heading in ("Checking", "Savings", "Credit cards", "Investments", "Loans"):
+            assert page.says(heading), f"the accounts view has the {heading!r} group"
+        assert page.has_button("Refresh") is False, "the demo has no connection to refresh"
+        assert page.has_button("Lock")
+        time.sleep(5)  # a few seconds on the screen, still watched
+        page.close()
+    finally:
+        done.set()
+        watcher.join(timeout=5)
+    assert outside == {}, f"the start and sign-in connected to other computers: {outside}"
 
 
 # -- the tests' own tools ------------------------------------------------------
