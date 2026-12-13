@@ -243,5 +243,5 @@ The connections view SHALL show, for each connection, the institution, when it w
 - **THEN** the first shows today's date and time, and the second shows its earlier refresh and the reason it was refused
 
 #### Scenario: A refresh is running
-- **WHEN** the owner chooses `Refresh` in the view
-- **THEN** the control is unavailable until the refresh ends, and the result then shows what was updated and what was not
+- **WHEN** the owner chooses `Refresh`
+- **THEN** the `Refresh` control is unavailable until the refresh ends, and the connections view then shows what was updated and what was not

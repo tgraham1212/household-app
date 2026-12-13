@@ -4,15 +4,31 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
+  accounts,
+  connections,
+  connectionsWaiting,
+  holdings,
+  transactionPage,
+} from "../fixtures/sample";
+import {
+  connectInstitution,
   copyRecoveryKey,
   createProfile,
   forgetRecoveryKey,
   getStatus,
+  listAccounts,
+  listConnections,
+  listHoldings,
   listProfiles,
+  listTransactions,
   lock,
   Refusal,
+  refreshConnections,
+  renewConnection,
+  setAccountKind,
   setNewPassword,
   signIn,
+  takeOverConnections,
 } from "./client";
 
 const STATUS = {
@@ -137,4 +153,65 @@ test("an engine that does not answer is not mistaken for a refusal", async () =>
 
   expect(failure).toBeInstanceOf(TypeError);
   expect(failure).not.toBeInstanceOf(Refusal);
+});
+
+test("the accounts requests go to the addresses of docs/local-api.md and give back what the engine sent", async () => {
+  answers.push(
+    { status: 200, body: { accounts } },
+    { status: 204 },
+    { status: 204 },
+    { status: 200, body: transactionPage },
+    { status: 200, body: { ...transactionPage, page: 3 } },
+    { status: 200, body: { accounts: holdings } },
+  );
+
+  expect(await listAccounts()).toEqual(accounts);
+  expect(await setAccountKind(4, "loan")).toBeUndefined();
+  expect(await setAccountKind(4, null)).toBeUndefined();
+  expect((await listTransactions(1)).history_begins_on).toBe("2025-06-14");
+  expect((await listTransactions(1, 3)).page).toBe(3);
+  expect(await listHoldings()).toEqual(holdings);
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/accounts", body: undefined },
+    { method: "PUT", path: "/api/accounts/4/kind", body: { kind: "loan" } },
+    { method: "PUT", path: "/api/accounts/4/kind", body: { kind: null } },
+    { method: "GET", path: "/api/accounts/1/transactions?page=1", body: undefined },
+    { method: "GET", path: "/api/accounts/1/transactions?page=3", body: undefined },
+    { method: "GET", path: "/api/holdings", body: undefined },
+  ]);
+});
+
+test("the connections requests send no body: the engine alone decides what is asked of Plaid", async () => {
+  const running = { ...connections, refresh: { state: "running", institution: null } };
+  const linking = { ...connections, linking: { state: "waiting", what: "connect" } };
+  answers.push(
+    { status: 200, body: connectionsWaiting },
+    { status: 200, body: { ...connections, taken: ["Lakeshore Bank"], refused: [] } },
+    { status: 202, body: linking },
+    { status: 202, body: linking },
+    { status: 202, body: running },
+  );
+
+  expect((await listConnections()).waiting).toBe(4);
+  expect((await takeOverConnections()).taken).toEqual(["Lakeshore Bank"]);
+  expect((await connectInstitution()).linking.state).toBe("waiting");
+  expect((await renewConnection(4)).linking.state).toBe("waiting");
+  expect((await refreshConnections()).refresh.state).toBe("running");
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/connections", body: undefined },
+    { method: "POST", path: "/api/connections/take-over", body: undefined },
+    { method: "POST", path: "/api/connections", body: undefined },
+    { method: "POST", path: "/api/connections/4/renewal", body: undefined },
+    { method: "POST", path: "/api/connections/refresh", body: undefined },
+  ]);
+});
+
+test("a refused connection request carries the engine's own words", async () => {
+  answers.push({ status: 409, body: { detail: "A refresh is already running." } });
+
+  const refusal = await refreshConnections().catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({ code: 409, message: "A refresh is already running." });
 });

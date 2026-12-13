@@ -3,6 +3,15 @@
 // Nothing here comes from a real person or account. Amounts are whole minor
 // units (US cents), as the engine sends them.
 
+import type {
+  Account,
+  AccountName,
+  Connection,
+  Connections,
+  HoldingsAccount,
+  RefreshResult,
+  TransactionPage,
+} from "../api/client";
 import type { NavSection } from "../components/AppHeader";
 import type { LegendItem } from "../components/Legend";
 import { categoryColor } from "../tokens/tokens";
@@ -33,6 +42,17 @@ export const sections: NavSection[] = [
   { id: "assets", label: "Assets", views: [] },
   { id: "projections", label: "Projections", views: [] },
 ];
+
+/** Settings: reached from the gear beside Lock, not a tab. */
+export const settingsSection: NavSection = {
+  id: "settings",
+  label: "Settings",
+  views: [
+    { id: "connections", label: "Connections" },
+    { id: "account-kinds", label: "Account kinds" },
+    { id: "status", label: "Status" },
+  ],
+};
 
 export const categories = [
   "Housing",
@@ -122,3 +142,182 @@ export const projection = monthLabels(2026, 11, 6).map((label, step) => {
 export const profileNames = ["home", "demo", "parents"];
 export const DEMO_HINT = { name: "demo", password: "household-demo" };
 export const RECOVERY_KEY = ["K7QD", "2MXR", "9TFA", "HW4C", "B6NP", "E3YZ", "J8LU", "5VGS"].join("-");
+
+// -- accounts and connections (invented, like the demo profile's) --------------
+
+const usd = (minor: number) => ({ minor, currency: CURRENCY });
+const account = (
+  id: number,
+  kind: Account["kind"],
+  name: string,
+  institution: string,
+  mask: string,
+  balance: number | null,
+  available: number | null = null,
+  balance_on: string | null = "2026-12-12",
+): Account => ({
+  id,
+  name,
+  kind,
+  kind_set_by_owner: false,
+  institution,
+  mask,
+  reported: kind.replace("_", " "),
+  balance: balance === null ? null : usd(balance),
+  available: available === null ? null : usd(available),
+  limit: null,
+  balance_on,
+});
+
+export const accounts: Account[] = [
+  account(1, "checking", "Everyday Checking", "Lakeshore Bank", "4417", 481236, 471236),
+  account(2, "checking", "Joint Checking", "Lakeshore Bank", "2093", 214008, 214008),
+  account(3, "savings", "Rainy Day Savings", "Lakeshore Bank", "9020", 1825000, 1825000),
+  account(4, "credit_card", "Rewards Card", "Summit Card Services", "7751", -128419, 1071581, "2026-12-09"),
+  account(5, "investment", "Brokerage", "Northfield Investments", "3306", 14291844),
+  account(6, "investment", "Rollover IRA", "Northfield Investments", "8842", 8830615),
+  account(7, "loan", "Home Mortgage", "Lakeshore Bank", "5568", -18641072),
+];
+
+/** An account its institution gave no balance for. */
+export const accountWithoutBalance: Account = account(8, "other", "Health Savings", "Harbor Credit Union", "1180", null);
+
+const nameOf = ({ id, name, kind, kind_set_by_owner, institution, mask, reported }: Account): AccountName => ({
+  id,
+  name,
+  kind,
+  kind_set_by_owner,
+  institution,
+  mask,
+  reported,
+});
+const spent = (
+  id: number,
+  posted_on: string,
+  description: string,
+  category: string | null,
+  minor: number | null,
+  pending = false,
+) => ({
+  id,
+  posted_on,
+  description,
+  merchant: null,
+  category,
+  pending,
+  amount: minor === null ? null : usd(minor),
+});
+
+export const transactionPage: TransactionPage = {
+  account: nameOf(accounts[0]),
+  transactions: [
+    spent(1214, "2026-12-12", "Corner Market", "Groceries", -8417, true),
+    spent(1213, "2026-12-10", "Payroll, Ridgeline Design", "Income", 294000),
+    spent(1212, "2026-12-09", "Lakeshore Bank mortgage payment", "Loan payments", -161240),
+    spent(1211, "2026-12-08", "Blue Heron Cafe", "Restaurants", -1460),
+    spent(1210, "2026-11-30", "Cash withdrawal", null, -10000),
+    spent(1209, "2026-11-28", "Tall Pines Hardware", "Home", null),
+  ],
+  total: 1214,
+  page: 1,
+  pages: 13,
+  history_begins_on: "2025-06-14",
+};
+
+const held = (
+  symbol: string | null,
+  name: string,
+  quantity: string,
+  price: string | null,
+  value: number | null,
+  cost: number | null,
+) => ({
+  name,
+  symbol,
+  quantity,
+  price,
+  price_on: price === null ? null : "2026-12-11",
+  currency: CURRENCY,
+  value: value === null ? null : usd(value),
+  cost_basis: cost === null ? null : usd(cost),
+});
+
+export const holdings: HoldingsAccount[] = [
+  {
+    ...nameOf(accounts[4]),
+    as_of: "2026-12-12",
+    total: usd(14291844),
+    positions: [
+      held("NFTSX", "Northfield Total Stock Index", "412.118", "168.42", 6940891, 5120000),
+      held("NFINX", "Northfield International Index", "610.45", "54.1", 3302535, 3011840),
+      held("NFBND", "Northfield Bond Index", "2105.002", "10.86", 2286032, 2390411),
+      held("NFSCV", "Northfield Small Cap Value", "148.33", "88.75", 1316429, 1005000),
+      held("NFMMX", "Northfield Money Market", "4459.57", "1", 445957, 445957),
+    ],
+  },
+  {
+    ...nameOf(accounts[5]),
+    as_of: "2026-12-12",
+    total: usd(8830615),
+    positions: [
+      held("NFTSX", "Northfield Total Stock Index", "310", "168.42", 5221020, 4000000),
+      held("NFBND", "Northfield Bond Index", "2840.5", "10.86", 3084783, 3150000),
+      held(null, "Cash", "5248.12", null, 524812, null),
+    ],
+  },
+];
+
+const connection = (
+  id: number,
+  institution: string,
+  refreshed_at: string | null,
+  permission_ends_on: string,
+  attention: string[] = [],
+): Connection => ({
+  id,
+  institution,
+  refreshed_at,
+  tried_at: "2026-12-13T12:42:00Z",
+  permission_ends_on,
+  connected_here: true,
+  attention,
+});
+
+export const connections: Connections = {
+  connections: [
+    connection(1, "Harbor Credit Union", "2026-12-13T12:42:00Z", "2027-01-02", [
+      "Permission ends in 20 days, on 2027-01-02. Renew it",
+    ]),
+    connection(2, "Lakeshore Bank", "2026-12-13T12:42:00Z", "2027-11-14"),
+    connection(3, "Northfield Investments", "2026-12-13T12:42:00Z", "2027-11-20"),
+    connection(4, "Summit Card Services", "2026-12-09T23:10:00Z", "2027-11-14", [
+      "The institution asks for a new sign-in. Renew it",
+    ]),
+  ],
+  waiting: 0,
+  logins_used: 4,
+  login_limit: 10,
+  can_connect: true,
+  refresh: { state: "idle" },
+  linking: { state: "idle" },
+};
+
+/** A profile that has no connections yet, on a PC that holds logins made earlier. */
+export const connectionsWaiting: Connections = { ...connections, connections: [], waiting: 4 };
+
+export const refreshResult: RefreshResult = {
+  at: "2026-12-13T12:42:00Z",
+  stored: true,
+  connections: [
+    { institution: "Harbor Credit Union", ok: true, message: "Nothing new.", notes: [] },
+    { institution: "Lakeshore Bank", ok: true, message: "6 new transactions.", notes: [] },
+    { institution: "Northfield Investments", ok: true, message: "2 new transactions, 8 positions.", notes: [] },
+    {
+      institution: "Summit Card Services",
+      ok: false,
+      message: "Summit Card Services asks you to sign in again.",
+      notes: [],
+    },
+  ],
+  message: "3 of 4 connections were read.",
+};

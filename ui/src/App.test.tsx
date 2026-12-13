@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App, { STATUS_EVERY_MS } from "./App";
 import * as client from "./api/client";
 import { Refusal, type ProfileList, type Status } from "./api/client";
-import { RECOVERY_KEY } from "./fixtures/sample";
+import { accounts, connections, holdings, RECOVERY_KEY, transactionPage } from "./fixtures/sample";
 
 vi.mock("./api/client", async (original) => ({
   ...(await original<typeof client>()),
@@ -19,6 +19,11 @@ vi.mock("./api/client", async (original) => ({
   copyRecoveryKey: vi.fn(),
   forgetRecoveryKey: vi.fn(),
   setNewPassword: vi.fn(),
+  listAccounts: vi.fn(),
+  listConnections: vi.fn(),
+  listHoldings: vi.fn(),
+  listTransactions: vi.fn(),
+  refreshConnections: vi.fn(),
 }));
 
 const engine = vi.mocked(client);
@@ -43,7 +48,17 @@ const WRONG = new Refusal(403, "That password does not open the home profile.", 
 
 beforeEach(() => {
   engine.listProfiles.mockResolvedValue(LIST);
+  engine.listAccounts.mockResolvedValue(accounts);
+  engine.listConnections.mockResolvedValue(connections);
+  engine.listHoldings.mockResolvedValue(holdings);
+  engine.listTransactions.mockResolvedValue(transactionPage);
 });
+
+/** Open Settings, then one of its views. */
+async function openSettings(view: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("link", { name: view }));
+}
 
 afterEach(() => {
   cleanup();
@@ -72,7 +87,8 @@ test("shows version and open profile", async () => {
   render(<App />);
 
   expect(await screen.findByRole("heading", { name: "Household" })).toBeTruthy();
-  expect(screen.getByText("0.1.0")).toBeTruthy();
+  await openSettings("Status");
+  expect(await screen.findByText("0.1.0")).toBeTruthy();
   expect(screen.getByText("demo")).toBeTruthy();
   expect(screen.getByText("demo profile, read-only")).toBeTruthy();
 });
@@ -174,7 +190,7 @@ test("shows the locked screen once the engine has closed the profile", async () 
   render(<App />);
   await pass();
   expect(screen.getByText("home profile, read-only")).toBeTruthy();
-  expect(screen.getByText("0.1.0")).toBeTruthy();
+  expect(screen.getByText("Everyday Checking")).toBeTruthy();
 
   // Windows locked, so the engine closed the profile. The screen was not told;
   // it finds out the next time it asks.
@@ -183,7 +199,8 @@ test("shows the locked screen once the engine has closed the profile", async () 
 
   expect(STATUS_EVERY_MS).toBeLessThanOrEqual(5000);
   expect(screen.getByRole("heading", { name: "home is locked" })).toBeTruthy();
-  expect(screen.queryByText("0.1.0"), "none of the profile's screen is left").toBeNull();
+  expect(screen.queryByText("Everyday Checking"), "none of the profile's screen is left").toBeNull();
+  expect(screen.queryByText(/Lakeshore Bank/), "none of what the views held is left").toBeNull();
   expect(screen.queryByText("home profile, read-only")).toBeNull();
   expect(screen.queryByRole("banner")).toBeNull();
 
@@ -216,7 +233,7 @@ test("Lock in the header closes the profile and shows the locked screen", async 
 
   expect(await screen.findByRole("heading", { name: "home is locked" })).toBeTruthy();
   expect(engine.lock).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText("0.1.0")).toBeNull();
+  expect(screen.queryByText("Everyday Checking")).toBeNull();
 });
 
 test("a new profile's recovery key is shown once, and Continue waits for the tick box", async () => {
@@ -334,7 +351,8 @@ test("shows when the last backup was made or why it was missed", async () => {
   // The copy was made, or was already current: its date and time, as this PC shows them.
   engine.getStatus.mockResolvedValue(OPEN);
   render(<App />);
-  await screen.findByText("home profile, read-only");
+  await openSettings("Status");
+  await screen.findByText("Backup");
   const when = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" }).format(
     new Date("2026-12-13T10:15:00Z"),
   );
@@ -346,13 +364,64 @@ test("shows when the last backup was made or why it was missed", async () => {
   const missed = "The backup was not made: the folder D:\\Household backups could not be reached.";
   engine.getStatus.mockResolvedValue({ ...OPEN, backup: { newest: null, missed } });
   render(<App />);
-  await screen.findByText("home profile, read-only");
+  // It is said on the first screen shown after sign-in, and in Settings, Status.
+  expect((await screen.findByRole("alert")).textContent).toContain(missed);
+  await openSettings("Status");
+  await screen.findByText("Backup");
   expect(backupOf()).toBe(missed);
   cleanup();
 
   // No backup folder has been set.
   engine.getStatus.mockResolvedValue({ ...OPEN, backup: { newest: null, missed: "No backup folder is set." } });
   render(<App />);
-  await screen.findByText("home profile, read-only");
+  expect((await screen.findByRole("alert")).textContent).toContain("No backup folder is set.");
+  await openSettings("Status");
+  await screen.findByText("Backup");
   expect(backupOf()).toBe("No backup folder is set.");
+});
+
+test("each view is reached from the header", async () => {
+  engine.getStatus.mockResolvedValue(OPEN);
+  render(<App />);
+
+  // After sign-in: Assets, Accounts, with the first account chosen.
+  expect(await screen.findByRole("heading", { name: "Accounts" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Latest transactions" })).toBeTruthy();
+  const tabs = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("link");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Spending", "Investments", "Assets"]);
+
+  fireEvent.click(screen.getByRole("link", { name: "Spending" }));
+  expect(await screen.findByText(/History begins/)).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Account" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("link", { name: "Investments" }));
+  expect(await screen.findByRole("heading", { name: "Rollover IRA …8842" })).toBeTruthy();
+
+  await openSettings("Connections");
+  expect(await screen.findByRole("heading", { name: "Connections" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Account kinds" }));
+  expect(await screen.findByRole("heading", { name: "Account kinds" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Status" }));
+  expect(await screen.findByText("0.1.0")).toBeTruthy();
+});
+
+test("Refresh in the header starts a refresh and is switched off until it ends", async () => {
+  vi.useFakeTimers();
+  engine.getStatus.mockResolvedValue(OPEN);
+  const running = { ...connections, refresh: { state: "running" as const, institution: "Lakeshore Bank" } };
+  engine.refreshConnections.mockResolvedValue(running);
+  render(<App />);
+  await pass();
+
+  // Two of the sample connections need attention.
+  expect(screen.getByRole("button", { name: /^2 to fix/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  await pass();
+  expect(engine.refreshConnections).toHaveBeenCalledTimes(1);
+  expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("Refreshing Lakeshore Bank")).toBeTruthy();
+
+  engine.listConnections.mockResolvedValue({ ...connections, refresh: { state: "idle" } });
+  await pass(2000);
+  expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(false);
 });

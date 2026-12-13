@@ -1,0 +1,59 @@
+.line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.said {
+  color: var(--color-text-quiet);
+}
+
+.fix {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fix:hover {
+  color: var(--color-text);
+}
+
+/* The "!" mark, so attention does not rest on colour alone (requirement 7.18). */
+.mark {
+  width: 14px;
+  height: 14px;
+  background: var(--color-loss);
+  color: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.refresh {
+  height: 30px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-rule-control);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.refresh:hover:not(:disabled) {
+  border-color: var(--color-text-quiet);
+  background: var(--color-surface-band);
+}
+
+.refresh:disabled {
+  color: var(--color-text-quiet);
+  cursor: default;
+}

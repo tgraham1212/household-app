@@ -316,19 +316,36 @@ A `household connections` command group mirrors the changing requests (`take-ove
 
 ### 11. The views
 
-After sign-in the header's first level gains **Accounts** (second level: Balances,
-Transactions, Holdings) and **Connections**; Status stays. All four views are tables built
-from `DataTable`, `Panel`, `Money` and `Notice`, in the look already chosen.
+The views go where the owner's chosen header already has room (`docs/screen-map.md`): the
+five tabs settled in the look mock-ups (Overview, Spending, Investments, Assets,
+Projections), not new tabs of their own.
 
-By the owner's standing rule for design decisions, the layout is chosen from mock-ups
-before it is built: two or three arrangements of the four views, with invented data,
-published privately, picked and adjusted by the owner. That is the first task of the
-screens group, and it may move details that the requirements leave open (grouping order,
-which columns are shown, where the refresh result appears). It does not change what the
-requirements say must be shown.
+| View | Where |
+|---|---|
+| Accounts (requirement 10.13) | Assets, Accounts |
+| Transactions (10.14) | Spending, Register, for all accounts or one |
+| Holdings (10.15) | Investments, Holdings |
+| Connections (10.16) | Settings, Connections |
+| Choosing an account's kind (10.10) | Settings, Account kinds |
+| The status panel shown today | Settings, Status |
 
-Copy follows the owner's rule: no explanatory panels. A fact is said once, where it
-matters (the 10-login note at Connect; "history begins on" in the transactions view).
+Setup that is done once or rarely lives in Settings. On 2026-12-13 the owner chose to reach it
+from a gear button beside Lock, both drawn as icons in the app icon's style rather than words,
+each with its name for screen readers and as a tooltip. Refresh is used often, so it sits in the header itself, with the time of the last
+refresh and a mark when a connection needs attention. Tabs with nothing built yet are hidden
+until their change builds them; the first tab shown after sign-in is Assets.
+
+All the views are tables built from `DataTable`, `Panel`, `Money` and `Notice`, in the
+look already chosen. Copy follows the owner's rule: no explanatory panels. A fact is said once,
+where it matters (the 10-login note at Connect; "history begins on" in the Register).
+
+Mock-ups: https://claude.ai/artifact/G9nCKfhAgwM9SnkkQXRUso (private). On 2026-12-13 the
+owner preferred layout B of round 1 (accounts on the left, the chosen account on the right)
+and set round 1 aside because it gave Accounts, Connections and Status tabs of their own.
+Round 2 places the views as above; the owner chose it on 2026-12-13, with Settings and Lock
+turned from words into icons. Round 3 drew the two icons; the owner chose set B on 2026-12-13:
+a solid gear with a round hole, and a padlock whose shackle is the roof's round-ended stroke
+and whose keyhole is the door's square.
 
 ### 12. Tests never reach Plaid
 

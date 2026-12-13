@@ -21,6 +21,14 @@ code = [
     ".github/workflows/ci.yml",
 ]
 
+[docs."screen-map.md"]
+code = [
+    "ui/src/App.tsx",
+    "ui/src/SignedIn.tsx",
+    "ui/src/components/AppHeader.tsx",
+    "ui/src/fixtures/sample.ts",
+]
+
 [docs."read-only.md"]
 code = [
     "engine/household/sources/base.py",

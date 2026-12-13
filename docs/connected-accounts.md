@@ -204,6 +204,30 @@ Connecting a new institution and renewing are done from the screen.
 
 The requests the screen uses are listed in `docs/local-api.md`.
 
+## Where it shows on the screen
+
+The views sit in the tabs already chosen for the app (`docs/screen-map.md`):
+
+- **Assets, Accounts** (`ui/src/screens/AccountsScreen.tsx`): every account by kind, with
+  its institution, latest balance and that balance's date. The chosen account's figures sit
+  beside the list, with its latest transactions, or its positions for an investment account.
+  This is the first view after sign-in.
+- **Spending, Register** (`ui/src/screens/TransactionsScreen.tsx`): one account's
+  transactions, newest first, chosen with the picker at the right of the views row.
+- **Investments, Holdings** (`ui/src/screens/HoldingsScreen.tsx`): each investment account's
+  positions.
+- **Settings**, reached from the gear beside Lock: Connections
+  (`ui/src/screens/ConnectionsScreen.tsx`), Account kinds
+  (`ui/src/screens/AccountKindsScreen.tsx`) and Status.
+- **The refresh line** at the right of the header (`ui/src/components/RefreshLine.tsx`): when
+  the data was last refreshed, Refresh, and a "!" mark with how many connections need
+  attention, which leads to Settings, Connections. It is shown once the profile has a
+  connection.
+
+`ui/src/SignedIn.tsx` asks the engine for each view's data when it is opened, and asks about
+the connections every 2 seconds while a refresh or a link is under way. When the profile is
+locked, all of it is dropped from the screen.
+
 ## Keeping This Document Current
 
 Update this document in the same change as any edit to the files listed under **Code**

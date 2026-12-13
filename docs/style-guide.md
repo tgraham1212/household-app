@@ -131,9 +131,12 @@ Each component is four files side by side in `ui/src/components/`: the component
 | Component | What it is | Requirement |
 |---|---|---|
 | `ui/src/components/AppIcon.tsx` | The house on the total line: roof, chimney and door standing on a double rule. The browser-tab icon is the same drawing. | 7.10 |
-| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; the open profile and "read-only"; below the rule, the current section's views. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; on the right, the refresh line, the open profile and "read-only", then the gear for Settings and the padlock for Lock; below the rule, the current section's views. Settings is not a tab: while it is open, the gear is filled and Settings' views sit below the rule. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/HeaderIcons.tsx` | The gear and the padlock, drawn on the app icon's 32-unit grid in the same manner: solid shapes, the roof's round-ended stroke for the shackle and the door's square for the keyhole. The drawings are in `ui/src/tokens/icon.ts`. | 7.10 |
+| `ui/src/components/IconButton.tsx` | A square button drawn with an icon and no words. Its name is read out and shown as a tooltip; the current one is filled like the current tab. | 7.12 |
+| `ui/src/components/RefreshLine.tsx` | When the data was last refreshed, the Refresh button, and a "!" mark with how many connections need attention. While a refresh runs, the button is switched off and the line names the institution being read. Dates and times are written by `ui/src/format/dates.ts`. | 10.16 |
 | `ui/src/components/Panel.tsx` | A titled part of a screen, opened by a rule across its top, with an optional note on the right. | |
-| `ui/src/components/DataTable.tsx` | A table with quiet column headings, banded rows, right-aligned figures, an optional selected row and an optional total row closed by a double rule. | 7.9 |
+| `ui/src/components/DataTable.tsx` | A table with quiet column headings, banded rows, right-aligned figures, an optional selected row and an optional total row closed by a double rule. Tables stacked as the groups of one list draw their headings once; the others keep them for screen readers. | 7.9 |
 | `ui/src/components/Money.tsx` | An amount of money, in full or in whole units with the exact amount as its tooltip. The text is built by `ui/src/format/money.ts`. | 4.4, 4.5, 7.8 |
 | `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour. | 7.7 |
 | `ui/src/components/Legend.tsx` | Names beside their colours, for charts. | 7.13 |
@@ -165,11 +168,21 @@ The entries are given invented names and answers and never call the engine.
 | `ui/src/screens/NewProfileScreen.tsx` | Name a new profile and type its password twice. |
 | `ui/src/screens/RecoveryKeyScreen.tsx` | The new recovery key, shown once, with Copy, Print and a tick box to confirm it was saved. |
 | `ui/src/screens/ResetPasswordScreen.tsx` | Set a new password with the recovery key or the Windows account. |
+| `ui/src/screens/AccountsScreen.tsx` | Assets, Accounts: every account by kind with its balance and date, the net of them all, and the chosen account's figures beside the list with its latest transactions or its positions. |
+| `ui/src/screens/TransactionsScreen.tsx` | Spending, Register: one account's transactions, newest first, 100 to a page, and the day its history begins; the account picker for the views row. |
+| `ui/src/screens/HoldingsScreen.tsx` | Investments, Holdings: each investment account's positions and total. |
+| `ui/src/screens/ConnectionsScreen.tsx` | Settings, Connections: each connection, its last refresh and what needs attention; the last refresh's result; adding the logins made earlier; connecting and renewing. |
+| `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, as reported or as the owner sets it. |
+| `ui/src/screens/StatusScreen.tsx` | Settings, Status: the version, the open profile and the newest backup copy. |
 
 They share `ui/src/screens/attempt.tsx` (what to show when a password is refused, and the
 countdown until the next try is allowed) and `ui/src/screens/screens.module.css` (the
-spacing of a form on the plate). All five are drawn on the `Plate` (requirement 7.17). What
-each screen asks the engine is described in `docs/profile-protection.md`.
+spacing of a form on the plate). The first five are drawn on the `Plate` (requirement 7.17);
+what they ask the engine is described in `docs/profile-protection.md`. The data views share
+`ui/src/screens/views.tsx` (kind names, missing figures, the tables of transactions and
+positions) and `ui/src/screens/views.module.css`; they are shown inside the header by
+`ui/src/SignedIn.tsx`, which asks the engine for their data. Where each sits is in
+`docs/screen-map.md`.
 
 **Printing.** The recovery key screen can be printed. On paper the colour tokens are swapped
 for the system's own paper and ink colours (`Canvas` and `CanvasText`, in the print block of

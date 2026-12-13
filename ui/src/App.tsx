@@ -9,7 +9,6 @@ import {
   lock,
   setNewPassword,
   signIn,
-  type BackupStatus,
   type ProfileList,
   type Status,
 } from "./api/client";
@@ -21,6 +20,7 @@ import { NewProfileScreen } from "./screens/NewProfileScreen";
 import { RecoveryKeyScreen } from "./screens/RecoveryKeyScreen";
 import { ResetPasswordScreen } from "./screens/ResetPasswordScreen";
 import { SignInScreen } from "./screens/SignInScreen";
+import { SignedIn } from "./SignedIn";
 
 // How often the screen asks the engine whether the profile is still open. The
 // engine closes it when the PC locks or sleeps; the screen must follow within
@@ -39,14 +39,6 @@ type Detour =
   | { to: "reset"; profile: string }
   | { to: "switch-profile" }
   | null;
-
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
-
-/** The one line the status panel gives the backup (requirement 9.8). */
-export function backupLine(backup: BackupStatus | null): string {
-  if (backup?.newest) return `Newest copy made ${WHEN.format(new Date(backup.newest))}`;
-  return backup?.missed ?? "No backup was made at this sign-in.";
-}
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -133,21 +125,11 @@ export default function App() {
 
   if (status.profile !== null) {
     return (
-      <div className={styles.page}>
-        <AppHeader name={status.app} profile={status.profile} onLock={() => void lock().then(show, () => setState({ kind: "engine-down" }))} />
-        <main>
-          <Panel title="Status">
-            <dl className={styles.facts}>
-              <dt>Version</dt>
-              <dd className="figures">{status.version}</dd>
-              <dt>Open profile</dt>
-              <dd>{status.profile}</dd>
-              <dt>Backup</dt>
-              <dd>{backupLine(status.backup)}</dd>
-            </dl>
-          </Panel>
-        </main>
-      </div>
+      <SignedIn
+        key={status.profile}
+        status={status}
+        onLock={() => void lock().then(show, () => setState({ kind: "engine-down" }))}
+      />
     );
   }
 

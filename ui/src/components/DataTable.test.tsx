@@ -98,3 +98,18 @@ test("only the selected row is marked", () => {
   expect(current).toHaveLength(1);
   expect(within(current[0]).getByText("Dining")).toBeTruthy();
 });
+
+test("can leave its headings undrawn while screen readers still have them", () => {
+  render(
+    <DataTable
+      caption="Savings"
+      columns={[{ id: "name", header: "Account", rowHeader: true, cell: (row: { name: string }) => row.name }]}
+      rows={[{ name: "Rainy Day Savings" }]}
+      rowKey={(row) => row.name}
+      showHeadings={false}
+    />,
+  );
+
+  const heading = screen.getByRole("columnheader", { name: "Account" });
+  expect(heading.closest("thead")?.className).not.toBe("");
+});

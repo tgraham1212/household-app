@@ -644,7 +644,7 @@ class Page:
     )
     _BUTTON = (
         "[...document.querySelectorAll('button')]"
-        ".find((button) => button.textContent.trim() === %s)"
+        ".find((button) => (button.getAttribute('aria-label') ?? button.textContent.trim()) === %s)"
     )
 
     def says(self, words: str) -> bool:
@@ -660,7 +660,7 @@ class Page:
         wait_until(lambda: self.has_button(name), seconds, f"the screen has no {name!r} button.")
 
     def choose(self, name: str) -> None:
-        """Press a button or link by the words on it."""
+        """Press a button or link by its name: its words, or what an icon button reads out."""
         self.wait_for_button(name)
         self.evaluate(f"{self._BUTTON % json.dumps(name)}.click()")
 
