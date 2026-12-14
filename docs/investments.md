@@ -16,13 +16,21 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
   `engine/household/calculations/returns.py` (returns and the S&P 500, Calc 12),
   `engine/household/calculations/lots.py` (lots and trades, Calc 13),
   `engine/household/calculations/taxes.py` (the tax estimate, Calc 14),
-  `tools/set_tiingo_key.py` (adding the Tiingo key)
+  `tools/set_tiingo_key.py` (adding the Tiingo key),
+  `ui/src/screens/HoldingsScreen.tsx`, `ui/src/screens/PerformanceScreen.tsx`,
+  `ui/src/screens/TradesScreen.tsx` and `ui/src/screens/AssumptionsScreen.tsx` (the views),
+  `ui/src/screens/investmentParts.tsx` (what they share), `ui/src/charts/ReturnChart.tsx`,
+  `ui/src/charts/PriceChart.tsx`, `ui/src/charts/TradeDots.tsx`,
+  `ui/src/charts/ValueBreakdown.tsx` and `ui/src/charts/useSize.ts` (their charts)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_market_prices.py`, `tests/test_investment_returns.py`,
   `tests/test_trades.py`, `tests/test_taxes.py`, `tests/test_investments_api.py`,
   `tests/test_secrets.py`, `tests/test_connected_api.py`,
-  `ui/src/screens/ConnectionsScreen.test.tsx`
+  `ui/src/screens/ConnectionsScreen.test.tsx`, `ui/src/screens/HoldingsScreen.test.tsx`,
+  `ui/src/screens/PerformanceScreen.test.tsx`, `ui/src/screens/TradesScreen.test.tsx`,
+  `ui/src/screens/AssumptionsScreen.test.tsx`, `ui/src/screens/AccountKindsScreen.test.tsx`,
+  `ui/src/charts/charts.test.tsx`
 
 ## Where the data comes from
 
@@ -99,8 +107,8 @@ as Brokerage otherwise:
 <!-- end of retirement-subtypes -->
 
 You can set an account to Retirement or Brokerage yourself in Settings › Account kinds. Your
-choice is kept by every later refresh, and choosing "Follow the subtype" goes back to the
-list above.
+choice is kept by every later refresh, and choosing "As reported" goes back to the list
+above.
 
 ## What each kind of activity does
 
@@ -194,6 +202,21 @@ sales, dividends, the tax brackets and the net investment income tax are left ou
 **Long term soon** lists each Brokerage lot with a gain that becomes long term within the
 next 90 days, with that day, its gain at the latest price, and the tax on the gain if sold
 today and if sold on that day.
+
+## Where it shows on the screen
+
+The filters of each view sit at the right of the views row, and every view asks again when a
+refresh ends or a setting changes.
+
+| View | Filters | What it shows |
+|---|---|---|
+| Investments › Holdings | All, Retirement or Brokerage; By holding or By account | The value, the gain on what was paid, today's change and the largest holding. Each holding rolled up across accounts, or grouped under each account, with cash and a total. A symbol opens its row: the average paid, the gain by term, 24 months of its price with each buy and the average paid, and its lots by account |
+| Investments › Performance | 3M, 6M, YTD, 1Y or 2Y; all accounts, one type or one account | The value, gain, return, the S&P 500's return and dividends for the period. Each account's return against the S&P 500, or its value; the change in value split on one line; the check above, when it names an account; each account's return over 1 and 2 years against the S&P 500 |
+| Investments › Trades | All, Retirement or Brokerage; any term, long or short; the last 2 years or one year | The gain from trades, how many had a gain, the average gain and loss, the average time held and the taxable gain. Each trade as a dot of days held against return, sized by what was paid. Beside it, the tax estimate by year, Long term soon, and the trades by term and by type. Below, each trade sold |
+| Settings › Assumptions | | The three tax rates, each from 0% to 60% to 2 decimal places, with Save and Put back the defaults |
+| Settings › Account kinds | | Each investment account's type, Retirement or Brokerage, beside its kind |
+
+The tax estimate always covers Brokerage trades alone, whatever the filters.
 
 ## Keeping This Document Current
 

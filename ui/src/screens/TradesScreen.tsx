@@ -162,7 +162,7 @@ function EachTrade({ trades }: { trades: Trades }) {
               groups={groups}
               formatPercent={(value) => percentText(value)}
               width={size.width}
-              height={Math.max(320, size.height - 40)}
+              height={Math.max(320, size.height - 36)}
             />
           ) : (
             <p className={styles.quiet}>No trades sold with these choices.</p>

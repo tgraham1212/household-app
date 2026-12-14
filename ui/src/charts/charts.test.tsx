@@ -23,7 +23,7 @@ import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
 import { categoryColor } from "../tokens/tokens";
 import { roundTicks } from "./theme";
-import { TradeDots } from "./TradeDots";
+import { placeLabels, TradeDots } from "./TradeDots";
 import { TrendChart } from "./TrendChart";
 import { ValueBreakdown } from "./ValueBreakdown";
 
@@ -200,4 +200,18 @@ test("a chart draws one mark for each figure it is given", () => {
 
   // 12 months of 7 categories.
   expect(container.querySelectorAll("svg rect[rx]")).toHaveLength(12 * 7);
+});
+
+test("names of crowded dots never overlap", () => {
+  const plot = { x: 0, y: 0, width: 300, height: 200 };
+  const dot = (label: string, x: number, y: number, weight: number) => ({ label, x, y, r: 5, weight });
+  // Three dots almost on top of one another: the heaviest is named on the right,
+  // the next on the left, and the third has no room left and goes unnamed.
+  expect(placeLabels([dot("AAA", 100, 100, 10), dot("BBB", 102, 100, 5), dot("CCC", 101, 100, 1)], plot)).toEqual([
+    { x: 109, y: 100, anchor: "start" },
+    { x: 93, y: 100, anchor: "end" },
+    null,
+  ]);
+  // A dot at the right edge is named on its left, inside the plot.
+  expect(placeLabels([dot("EDGE", 295, 50, 1)], plot)).toEqual([{ x: 286, y: 50, anchor: "end" }]);
 });

@@ -36,7 +36,7 @@ export interface ReturnChartProps {
 
 const REFERENCE = "text-quiet" as const;
 const LABEL_GAP = 13; // the least distance between two end labels, in pixels
-const LABEL_ROOM = 130; // room on the right for the end labels
+const LABEL_CHARACTER = 6.8; // the width of a character of the end labels, near enough
 
 interface EndLabel {
   name: string;
@@ -119,6 +119,10 @@ export function ReturnChart({
     ...lines.map((line) => ({ name: line.name, value: lastOf(line.values), quiet: false })),
     ...(reference ? [{ name: reference.name, value: lastOf(reference.values), quiet: true }] : []),
   ].filter((label): label is EndLabel => label.value !== null);
+  // Room on the right for the longest end label.
+  const room = Math.ceil(
+    Math.max(80, ...labels.map(({ name, value }) => `${name} ${formatValue(value)}`.length * LABEL_CHARACTER)) + 16,
+  );
 
   return (
     <figure className={`${styles.chart} figures`} aria-label={title}>
@@ -133,7 +137,7 @@ export function ReturnChart({
         width={width}
         height={height}
         data={rows}
-        margin={{ top: 12, right: LABEL_ROOM, bottom: 0, left: 8 }}
+        margin={{ top: 12, right: room, bottom: 0, left: 8 }}
         accessibilityLayer
       >
         <CartesianGrid vertical={false} stroke={chartTheme.grid} />

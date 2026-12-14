@@ -12,6 +12,7 @@ import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
 import { PriceChart } from "../charts/PriceChart";
+import { useSize } from "../charts/useSize";
 import { formatDay } from "../format/dates";
 import { formatDecimal, formatPrice } from "../format/money";
 import styles from "./investments.module.css";
@@ -74,6 +75,20 @@ function shareOf(part: number | undefined, whole: number): string {
   return part === undefined || whole === 0 ? "" : `${Math.round((part * 100) / whole)}%`;
 }
 
+/** Exact decimal texts added without rounding: "160", "2.73" and "2.836" make "165.566". */
+export function addDecimals(texts: string[]): string {
+  const places = Math.max(0, ...texts.map((text) => (text.split(".")[1] ?? "").length));
+  const scaled = texts.reduce((sum, text) => {
+    const [whole, fraction = ""] = text.replace("-", "").split(".");
+    const units = BigInt(whole + fraction.padEnd(places, "0"));
+    return sum + (text.startsWith("-") ? -units : units);
+  }, 0n);
+  const digits = (scaled < 0n ? -scaled : scaled).toString().padStart(places + 1, "0");
+  const whole = digits.slice(0, digits.length - places);
+  const fraction = places ? digits.slice(-places).replace(/0+$/, "") : "";
+  return `${scaled < 0n ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
+}
+
 const sumMinor = (amounts: ({ minor: number } | null)[]) => amounts.reduce((sum, amount) => sum + (amount?.minor ?? 0), 0);
 
 function Figures({ holdings }: { holdings: Holdings }) {
@@ -83,6 +98,7 @@ function Figures({ holdings }: { holdings: Holdings }) {
   const largest = figures.largest;
   return (
     <FigureRow
+      noWrap
       figures={[
         {
           label: "Value",
@@ -142,7 +158,7 @@ function Lots({ holding }: { holding: Holding }) {
               <AccountName account={account} />
             </th>
             <td className={tableStyles.cell} data-align="right">
-              {formatDecimal(String(lots.reduce((sum, lot) => sum + Number(lot.shares), 0)))}
+              {formatDecimal(addDecimals(lots.map((lot) => lot.shares)))}
             </td>
             <td className={tableStyles.cell} data-align="right">
               {dollars(sumMinor(lots.map((lot) => lot.cost)))}
@@ -184,13 +200,16 @@ function Lots({ holding }: { holding: Holding }) {
 }
 
 function Opened({ holding }: { holding: Holding }) {
+  const [box, size] = useSize<HTMLDivElement>({ width: 560, height: 230 });
   const byAccount = new Map(holding.groups.map(({ account }) => [account.id, account.name]));
   return (
     <>
       <dl className={styles.openedFacts}>
         <div>
           <dt>Average paid</dt>
-          <dd className="figures">{holding.average_paid ? formatPrice(holding.average_paid, "USD") : "not known"}</dd>
+          <dd className="figures" title={holding.average_paid ?? undefined}>
+            {holding.average_paid ? formatPrice(Number(holding.average_paid).toFixed(2), "USD") : "not known"}
+          </dd>
         </div>
         <div>
           <dt>Short-term gain</dt>
@@ -213,20 +232,23 @@ function Opened({ holding }: { holding: Holding }) {
       </dl>
       <div className={styles.sideBySide}>
         {holding.prices.length > 1 ? (
-          <PriceChart
-            title={`${holding.symbol ?? holding.name} over 24 months`}
-            prices={holding.prices.map(({ on, close }) => ({ day: on, close: Number(close) }))}
-            buys={holding.buys
-              .filter((buy) => buy.price !== null)
-              .map((buy) => ({
-                day: buy.on,
-                price: Number(buy.price),
-                what: `${formatDecimal(buy.shares)} shares in ${byAccount.get(buy.account_id) ?? "an account"}`,
-              }))}
-            average={holding.average_paid ? Number(holding.average_paid) : null}
-            formatTick={(value) => `$${Math.round(value)}`}
-            formatValue={(value) => formatPrice(value.toFixed(2), "USD")}
-          />
+          <div ref={box}>
+            <PriceChart
+              width={size.width}
+              title={`${holding.symbol ?? holding.name} over 24 months`}
+              prices={holding.prices.map(({ on, close }) => ({ day: on, close: Number(close) }))}
+              buys={holding.buys
+                .filter((buy) => buy.price !== null)
+                .map((buy) => ({
+                  day: buy.on,
+                  price: Number(buy.price),
+                  what: `${formatDecimal(buy.shares)} shares in ${byAccount.get(buy.account_id) ?? "an account"}`,
+                }))}
+              average={holding.average_paid ? Number(holding.average_paid) : null}
+              formatTick={(value) => `$${Math.round(value)}`}
+              formatValue={(value) => formatPrice(value.toFixed(2), "USD")}
+            />
+          </div>
         ) : (
           <p className={styles.quiet}>No prices held for this holding.</p>
         )}

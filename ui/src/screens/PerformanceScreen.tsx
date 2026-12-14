@@ -148,7 +148,9 @@ function Chart({ performance }: { performance: Performance }) {
       note={`since ${shortMonth(performance.since ?? performance.start)}`}
     >
       <div className={styles.stack}>
-        <Switch label="Chart" options={SHOW_OPTIONS} value={show} onChange={setShow} />
+        <div>
+          <Switch label="Chart" options={SHOW_OPTIONS} value={show} onChange={setShow} />
+        </div>
         <div ref={box}>
           {chart.days.length > 1 ? (
             <ReturnChart

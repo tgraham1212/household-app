@@ -124,9 +124,18 @@
   min-width: 0;
 }
 
-.chartBox {
+/* The chart's panel fills the column, and the chart its panel: the stack beside
+   it sets the height, and the chart is drawn to the height measured. */
+.chartColumn > section {
+  display: flex;
   flex: 1;
-  min-height: 320px;
+  flex-direction: column;
+}
+
+.chartBox {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 400px;
 }
 
 @media (max-width: 1100px) {

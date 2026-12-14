@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { HoldingRow, Holdings } from "../api/client";
 import { brokerage, holdingOpened, holdingsView, investmentHoldings, rollover } from "../fixtures/sample";
-import { HoldingsChoice, HoldingsScreen } from "./HoldingsScreen";
+import { addDecimals, HoldingsChoice, HoldingsScreen } from "./HoldingsScreen";
 
 afterEach(cleanup);
 
@@ -168,4 +168,12 @@ test("filters by account type and groups by account", () => {
   const apple = bodyRows().filter((row) => row.textContent?.includes("Apple"));
   expect(apple).toHaveLength(2);
   expect(screen.queryByRole("button", { name: /Open/ })).toBeNull();
+});
+
+test("shares are added exactly", () => {
+  // Added as numbers, decimal shares can show a rounding error such as 203.33999999999997.
+  expect(addDecimals(["160", "2.73", "2.836"])).toBe("165.566");
+  expect(addDecimals(["0.1", "0.2"])).toBe("0.3");
+  expect(addDecimals(["-1.5", "0.25"])).toBe("-1.25");
+  expect(addDecimals([])).toBe("0");
 });
