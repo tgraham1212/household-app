@@ -24,9 +24,9 @@
 
 ## 5. Periods and sums
 
-- [ ] 5.1 Write `engine/household/calculations/periods.py` with `tests/test_overview.py::test_period_dates` (requirement 11.23, every period on 13 December 2026 and on 31 January 2027), `tests/test_cash_flow.py::test_usual_month` (the three scenarios of 11.14) and `tests/test_overview.py::test_usual_for_a_period` (11.24), and "Calc 7: Periods and the usual"; verify they pass
-- [ ] 5.2 Write `engine/household/calculations/cash_flow.py` (spending and income by category, month, day and source; so far, still to come and left at month end; transfers left out) with tests in `tests/test_cash_flow.py` and `tests/test_overview.py::test_still_to_come` (both scenarios of requirement 11.25), and "Calc 8: Cash flow sums", stating that every total is an exact sum of minor units; verify they pass
-- [ ] 5.3 Write `engine/household/calculations/net_worth.py` with `tests/test_overview.py::test_net_worth` (both scenarios of requirement 11.26) and "Calc 9: Net worth"; verify they pass
+- [x] 5.1 Write `engine/household/calculations/periods.py` with `tests/test_overview.py::test_period_dates` (requirement 11.23, every period on 13 December 2026 and on 31 January 2027), `tests/test_cash_flow.py::test_usual_month` (the three scenarios of 11.14) and `tests/test_overview.py::test_usual_for_a_period` (11.24), and "Calc 7: Periods and the usual"; verify they pass
+- [x] 5.2 Write `engine/household/calculations/cash_flow.py` (spending and income by category, month, day and source; so far, still to come and left at month end; transfers left out) with tests in `tests/test_cash_flow.py` and `tests/test_overview.py::test_still_to_come` (both scenarios of requirement 11.25), and "Calc 8: Cash flow sums", stating that every total is an exact sum of minor units; verify they pass
+- [x] 5.3 Write `engine/household/calculations/net_worth.py` with `tests/test_overview.py::test_net_worth` (both scenarios of requirement 11.26) and "Calc 9: Net worth"; verify they pass
 
 ## 6. The demo profile
 

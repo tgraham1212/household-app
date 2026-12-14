@@ -293,3 +293,106 @@ February and 1 and 15 March are 14 days apart, and are every two weeks.
 - An odd number of amounts has one middle amount; an even number uses the halfway point of
   the two middle ones, rounded half to even when shown in cents.
 - Pending transactions are left out; they are counted once they post.
+
+## Calc 7: Periods and the usual
+
+**Module:** `engine/household/calculations/periods.py`
+
+**Formula:**
+
+- Every period ends today. It starts on the 1st of a month: MTD this month; 3M 2 months
+  back; 6M 5 months back; YTD 1 January; 1Y 11 months back.
+- Whole months for the usual: the 12 months before this one, keeping only those that
+  began on or after the day history begins (the profile's first transaction).
+- A category's usual month = the median of its spending in those months, a month with none
+  counting as 0. With an even number of months, the halfway point of the middle two,
+  rounded to the nearest cent, half to even. With no whole month, there is none.
+- A group's usual month = the sum of its categories'; the total = the sum of the groups'.
+- Usual for a period = usual month × (whole months in the period + today's day ÷ days in
+  this month), rounded to the nearest cent, half to even.
+
+**Data sources:** Today's date (for the demo profile, its last day: `docs/profiles.md`),
+and the spending of each category by month (Calc 8).
+
+**Description:** On 13 December 2026, 6M runs from 1 July to today: 5 whole months and 13
+of December's 31 days. Dining out with a usual month of 421.00 has a usual for that period
+of 421.00 × (5 + 13/31) = 2,281.548..., shown as 2,281.55. Comparing 13 days of spending
+with a whole usual month would always look thrifty; scaling the usual by the days gone keeps
+the comparison fair.
+
+A median is used rather than an average so that one large month, a holiday or a repair,
+does not lift the usual month for the year after it.
+
+**Assumptions:**
+
+- Periods start on the 1st so that their whole months match the months a usual month is
+  made of. 1Y therefore covers 11 whole months and this month so far, not 365 days.
+- A month is whole only if history had begun by its 1st. Plaid's history starts part-way
+  through a month, so that first month is left out of the usual.
+- The usual is figured per category and summed, so the rows of a table add up to its total.
+  The sum of medians is not the median of the totals; it is chosen so that the figures on a
+  screen agree with each other.
+
+## Calc 8: Cash flow sums
+
+**Module:** `engine/household/calculations/cash_flow.py`
+
+**Formula:**
+
+- Spending of a transaction = `−amount` when it counts as spending (Calc 5), else 0.
+  Income = `amount` when it counts as income, else 0.
+- Spending by category and month, by group and month (the sum of its categories), by day,
+  and income by source (vendor, Calc 4) and month: sums of those figures over the
+  transactions in each cell. A month or day with none is 0.
+- So far = the sum from the 1st of this month through today.
+- Coming up = recurring items (Calc 6) whose next date is after today and in this month.
+  Spending to come = the sum of their usual amounts where they count as spending; income to
+  come likewise for income. A not-counted item is listed but in neither.
+- Left at month end = income so far + income to come − spending so far − spending to come.
+
+**Data sources:** The profile's transactions with an amount, pending ones included, sorted
+into categories by Calc 5; recurring items from Calc 6.
+
+**Description:** Every total is an exact sum of whole minor units, so a row of a table and
+its total always agree to the cent, and no figure is rounded until it is shown (Calc 2).
+Transfers, such as paying the card or moving money to savings, are left out of every sum:
+the money was counted when it was spent or earned.
+
+On 13 December, with 685.12 spent and 2,850.00 earned so far, three subscriptions of
+109.02 in all and a paycheck of 2,850.00 still to come, the month should end with
+2,850.00 + 2,850.00 − 685.12 − 109.02 = 4,905.86 left.
+
+**Assumptions:**
+
+- Pending transactions are counted, since the money has gone; when one posts, the posted
+  form takes its place and nothing is counted twice (`docs/connected-accounts.md`).
+- A recurring item is counted once in what is to come, on its next date, even if a weekly
+  item would come again before the month ends.
+- A refund in a spending category lowers that category's spending, and can make a month's
+  figure negative.
+
+## Calc 9: Net worth
+
+**Module:** `engine/household/calculations/net_worth.py`
+
+**Formula:** `net worth on a day = Σ held − Σ owed`, where each account adds its latest
+balance on or before that day: held for checking, savings, investment and other accounts,
+owed for credit cards and loans. At each month end it is taken on the month's last day, or
+on today for this month.
+
+**Data sources:** Each account's kind and currency, and its balances by day
+(`docs/connected-accounts.md`). A balance is recorded each day the accounts are refreshed.
+
+**Description:** With checking at 2,000.00, savings 11,000.00 and investments 150,000.00,
+and 1,200.00 owed on the card and 270,000.00 on the loan, net worth is
+163,000.00 − 271,200.00 = −108,200.00. A mortgage often makes net worth negative for years;
+the change over time is what the Overview shows.
+
+**Assumptions:**
+
+- An account whose latest balance was not given is left out of net worth, and the
+  Overview names it, rather than counting it as 0.
+- An account with no balance yet on a day (it was connected later) is not counted on that
+  day.
+- All figures are in US dollars. An account in another currency is left out and named.
+- A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).

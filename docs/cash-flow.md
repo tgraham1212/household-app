@@ -11,10 +11,14 @@ a bank or to Plaid, and the app still cannot change anything at an institution
   `engine/household/calculations/vendors.py` (the vendor name of a transaction, Calc 4),
   `engine/household/calculations/categories.py` (the category of a transaction, Calc 5),
   `engine/household/calculations/recurring.py` (recurring items, Calc 6),
+  `engine/household/calculations/periods.py` (periods and the usual, Calc 7),
+  `engine/household/calculations/cash_flow.py` (the sums, Calc 8),
+  `engine/household/calculations/net_worth.py` (net worth, Calc 9),
   `engine/household/storage/migrations/003_cash_flow.sql` (the tables and the starting
   categories)
 - **Runs:** when you change a category, a rule, a label match or a recurring mark
-- **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_refresh.py`, `tests/test_layout.py`
+- **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_cash_flow.py`,
+  `tests/test_overview.py`, `tests/test_refresh.py`, `tests/test_layout.py`
 
 ## Groups and categories
 
@@ -56,6 +60,14 @@ gaps in 5 fitting the rhythm.
 Each item's next date is its last date plus its rhythm. An item with no visit for two of its
 rhythm lengths has ended and is no longer listed. The rules are written out in Calc 6 of
 `docs/calculations.md`.
+
+## Periods, the usual month and net worth
+
+The Overview's periods all start on the 1st of a month and run through today: MTD, 3M,
+6M, YTD and 1Y. A category's usual month is the median of its spending in up to 12 whole
+months before this one. For a period, the usual month is scaled by the whole months in it
+plus the share of this month gone. Net worth is every account's latest balance, with cards
+and loans counted as owed. The rules are Calcs 7 to 9 in `docs/calculations.md`.
 
 ## What is stored
 

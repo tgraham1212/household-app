@@ -170,5 +170,8 @@ code = [
     "engine/household/calculations/vendors.py",
     "engine/household/calculations/categories.py",
     "engine/household/calculations/recurring.py",
+    "engine/household/calculations/periods.py",
+    "engine/household/calculations/cash_flow.py",
+    "engine/household/calculations/net_worth.py",
     "engine/household/storage/migrations/003_cash_flow.sql",
 ]
