@@ -19,8 +19,8 @@
 
 ## 4. Recurring
 
-- [ ] 4.1 Write `engine/household/calculations/recurring.py` (design Decision 5) with `tests/test_recurring.py::test_steady_vendor_is_recurring` (the four scenarios of requirement 11.10, one case for each rhythm, and every-two-weeks tried before twice-a-month) and `::test_varying_bill_is_recurring` (11.11), and "Calc 6: Recurring items"; verify they pass
-- [ ] 4.2 Add the owner's decisions and the to-sort list with `tests/test_recurring.py::test_unsure_vendors_wait_for_the_owner` (the three scenarios of requirement 11.12) and the next date and ended items with `::test_next_date_and_ended_items` (both scenarios of 11.13, and a month-end date such as 31 January going to 28 February); verify they pass
+- [x] 4.1 Write `engine/household/calculations/recurring.py` (design Decision 5) with `tests/test_recurring.py::test_steady_vendor_is_recurring` (the four scenarios of requirement 11.10, one case for each rhythm, and every-two-weeks tried before twice-a-month) and `::test_varying_bill_is_recurring` (11.11), and "Calc 6: Recurring items"; verify they pass
+- [x] 4.2 Add the owner's decisions and the to-sort list with `tests/test_recurring.py::test_unsure_vendors_wait_for_the_owner` (the three scenarios of requirement 11.12) and the next date and ended items with `::test_next_date_and_ended_items` (both scenarios of 11.13, and a month-end date such as 31 January going to 28 February); verify they pass
 
 ## 5. Periods and sums
 

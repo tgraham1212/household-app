@@ -169,5 +169,6 @@ code = [
     "engine/household/cashflow/records.py",
     "engine/household/calculations/vendors.py",
     "engine/household/calculations/categories.py",
+    "engine/household/calculations/recurring.py",
     "engine/household/storage/migrations/003_cash_flow.sql",
 ]

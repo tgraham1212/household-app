@@ -234,3 +234,62 @@ spending is 2,000.00, not 4,000.00.
 - A refund in a spending category lowers that category's spending; it is not income.
 - A category is found again each time it is needed, never stored, so a changed rule or
   match applies at once to every transaction.
+
+## Calc 6: Recurring items
+
+**Module:** `engine/household/calculations/recurring.py`
+
+**Formula:** For each vendor key (Calc 4) and direction (money in, money out), take its
+posted transactions oldest first. `gaps` are the days between one date and the next.
+
+- A rhythm fits when at least 80% of the gaps are in its window, tried in this order:
+
+  | Rhythm | Window | Next date | Visits a year |
+  |---|---|---|---|
+  | every week | 6 to 8 days | last + 7 days | 52 |
+  | every two weeks | 13 to 15 days | last + 14 days | 26 |
+  | twice a month | see below | the next of its two days | 24 |
+  | every month | 27 to 33 days | same day next month | 12 |
+  | every three months | 85 to 97 days | same day 3 months on | 4 |
+  | every year | 355 to 375 days | same day next year | 1 |
+
+- Twice a month fits when there are two days of the month at least 10 apart, every date is
+  within 3 days of one of them, both are used, and at least 80% of the gaps are 10 to 20
+  days. Its two days are the medians of the dates near each.
+- A rhythm needs at least 3 visits, or 2 for every year.
+- `usual = median(|amount|)`. Steady: `|amount − usual| ≤ 0.10 × usual` for every amount.
+  About: `|amount − usual| ≤ 0.35 × usual` for every amount, for every month or slower.
+- Rhythm and steady: recurring. Rhythm, monthly or slower, and about: recurring, shown as
+  "about". Rhythm and neither: to sort. No rhythm: neither.
+- The owner's mark for the vendor key overrides this: Recurring makes it recurring, shown
+  as "about"; One-time makes it neither.
+- "Same day" in a shorter month is that month's last day: 31 January plus a month is 28
+  February.
+- Ended: today is after `last + 2 rhythm lengths` (for twice a month, after `last + 1
+  month`). An ended item is not listed, as recurring or to sort.
+- `a year = usual × visits a year`.
+
+**Data sources:** Posted transactions with an amount, their vendor (Calc 4), and the
+owner's Recurring and One-time marks (`docs/cash-flow.md`).
+
+**Description:** A bill, a subscription or a paycheck is the same vendor, on a regular
+rhythm, for about the same amount. Streamline TV taking 17.99 on the 3rd of each month is
+recurring every month at 17.99. A power bill that changes with the season, 110.00 to
+190.00 with a usual 160.00, is recurring every month at about 160.00. A grocer visited every
+week for 60.00 to 140.00 is on a rhythm, but the amounts say nothing certain, so it waits
+for the owner.
+
+Gaps are measured, rather than days of the week or month, so that a bill that comes a day
+or two late still fits. Every two weeks is tried before twice a month: payments on 1 and 15
+February and 1 and 15 March are 14 days apart, and are every two weeks.
+
+**Assumptions:**
+
+- One gap in five may miss the window: a skipped or doubled visit does not end a rhythm.
+- A weekly or two-weekly amount must be steady to be recurring. Varying amounts that often
+  are usually shopping, not a bill.
+- A vendor the owner marks Recurring that fits no rhythm takes the rhythm whose usual gap
+  (7, 14, 30, 91 or 365 days) is nearest its median gap; with one visit, every month.
+- An odd number of amounts has one middle amount; an even number uses the halfway point of
+  the two middle ones, rounded half to even when shown in cents.
+- Pending transactions are left out; they are counted once they post.

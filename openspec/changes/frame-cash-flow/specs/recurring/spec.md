@@ -45,12 +45,12 @@ The app SHALL mark as recurring, with its amount shown as approximate, a vendor 
 ### Requirement: 11.12 Vendors the app is unsure of wait for the owner
 The app SHALL list as "to sort" each vendor whose visits fit a rhythm as in requirement 11.10 but whose amounts fit neither 11.10 nor 11.11, until the owner marks it Recurring or One-time, after which the owner's mark decides for that vendor.
 
-**Rationale:** A grocer visited every 10 days may or may not be a fixed cost; only the owner knows.
+**Rationale:** A grocer visited every week may or may not be a fixed cost; only the owner knows.
 **Traces to:** 11, 11.10
 **Verified by:** Test: `tests/test_recurring.py::test_unsure_vendors_wait_for_the_owner`
 
 #### Scenario: A regular grocer
-- **WHEN** Greenfield Grocery is visited about every 10 days for amounts between 60.00 and 140.00 USD
+- **WHEN** Greenfield Grocery is visited every week for amounts between 60.00 and 140.00 USD
 - **THEN** Greenfield Grocery is listed to sort, and is neither recurring nor one-time
 
 #### Scenario: The owner marks it Recurring

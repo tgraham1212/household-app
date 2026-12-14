@@ -10,10 +10,11 @@ a bank or to Plaid, and the app still cannot change anything at an institution
   rules, label matches and recurring marks),
   `engine/household/calculations/vendors.py` (the vendor name of a transaction, Calc 4),
   `engine/household/calculations/categories.py` (the category of a transaction, Calc 5),
+  `engine/household/calculations/recurring.py` (recurring items, Calc 6),
   `engine/household/storage/migrations/003_cash_flow.sql` (the tables and the starting
   categories)
 - **Runs:** when you change a category, a rule, a label match or a recurring mark
-- **Tests:** `tests/test_categories.py`, `tests/test_refresh.py`, `tests/test_layout.py`
+- **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_refresh.py`, `tests/test_layout.py`
 
 ## Groups and categories
 
@@ -39,6 +40,22 @@ move. Transactions you changed one by one keep your change. Removing a rule lets
 label decide again. A group that counts as not counted (Transfers, to start with) is left
 out of every spending and income total. A transaction still to sort counts as spending when
 money went out and as income when it came in.
+
+## Recurring items
+
+The app looks for money that comes in or goes out on a rhythm: every week, every two weeks,
+twice a month, every month, every three months or every year. It looks at money in and money
+out of each vendor apart. A vendor needs at least 3 visits (2 for yearly), with at least 4
+gaps in 5 fitting the rhythm.
+
+- Every amount within 10% of the usual amount: recurring.
+- Monthly or slower, every amount within 35%: recurring, with the amount shown as "about".
+- On a rhythm but with amounts that vary more: listed under To sort, until you mark the
+  vendor Recurring or One-time. Your mark decides for that vendor from then on.
+
+Each item's next date is its last date plus its rhythm. An item with no visit for two of its
+rhythm lengths has ended and is no longer listed. The rules are written out in Calc 6 of
+`docs/calculations.md`.
 
 ## What is stored
 
