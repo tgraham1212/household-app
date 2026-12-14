@@ -28,6 +28,19 @@ test("a gain or loss carries a sign as well as a colour", () => {
   expect(none.parentElement?.textContent).toBe("0.0%"); // no arrow either
 });
 
+test("for spending, a rise takes the loss colour but keeps its plus sign", () => {
+  render(
+    <>
+      <Change percent={8.5} riseIsLoss />
+      <Change percent={-6.7} riseIsLoss />
+    </>,
+  );
+
+  expect(screen.getByText("+8.5%").parentElement?.dataset.direction).toBe("loss");
+  expect(screen.getByText("▲")).toBeTruthy();
+  expect(screen.getByText("−6.7%").parentElement?.dataset.direction).toBe("gain");
+});
+
 test("the sign is decided after rounding", () => {
   expect(describeChange(0.04)).toEqual({ text: "0.0%", direction: "none" });
   expect(describeChange(-0.04)).toEqual({ text: "0.0%", direction: "none" });

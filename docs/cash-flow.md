@@ -17,12 +17,15 @@ a bank or to Plaid, and the app still cannot change anything at an institution
   `engine/household/calculations/cash_flow.py` (the sums, Calc 8),
   `engine/household/calculations/net_worth.py` (net worth, Calc 9),
   `engine/household/storage/migrations/003_cash_flow.sql` (the tables and the starting
-  categories)
+  categories), the screens named in "Where each figure shows" below,
+  `ui/src/screens/cashFlowParts.tsx` and `ui/src/screens/cashFlowColours.ts` (what the
+  cash flow screens share)
 - **Runs:** each time a view is opened, on what the profile holds then; and when you change a
   category, a rule, a label match or a recurring mark
 - **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_cash_flow.py`,
   `tests/test_overview.py`, `tests/test_cash_flow_api.py`, `tests/test_refresh.py`,
-  `tests/test_layout.py`, `tests/test_demo_profile.py`
+  `tests/test_layout.py`, `tests/test_demo_profile.py`, and each screen's `.test.tsx` beside it
+  in `ui/src/screens/`
 
 ## Where the data comes from
 
@@ -85,16 +88,18 @@ and loans counted as owed. The rules are Calcs 7 to 9 in `docs/calculations.md`.
 
 ## Where each figure shows
 
-| View | Request | Shows |
-|---|---|---|
-| Overview | `GET /api/overview` | Net worth and its change, spent, income, saved, the usual month and the usual for the period (Calc 7), spending by group against the usual, the 10 latest transactions; for MTD, Coming up, still to come and left at month end (Calc 8) |
-| Cash flow › Year grid | `GET /api/cash-flow/year-grid` | Spending of each group and category in each of 12 months, with each row's usual month |
-| Cash flow › Calendar | `GET /api/cash-flow/calendar` | Spending on each day of one month |
-| Cash flow › By category | `GET /api/cash-flow/by-category` | One group's or category's 12 months against its usual month, and its transactions |
-| Cash flow › Income | `GET /api/cash-flow/income` | Income from each source in each of 12 months, and the latest month's deposits |
-| Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm, money in and out a month, and vendors to sort (Calc 6) |
-| Cash flow › Register | `GET /api/transactions` | Each transaction's category, where it came from, its vendor and bank label, and how often it repeats; filters All, To sort, Recurring and One-time |
-| Settings › Categories | `GET /api/categories` | Groups and categories, vendor rules, and the bank labels seen in the last 12 months |
+Each view's screen is in `ui/src/screens/`, named in the last column.
+
+| View | Request | Shows | Screen |
+|---|---|---|---|
+| Overview | `GET /api/overview` | Net worth and its change, spent, income, saved, the usual month and the usual for the period (Calc 7), spending by group against the usual, the 10 latest transactions; for MTD, Coming up, still to come and left at month end (Calc 8) | `OverviewScreen.tsx` |
+| Cash flow › Year grid | `GET /api/cash-flow/year-grid` | Spending of each group and category in each of 12 months, with each row's usual month | `YearGridScreen.tsx` |
+| Cash flow › Calendar | `GET /api/cash-flow/calendar` | Spending on each day of one month | `CalendarScreen.tsx` |
+| Cash flow › By category | `GET /api/cash-flow/by-category` | One group's or category's 12 months against its usual month, and its transactions | `ByCategoryScreen.tsx` |
+| Cash flow › Income | `GET /api/cash-flow/income` | Income from each source in each of 12 months, and the latest month's deposits | `IncomeScreen.tsx` |
+| Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm, money in and out a month, and vendors to sort (Calc 6) | `RecurringScreen.tsx` |
+| Cash flow › Register | `GET /api/transactions` | Each transaction's category, where it came from, its vendor and bank label, and how often it repeats; filters All, To sort, Recurring and One-time | `TransactionsScreen.tsx`, `TransactionPanel.tsx` |
+| Settings › Categories | `GET /api/categories` | Groups and categories, vendor rules, and the bank labels seen in the last 12 months | `CategoriesScreen.tsx` |
 
 Your changes are made through the requests that change local records, listed in
 `docs/local-api.md`. A name already used is refused.

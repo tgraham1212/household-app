@@ -1,0 +1,95 @@
+/* Recurring: the figures, the vendors to sort, then one table for each rhythm. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.figures {
+  max-width: 760px;
+}
+
+.rhythm + .rhythm {
+  margin-top: var(--space-6);
+}
+
+.rhythmName {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.wide {
+  overflow-x: auto;
+}
+
+.buttons {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+/* The rhythms' tables line up as one list. */
+.rhythm table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 860px;
+}
+
+/* The later tables' headings stay for screen readers, kept in the table's
+   layout at no height so their columns take the same widths as the first. */
+.rhythm thead[class] {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
+.rhythm thead[class] th {
+  height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 0;
+  font-size: 0;
+  line-height: 0;
+}
+
+.rhythm :is(th, td):nth-child(1) {
+  width: 24%;
+}
+
+.rhythm :is(th, td):nth-child(2) {
+  width: 11%;
+}
+
+.rhythm :is(th, td):nth-child(3) {
+  width: 13%;
+}
+
+.rhythm :is(th, td):nth-child(4) {
+  width: 15%;
+}
+
+.rhythm :is(th, td):nth-child(5) {
+  width: 12%;
+}
+
+.rhythm :is(th, td):nth-child(6),
+.rhythm :is(th, td):nth-child(7) {
+  width: 8%;
+}
+
+.rhythm :is(th, td):nth-child(8) {
+  width: 9%;
+}
+
+.rhythm :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

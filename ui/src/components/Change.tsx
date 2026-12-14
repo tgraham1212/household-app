@@ -9,6 +9,8 @@ import styles from "./Change.module.css";
 export interface ChangeProps {
   /** The change in percent, for example 4.2 for a rise of 4.2 percent. */
   percent: number;
+  /** For spending, where a rise is the bad direction: a rise takes the loss colour and a fall the gain colour. */
+  riseIsLoss?: boolean;
 }
 
 export type Direction = "gain" | "loss" | "none";
@@ -26,10 +28,14 @@ export function describeChange(percent: number): { text: string; direction: Dire
 
 const ARROWS: Record<Direction, string> = { gain: "▲", loss: "▼", none: "" };
 
-export function Change({ percent }: ChangeProps) {
+const SWAPPED: Record<Direction, Direction> = { gain: "loss", loss: "gain", none: "none" };
+
+export function Change({ percent, riseIsLoss = false }: ChangeProps) {
   const { text, direction } = describeChange(percent);
+  // The sign and arrow follow the number; the colour follows whether it is good news.
+  const colour = riseIsLoss ? SWAPPED[direction] : direction;
   return (
-    <span className={`figures ${styles.change}`} data-direction={direction}>
+    <span className={`figures ${styles.change}`} data-direction={colour}>
       {direction !== "none" && (
         <span className={styles.arrow} aria-hidden="true">
           {ARROWS[direction]}

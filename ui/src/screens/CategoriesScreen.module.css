@@ -1,0 +1,109 @@
+/* Settings, Categories: the groups table with its editor, and the add forms. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.counts {
+  min-width: 130px;
+  height: 26px;
+}
+
+/* A group's categories, in a line that wraps within its cell. */
+.names {
+  display: block;
+  min-width: 260px;
+  white-space: normal;
+  color: var(--color-text-quiet);
+}
+
+.moves {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.move {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-rule-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.move:hover:not(:disabled) {
+  border-color: var(--color-text-quiet);
+  background: var(--color-surface-band);
+}
+
+.move:disabled {
+  color: var(--color-text-quiet);
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A quiet action in a table row: underlined words in the accent colour. */
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.link:disabled {
+  color: var(--color-text-quiet);
+  cursor: default;
+}
+
+/* The chosen group's names, beneath the table. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) 0 var(--space-5) var(--space-6);
+  border-left: 1px solid var(--color-rule-control);
+}
+
+.editorTitle {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+/* Fields side by side with their button, bottoms aligned. */
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-5);
+}
+
+.form > div {
+  flex: 0 1 260px;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
+
+/* The bank's labels in two tables side by side, one under the other when narrow. */
+.halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  gap: var(--space-6) 30px;
+  align-items: start;
+}

@@ -1,0 +1,61 @@
+/* The Register's chosen transaction: figures, the category choice, then what the bank said. */
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5) 40px;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.label {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.big {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.reach {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-6) 0 0;
+}
+
+.details dt {
+  color: var(--color-text-quiet);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}

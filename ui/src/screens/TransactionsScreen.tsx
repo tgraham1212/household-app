@@ -1,11 +1,16 @@
-// Spending, Register (requirement 10.14): the chosen account's transactions, or
-// every account's together, newest first, a page at a time, and the day the
-// history begins.
+// Cash flow, Register (requirements 10.14, 11.21 and 11.22): the chosen
+// account's transactions, or every account's together, newest first, a page at
+// a time, and the day the history begins. Each row shows its category and how
+// often it repeats. Given the owner's categories, the chosen transaction sits in
+// a panel beside the list, where its category is changed.
 
-import type { Account, TransactionPage } from "../api/client";
+import type { Account, CategoryGroup, Show, TransactionPage } from "../api/client";
 import { Button } from "../components/Button";
 import { Panel } from "../components/Panel";
+import { Switch } from "../components/Switch";
 import { formatDay } from "../format/dates";
+import { TransactionPanel } from "./TransactionPanel";
+import layout from "./TransactionsScreen.module.css";
 import styles from "./views.module.css";
 import { accountTitle, TransactionsTable } from "./views";
 
@@ -18,7 +23,48 @@ export interface TransactionsScreenProps {
   page: TransactionPage | null;
   onChoose: (accountId: number | null) => void;
   onPage: (page: number) => void;
+  /** The owner's groups and categories. With them, and onReach and onSave, the panel is shown. */
+  groups?: readonly CategoryGroup[];
+  /** The transaction shown in the panel; with none, or one not on this page, the newest. */
+  chosenId?: number | null;
+  /** Called with a transaction's id when its row is chosen. */
+  onChooseRow?: (transactionId: number) => void;
+  /** How many other transactions an "every time" rule would change. */
+  onReach?: (transactionId: number, categoryId: number) => Promise<number>;
+  /** Save a transaction's category, once or every time for its vendor. */
+  onSave?: (transactionId: number, categoryId: number | null, everyTime: boolean) => void;
 }
+
+const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];
+
+/** The Register's filters, for the views row (requirement 11.21). */
+export function RegisterFilters({
+  show,
+  toSort,
+  onShow,
+}: {
+  show: Show;
+  /** How many transactions are to sort, whatever the filter. */
+  toSort: number;
+  onShow: (show: Show) => void;
+}) {
+  const words: Record<Show, string> = {
+    all: "All",
+    to_sort: `To sort (${toSort.toLocaleString("en-US")})`,
+    recurring: "Recurring",
+    one_time: "One-time",
+  };
+  return (
+    <Switch label="Show" options={FILTERS.map((id) => ({ id, label: words[id] }))} value={show} onChange={onShow} />
+  );
+}
+
+const NONE: Record<Show, string> = {
+  all: "No transactions yet.",
+  to_sort: "Nothing to sort.",
+  recurring: "No recurring transactions.",
+  one_time: "No one-time transactions.",
+};
 
 const ALL = "all";
 
@@ -49,7 +95,16 @@ export function AccountPicker({
   );
 }
 
-export function TransactionsScreen({ accounts, page, onPage }: TransactionsScreenProps) {
+export function TransactionsScreen({
+  accounts,
+  page,
+  onPage,
+  groups,
+  chosenId,
+  onChooseRow,
+  onReach,
+  onSave,
+}: TransactionsScreenProps) {
   if (accounts.length === 0) {
     return (
       <Panel title="Register">
@@ -64,16 +119,25 @@ export function TransactionsScreen({ accounts, page, onPage }: TransactionsScree
   const note = [account?.institution, page.history_begins_on && `History begins ${formatDay(page.history_begins_on)}`]
     .filter(Boolean)
     .join(". ");
-  return (
+  const withPanel = groups !== undefined && onReach !== undefined && onSave !== undefined;
+  const chosen = withPanel
+    ? (transactions.find((transaction) => transaction.id === chosenId) ?? transactions[0] ?? null)
+    : null;
+  const named = new Map(accounts.map((entry) => [entry.id, entry.name]));
+  const list = (
     <Panel title={account ? accountTitle(account) : "All accounts"} note={note}>
       {total === 0 ? (
-        <p>No transactions yet.</p>
+        <p>{NONE[page.show]}</p>
       ) : (
         <>
           <TransactionsTable
             caption={account ? `Transactions of ${account.name}` : "Transactions of all accounts"}
             transactions={transactions}
             accounts={account ? undefined : accounts}
+            repeats
+            markToSort
+            chosenId={chosen?.id}
+            onChoose={withPanel ? onChooseRow : undefined}
           />
           <div className={styles.pager}>
             <span className={styles.quiet}>
@@ -91,5 +155,20 @@ export function TransactionsScreen({ accounts, page, onPage }: TransactionsScree
         </>
       )}
     </Panel>
+  );
+  if (!withPanel) return list;
+  return (
+    <div className={layout.register}>
+      {list}
+      {chosen && (
+        <TransactionPanel
+          transaction={chosen}
+          groups={groups}
+          account={chosen.account ?? named.get(chosen.account_id) ?? null}
+          onReach={onReach}
+          onSave={onSave}
+        />
+      )}
+    </div>
   );
 }

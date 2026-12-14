@@ -473,7 +473,7 @@ export interface BankLabel {
   label: string;
   /** The category the label goes to, or null for To sort. */
   category: CategoryRef | null;
-  /** The owner set this match. */
+  /** Matched at this exact label, rather than through its main label. */
   own_match: boolean;
   transactions: number;
 }

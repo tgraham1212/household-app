@@ -7,7 +7,20 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App, { STATUS_EVERY_MS } from "./App";
 import * as client from "./api/client";
 import { Refusal, type ProfileList, type Status } from "./api/client";
-import { accounts, connections, holdings, RECOVERY_KEY, transactionPage } from "./fixtures/sample";
+import {
+  accounts,
+  byGroup,
+  calendarMonth,
+  categoryChoices,
+  connections,
+  holdings,
+  income,
+  overviewMtd,
+  RECOVERY_KEY,
+  recurring,
+  transactionPage,
+  yearGrid,
+} from "./fixtures/sample";
 
 vi.mock("./api/client", async (original) => ({
   ...(await original<typeof client>()),
@@ -24,6 +37,13 @@ vi.mock("./api/client", async (original) => ({
   listHoldings: vi.fn(),
   listTransactions: vi.fn(),
   refreshConnections: vi.fn(),
+  getOverview: vi.fn(),
+  getIncome: vi.fn(),
+  getRecurring: vi.fn(),
+  getCategories: vi.fn(),
+  getYearGrid: vi.fn(),
+  getCalendar: vi.fn(),
+  getByCategory: vi.fn(),
 }));
 
 const engine = vi.mocked(client);
@@ -52,6 +72,13 @@ beforeEach(() => {
   engine.listConnections.mockResolvedValue(connections);
   engine.listHoldings.mockResolvedValue(holdings);
   engine.listTransactions.mockResolvedValue(transactionPage);
+  engine.getOverview.mockResolvedValue(overviewMtd);
+  engine.getIncome.mockResolvedValue(income);
+  engine.getRecurring.mockResolvedValue(recurring);
+  engine.getCategories.mockResolvedValue(categoryChoices);
+  engine.getYearGrid.mockResolvedValue(yearGrid);
+  engine.getCalendar.mockResolvedValue(calendarMonth);
+  engine.getByCategory.mockResolvedValue(byGroup);
 });
 
 /** Open Settings, then one of its views. */
@@ -430,13 +457,13 @@ test("each view is reached from the header", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Register" }));
   expect(await screen.findByText(/History begins/)).toBeTruthy();
   // The Register opens on all accounts together, and the picker narrows it to one.
-  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1);
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all");
   const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
   expect(picker.selectedOptions[0].textContent).toBe("All accounts");
   fireEvent.change(picker, { target: { value: String(accounts[2].id) } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1, "all"));
   fireEvent.change(picker, { target: { value: "all" } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all"));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
   expect(await screen.findByRole("heading", { name: "Rollover IRA …8842" })).toBeTruthy();

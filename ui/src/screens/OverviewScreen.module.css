@@ -1,0 +1,92 @@
+/* The Overview: figures across the top, then two rows of two panels. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* Net worth beside the groups; Coming up (or spending by month) beside the latest transactions. */
+.wideLeft,
+.wideRight {
+  display: grid;
+  gap: var(--space-7) 30px;
+  align-items: start;
+}
+
+.wideLeft {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.wideRight {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+@media (max-width: 1100px) {
+  .wideLeft,
+  .wideRight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+.leftOut {
+  display: block;
+  color: var(--color-text-quiet);
+}
+
+.spark {
+  flex: none;
+  width: 64px;
+  height: 22px;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.spark circle {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1;
+}
+
+.groupName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+
+.swatch[data-empty] {
+  outline: 1px solid var(--color-rule-control);
+  outline-offset: -1px;
+}
+
+/* A group's name opens it in By category. */
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+

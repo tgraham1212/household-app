@@ -211,8 +211,7 @@ The views sit in the tabs already chosen for the app (`docs/screen-map.md`):
 - **Assets, Accounts** (`ui/src/screens/AccountsScreen.tsx`): every account by kind, with
   its institution, latest balance and that balance's date. The chosen account's figures sit
   beside the list, with its latest transactions, or its positions for an investment account.
-  This is the first view after sign-in.
-- **Spending, Register** (`ui/src/screens/TransactionsScreen.tsx`): every account's
+- **Cash flow, Register** (`ui/src/screens/TransactionsScreen.tsx`): every account's
   transactions together, newest first, each naming its account; the picker at the right of
   the views row narrows it to one account.
 - **Investments, Holdings** (`ui/src/screens/HoldingsScreen.tsx`): each investment account's

@@ -27,7 +27,7 @@ export interface AccountsScreenProps {
   /** The chosen account's transactions or positions, once they have arrived. */
   detail: AccountDetail;
   onChoose: (accountId: number) => void;
-  /** Open the chosen account in Spending, Register. */
+  /** Open the chosen account in Cash flow, Register. */
   onOpenRegister: (accountId: number) => void;
   /** Open Investments, Holdings. */
   onOpenHoldings: () => void;

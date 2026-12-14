@@ -23,6 +23,9 @@ export const Gain: Story = {};
 export const Loss: Story = { args: { percent: -4.2 } };
 
 /** A change that rounds to 0.0 has no sign, arrow or colour. */
+/** Spending: a rise is the bad direction, so it takes the loss colour. */
+export const SpendingRise: Story = { name: "spending rise", args: { percent: 8.5, riseIsLoss: true } };
+
 export const NoChange: Story = { args: { percent: 0.04 } };
 
 export const Column: Story = {
