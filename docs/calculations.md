@@ -437,3 +437,98 @@ fund's own return does, so it is used only for the S&P 500.
   (Calc 11), so a price with more than two decimal places is used in full.
 - A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`BRK.B` is
   asked as `BRK-B`).
+
+## Calc 11: Past holdings and value
+
+**Module:** `engine/household/calculations/holdings_history.py`
+
+**Formula:**
+
+- `effect(item)` = the shares and cash one investment activity item moves, and whether it
+  is money put in or a dividend, by Plaid's type and subtype (the table in
+  `docs/investments.md`). The type decides the direction of shares, not the sign of the
+  quantity.
+- For a past day `d` and the nearest later day `R` with recorded positions:
+  - `quantity(security, d)` = `quantity(security, R)` − the shares that came in after `d`,
+    through `R` + the shares that left in that time;
+  - a split that Tiingo reports for a day after `d`, through `R`, on which Plaid has no
+    split item, divides the quantity before it by its factor;
+  - `cash(d)` = the cash-like holdings on `R` − the cash effect of each item after `d`,
+    through `R`.
+- `value(d)` = `cash(d)` + Σ over the securities held of
+  `round_half_even(quantity × price(security, d), 0.01)` (Calc 10).
+- A day after the last refresh keeps that refresh's holdings, through any later split.
+- The check: on each day with a recorded balance and a later refresh, the value worked
+  back from that later refresh is compared with the balance. A difference of more than 1%
+  of the balance names the account, the day and both figures.
+
+**Data sources:** the positions of each refresh, the investment activity and the balances
+Plaid gives (`docs/connected-accounts.md`), and the prices of Calc 10.
+
+**Description:** An account holds 150 AAPL on 13 December 2026, bought 20 on 9 September
+and sold 10 on 1 June. On 1 August it held 150 − 20 = 130; on 1 May, 130 + 10 = 140. An
+account that sold its last 40 NFBND on 2 October 2025 held 40 on 1 October and none from
+2 October. With 1,000.00 in cash on 13 December, a 50.00 dividend on 1 December and
+300.00 paid for shares on 20 November, the cash on 15 November was
+1,000.00 − 50.00 + 300.00 = 1,250.00.
+
+The working back starts again from every refresh, whose positions are taken as they are. An
+item missing from Plaid's activity therefore makes only the days between two refreshes
+wrong, and the check says so: rebuilt 48,000.00 against a balance of 50,000.00 is 4% apart,
+and the account is named.
+
+**Assumptions:**
+
+- Buying or selling a cash fund moves money within the account's cash, so it changes no
+  cash held. Its dividends do.
+- A buy with the subtype `contribution` is bought with money from outside the account, as
+  a 401(k) payroll contribution: shares come in, no cash leaves, and the amount is money
+  put in.
+- Shares transferred in or out are put in or taken out at the day's price (Calc 10), else
+  at the price Plaid gives with the item.
+- An item on the day of a refresh is counted as already in that refresh's positions.
+- A holding with no price on or before a day leaves that day without a value; no price is
+  guessed. Returns pass over such a day (Calc 12).
+- A cancel, or a type not in the table, is applied to the quantity and cash as Plaid gives
+  them and named alongside the check.
+
+## Calc 12: Returns
+
+**Module:** `engine/household/calculations/returns.py`
+
+**Formula:**
+
+- Periods run from the close of the start day through today. `3M`, `6M`, `1Y` and `2Y`
+  start on the same day 3, 6, 12 or 24 months back, or that month's last day when it is
+  shorter; `YTD` starts on 31 December of the year before.
+- `put_in(period)` = Σ money put in less taken out, after the start day through the end
+  (Calc 11); `dividends(period)` likewise.
+- `return(period)` = Π over each day `t` of the period
+  `(value(t) − put_in(t)) / value(t − 1)` − 1, from the first day with a value above zero.
+  A group of accounts uses its summed values and money put in.
+- `market(period)` = `adjusted(SPY, end) / adjusted(SPY, start)` − 1 (Calc 10).
+- `against` = `(return − market) × 100`, in points, rounded half to even to 0.1, over the
+  same days.
+- The breakdown: `price changes` = `value(end) − value(start) − put_in − dividends`, so
+  that start + put in + dividends + price changes = end exactly; `gain` =
+  `value(end) − value(start) − put_in`.
+
+**Data sources:** each account's days from Calc 11; `SPY`'s adjusted closes from Calc 10.
+
+**Description:** An account worth 10,000.00 at the start, 11,000.00 after day 1 and
+16,500.00 after day 2, with 5,000.00 put in on day 2, returned
+(11,000 / 10,000) × ((16,500 − 5,000) / 11,000) − 1 = 15.0%. Adding the 5,000.00 did not
+raise the return. On 13 December 2026, 2Y starts on 13 December 2024; with `SPY`'s adjusted
+close 400.00 then and 493.60 on Friday 11 December 2026, the S&P 500 returned 23.4%, and
+an account that returned 19.8% is shown at −3.6 points. Accounts worth 200,000.00 at the
+start and 262,000.00 at the end, with 24,000.00 put in and 6,000.00 of dividends, gained
+38,000.00, of which 32,000.00 is price changes.
+
+**Assumptions:**
+
+- An account younger than the period is measured from its first value, and the view says
+  "since" that day. Its S&P 500 comparison uses the same days.
+- A day without a value is passed over; its money put in is counted on the next day that
+  has a value.
+- Returns are exact ratios with 28 significant digits; they are rounded to 0.1 only to be
+  shown.

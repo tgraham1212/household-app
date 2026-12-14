@@ -170,7 +170,8 @@ differ in it.
 
 | Plaid type | Subtypes | Shares | Cash | Counts as |
 |---|---|---|---|---|
-| `buy` | any, including reinvestments | in: a lot opens at the amount paid | out | (trade) |
+| `buy` | `contribution` (a 401(k) payroll contribution) | in: a lot opens at the amount paid | none: the money came from outside | put in |
+| `buy` | any other, including reinvestments | in: a lot opens at the amount paid | out | (trade) |
 | `sell` | any | out: matched first in, first out | in | (trade) |
 | `cash` | `contribution`, `deposit` | | in | put in |
 | `cash` | `withdrawal` | | out | taken out |

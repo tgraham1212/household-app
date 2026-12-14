@@ -10,6 +10,8 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
   `engine/household/investments/market.py` (which prices a refresh asks for, and keeping them),
   `engine/household/investments/accounts.py` (Retirement or Brokerage),
   `engine/household/calculations/prices.py` (a security's price on a day, Calc 10),
+  `engine/household/calculations/holdings_history.py` (past holdings and value, Calc 11),
+  `engine/household/calculations/returns.py` (returns and the S&P 500, Calc 12),
   `tools/set_tiingo_key.py` (adding the Tiingo key)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
@@ -94,6 +96,54 @@ as Brokerage otherwise:
 You can set an account to Retirement or Brokerage yourself in Settings › Account kinds. Your
 choice is kept by every later refresh, and choosing "Follow the subtype" goes back to the
 list above.
+
+## What each kind of activity does
+
+Plaid names each item's type and subtype. The type decides which way shares move, not the
+sign of the quantity, because brokers differ in it (Calc 11).
+
+| Plaid type | Subtypes | Shares | Cash | Counts as |
+|---|---|---|---|---|
+| `buy` | `contribution` | in | none: the money came from outside | put in |
+| `buy` | any other, including reinvestments | in | out | a trade |
+| `sell` | any | out | in | a trade |
+| `cash` | `contribution`, `deposit` | | in | put in |
+| `cash` | `withdrawal` | | out | taken out |
+| `cash` | `dividend`, `qualified dividend`, `non-qualified dividend`, `long-term capital gain`, `short-term capital gain` | | in | dividends |
+| `cash` or `fee` | anything else (interest, fees, tax withheld) | | in or out | part of the return |
+| `transfer` | with a security | in or out | | put in or taken out, at that day's price |
+| `transfer` | `split` | in | | |
+| `transfer` | without a security | | in or out | put in or taken out |
+| `cancel`, or anything else | | as given | as given | named beside the check below |
+
+Buying or selling a cash fund, such as a money market sweep, moves money within the
+account's cash and changes nothing here.
+
+## Past holdings and value
+
+Plaid gives what each account holds on the day of a refresh, and 24 months of activity.
+Any other day's holdings are worked back from the nearest later refresh, taking off what
+came in after that day and putting back what left. A split that Tiingo reports and Plaid
+does not is applied too. Each refresh's holdings are taken as they are, so a missing item
+can only make the days between two refreshes wrong. A day is valued at the latest market
+close on or before it, or the broker's price for a fund with no market price (Calc 10 and
+11).
+
+**The check.** On each day with a recorded balance, the value worked back from the next
+refresh is compared with that balance. When they are more than 1% apart, Performance names
+the account, the day and both figures, so a wrong past value is never shown without a
+warning.
+
+## Returns
+
+Every return is time-weighted, as funds report theirs: money you put in or take out is not
+a gain, and when you added it does not move the return (Calc 12). The periods are 3M, 6M,
+YTD, 1Y and 2Y, each from the close of its start day through today. An account younger
+than the period is measured from its first value, marked "since" that day.
+
+The S&P 500's return is that of `SPY` with its dividends reinvested, over the same days.
+An account's return against it is the difference in percentage points. The change in value
+is split into money put in, dividends and price changes, which add up exactly to it.
 
 ## Keeping This Document Current
 
