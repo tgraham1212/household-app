@@ -35,9 +35,9 @@
 
 ## 7. The engine's requests
 
-- [ ] 7.1 Write `engine/household/cashflow/views.py` and add the read requests of design Decision 7 to `engine/household/api/__init__.py` (open profile required, refusals in the existing form), extending the transactions answer with category, where it came from, vendor, bank label, repeats, the `show` filter and the to-sort count; add API tests in `tests/test_cash_flow_api.py` against the demo profile; verify they pass and `tests/test_connected_api.py` still passes
-- [ ] 7.2 Add the six local-record requests of design Decision 7, add `/api/recurring` to `LOCAL_RECORD_PATHS` in `tests/test_app_shell.py`, and list every new request in `docs/local-api.md`; add API tests for each change and its refusals; verify they pass along with `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py`
-- [ ] 7.3 Write `docs/cash-flow.md` (what it does; Code, Runs, Tests; where the data comes from and is stored; the category order; the recurring rules; Calc 4 to 9; where each figure shows) and register it in `docs/feature-docs.toml` with the calculation modules, `cashflow/` and `003_cash_flow.sql`; verify `uv run pytest tests/test_feature_docs.py tests/test_calculations_doc.py` passes
+- [x] 7.1 Write `engine/household/cashflow/views.py` and add the read requests of design Decision 7 to `engine/household/api/__init__.py` (open profile required, refusals in the existing form), extending the transactions answer with category, where it came from, vendor, bank label, repeats, the `show` filter and the to-sort count; add API tests in `tests/test_cash_flow_api.py` against the demo profile; verify they pass and `tests/test_connected_api.py` still passes
+- [x] 7.2 Add the six local-record requests of design Decision 7, add `/api/recurring` to `LOCAL_RECORD_PATHS` in `tests/test_app_shell.py`, and list every new request in `docs/local-api.md`; add API tests for each change and its refusals; verify they pass along with `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py`
+- [x] 7.3 Write `docs/cash-flow.md` (what it does; Code, Runs, Tests; where the data comes from and is stored; the category order; the recurring rules; Calc 4 to 9; where each figure shows) and register it in `docs/feature-docs.toml` with the calculation modules, `cashflow/` and `003_cash_flow.sql`; verify `uv run pytest tests/test_feature_docs.py tests/test_calculations_doc.py` passes
 
 ## 8. The frame: header, every tab and view
 

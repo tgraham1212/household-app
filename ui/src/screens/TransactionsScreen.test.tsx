@@ -16,7 +16,11 @@ function transaction(id: number, posted_on: string, pending = false): Transactio
     posted_on,
     description: `Purchase ${id}`,
     merchant: null,
-    category: "Groceries",
+    vendor: `Purchase ${id}`,
+    bank_label: "FOOD_AND_DRINK_GROCERIES",
+    category: { id: 21, name: "Groceries", group_id: 3, group: "Food", counts_as: "spending" },
+    category_from: "bank",
+    repeats: null,
     pending,
     amount: { minor: -1000 - id, currency: "USD" },
   };
@@ -75,7 +79,7 @@ test("the picker offers all accounts first, then each account", () => {
 test("a missing category or amount is shown as such", () => {
   render(<TransactionsScreen accounts={accounts} page={transactionPage} onChoose={() => {}} onPage={() => {}} />);
 
-  expect(screen.getByText("Cash withdrawal").closest("tr")?.textContent).toContain("none");
+  expect(screen.getByText("Cash withdrawal").closest("tr")?.textContent).toContain("to sort");
   expect(screen.getByText("Tall Pines Hardware").closest("tr")?.textContent).toContain("not given");
 });
 

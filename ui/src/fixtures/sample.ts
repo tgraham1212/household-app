@@ -10,6 +10,8 @@ import type {
   Connections,
   HoldingsAccount,
   RefreshResult,
+  CategoryRef,
+  Transaction,
   TransactionPage,
 } from "../api/client";
 import type { NavSection } from "../components/AppHeader";
@@ -191,6 +193,22 @@ const nameOf = ({ id, name, kind, kind_set_by_owner, institution, mask, reported
   mask,
   reported,
 });
+// Sample categories as the engine names them: [id, name, group id, group, counts as].
+const CATEGORY_REFS: Record<string, CategoryRef> = Object.fromEntries(
+  (
+    [
+      [21, "Groceries", 3, "Food", "spending"],
+      [22, "Dining out", 3, "Food", "spending"],
+      [1, "Mortgage/rent", 1, "Housing", "spending"],
+      [5, "Maintenance & repairs", 1, "Housing", "spending"],
+      [25, "Fuel", 4, "Transportation", "spending"],
+      [53, "Books", 7, "Entertainment", "spending"],
+      [69, "Paycheck", 15, "Income", "income"],
+      [74, "To savings", 16, "Transfers", "not_counted"],
+    ] as const
+  ).map(([id, name, group_id, group, counts_as]) => [name, { id, name, group_id, group, counts_as }]),
+);
+
 const spent = (
   id: number,
   posted_on: string,
@@ -199,13 +217,17 @@ const spent = (
   minor: number | null,
   pending = false,
   account_id = 1,
-) => ({
+): Transaction => ({
   id,
   account_id,
   posted_on,
   description,
   merchant: null,
-  category,
+  vendor: description,
+  bank_label: null,
+  category: category === null ? null : CATEGORY_REFS[category],
+  category_from: category === null ? "none" : "bank",
+  repeats: null,
   pending,
   amount: minor === null ? null : usd(minor),
 });
@@ -214,13 +236,15 @@ export const transactionPage: TransactionPage = {
   account: nameOf(accounts[0]),
   transactions: [
     spent(1214, "2026-12-12", "Corner Market", "Groceries", -8417, true),
-    spent(1213, "2026-12-10", "Payroll, Ridgeline Design", "Income", 294000),
-    spent(1212, "2026-12-09", "Lakeshore Bank mortgage payment", "Loan payments", -161240),
-    spent(1211, "2026-12-08", "Blue Heron Cafe", "Restaurants", -1460),
+    spent(1213, "2026-12-10", "Payroll, Ridgeline Design", "Paycheck", 294000),
+    spent(1212, "2026-12-09", "Lakeshore Bank mortgage payment", "Mortgage/rent", -161240),
+    spent(1211, "2026-12-08", "Blue Heron Cafe", "Dining out", -1460),
     spent(1210, "2026-11-30", "Cash withdrawal", null, -10000),
-    spent(1209, "2026-11-28", "Tall Pines Hardware", "Home", null),
+    spent(1209, "2026-11-28", "Tall Pines Hardware", "Maintenance & repairs", null),
   ],
   total: 1214,
+  to_sort: 1,
+  show: "all",
   page: 1,
   pages: 13,
   history_begins_on: "2025-06-14",
@@ -231,13 +255,15 @@ export const allAccountsPage: TransactionPage = {
   account: null,
   transactions: [
     spent(3862, "2026-12-12", "Corner Market", "Groceries", -8417, true),
-    spent(3861, "2026-12-11", "Northwind Fuel", "Car", -4630, false, 4),
-    spent(3860, "2026-12-10", "Payroll, Ridgeline Design", "Income", 294000),
-    spent(3859, "2026-12-10", "Transfer to Rainy Day Savings", "Transfers", 50000, false, 3),
-    spent(3858, "2026-12-09", "Lakeshore Bank mortgage payment", "Loan payments", -161240, false, 2),
-    spent(3857, "2026-12-08", "Paper Lantern Books", "Shopping", -2899, false, 4),
+    spent(3861, "2026-12-11", "Northwind Fuel", "Fuel", -4630, false, 4),
+    spent(3860, "2026-12-10", "Payroll, Ridgeline Design", "Paycheck", 294000),
+    spent(3859, "2026-12-10", "Transfer to Rainy Day Savings", "To savings", 50000, false, 3),
+    spent(3858, "2026-12-09", "Lakeshore Bank mortgage payment", "Mortgage/rent", -161240, false, 2),
+    spent(3857, "2026-12-08", "Paper Lantern Books", "Books", -2899, false, 4),
   ],
   total: 3862,
+  to_sort: 0,
+  show: "all",
   page: 1,
   pages: 39,
   history_begins_on: "2025-06-14",

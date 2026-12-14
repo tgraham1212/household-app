@@ -162,24 +162,53 @@ export interface Account extends AccountName {
   balance_on: string | null;
 }
 
+/** One of the owner's categories, with its group and what that counts as. */
+export interface CategoryRef {
+  id: number;
+  name: string;
+  group_id: number;
+  group: string;
+  counts_as: "spending" | "income" | "not_counted";
+}
+
+export type Rhythm = "weekly" | "every_two_weeks" | "twice_monthly" | "monthly" | "every_three_months" | "yearly";
+
 export interface Transaction {
   id: number;
   /** The account it belongs to, one of those `listAccounts` gives. */
   account_id: number;
+  /** The account's name. */
+  account?: string | null;
   posted_on: string;
   description: string;
   merchant: string | null;
-  category: string | null;
+  /** The vendor: the merchant name, or the description without store numbers (Calc 4). */
+  vendor: string;
+  /** The bank's detailed label, or its primary one. */
+  bank_label: string | null;
+  /** The owner's category, or null while it is "To sort" (Calc 5). */
+  category: CategoryRef | null;
+  /** Where the category came from: the owner, a vendor rule, the bank's label, or none. */
+  category_from: "you" | "rule" | "bank" | "none";
+  /** How often it repeats, when it belongs to a recurring item. */
+  repeats: Rhythm | null;
   pending: boolean;
   amount: Amount | null;
 }
+
+/** Which transactions a page holds (requirement 11.21). */
+export type Show = "all" | "to_sort" | "recurring" | "one_time";
 
 export interface TransactionPage {
   /** The chosen account, or null when the page holds every account's transactions. */
   account: AccountName | null;
   /** Newest first. */
   transactions: Transaction[];
+  /** How many there are with this filter. */
   total: number;
+  /** How many are "To sort", whatever the filter. */
+  to_sort: number;
+  show: Show;
   page: number;
   pages: number;
   /** The date of the oldest transaction held, or null when there are none. */

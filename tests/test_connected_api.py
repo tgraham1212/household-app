@@ -160,7 +160,12 @@ def test_transactions_newest_first_in_pages(home, double):
     newest = first["transactions"][0]
     assert newest["pending"] is True and newest["description"] == "Coffee"
     assert newest["amount"] == {"minor": -500, "currency": "USD"}
-    assert newest["category"] == "GENERAL_MERCHANDISE"
+    # The bank's label, and the owner's category: none yet (docs/cash-flow.md).
+    assert (newest["bank_label"], newest["category"], newest["category_from"]) == (
+        "OTHER",
+        None,
+        "none",
+    )
 
     last = home.get(f"/api/accounts/{checking}/transactions", params={"page": 3}).json()
     assert len(last["transactions"]) == 51 and last["page"] == 3

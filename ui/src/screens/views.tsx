@@ -77,7 +77,7 @@ export function TransactionsTable({
             </>
           ),
         },
-        { id: "category", header: "Category", cell: (row) => row.category ?? <NotGiven text="none" /> },
+        { id: "category", header: "Category", cell: (row) => row.category?.name ?? <NotGiven text="to sort" /> },
         { id: "amount", header: "Amount", align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
       ]}
     />

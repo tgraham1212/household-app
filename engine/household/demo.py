@@ -129,7 +129,8 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
         )
         rows.append((CHECKING, day(5), "Transfer to savings", -40000, "transfer out"))
         rows.append((SAVINGS, day(5), "Transfer from checking", 40000, "transfer in"))
-        power = -rng.randint(7000, 14500)
+        # Varies with the season, but within a third of the usual bill: recurring, "about".
+        power = -rng.randint(9000, 13500)
         rows.append((CHECKING, day(12), "City Power & Light", power, "utilities"))
         rows.append((CHECKING, day(18), "Clearwave Internet", -6500, "internet"))
         rows.append((SAVINGS, day(days), "Interest", rng.randint(900, 1400), "interest"))

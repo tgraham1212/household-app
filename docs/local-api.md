@@ -104,8 +104,24 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/profiles/open/recovery-key` | yes | The owner has saved the key and continued; the engine forgets it. |
 | GET | `/api/accounts` | no | Lists every account of the open profile with its kind, institution, latest balance and that balance's date. |
 | PUT | `/api/accounts/{account_id}/kind` | yes | The owner sets an account's kind, which later refreshes keep. With no kind given, the account goes back to what its institution reports. |
-| GET | `/api/accounts/{account_id}/transactions` | no | One page (100) of an account's transactions, newest first, with the number of pages and the date its history begins. |
+| GET | `/api/accounts/{account_id}/transactions` | no | One page (100) of an account's transactions, newest first, with the number of pages and the date its history begins. Each one carries its category and where that came from (you, a rule, the bank's label, or none), its vendor, its bank label and how often it repeats. `?show=all`, `to_sort`, `recurring` or `one_time` filters them; the answer counts those to sort. |
 | GET | `/api/transactions` | no | The same for every account together; each transaction names its account. |
+| GET | `/api/overview` | no | The Overview for `?period=mtd`, `3m`, `6m`, `ytd` or `1y` (MTD when none is given): net worth, spending, income and the usual, spending by group, the latest transactions, and for MTD what is still to come this month. |
+| GET | `/api/cash-flow/year-grid` | no | Spending of each group and its categories in each of the last 12 months. |
+| GET | `/api/cash-flow/calendar` | no | Spending on each day of `?month=YYYY-MM` (this month when none is given). |
+| GET | `/api/cash-flow/by-category` | no | One group's (`?group=`) or category's (`?category=`) last 12 months against its usual month, and its transactions. |
+| GET | `/api/cash-flow/income` | no | Income from each source in each of the last 12 months, and the latest month's deposits. |
+| GET | `/api/cash-flow/recurring` | no | Recurring items by how often they come, the recurring money in and out a month, and the vendors to sort. |
+| GET | `/api/categories` | no | The groups in the owner's order with their categories, the vendor rules, and the bank labels seen in the last 12 months with their categories. |
+| GET | `/api/categories/transactions/{transaction_id}/reach` | no | How many other transactions a rule "every time" for this transaction's vendor would move into `?category=`. |
+| POST | `/api/categories/groups` | yes | Adds a group, last in the owner's order, with what it counts as. |
+| PUT | `/api/categories/groups/{group_id}` | yes | Renames a group, changes what it counts as, or moves it to a place in the order. |
+| POST | `/api/categories` | yes | Adds a category, last in the group it names. |
+| PUT | `/api/categories/{category_id}` | yes | Renames a category. |
+| PUT | `/api/categories/transactions/{transaction_id}` | yes | Sets one transaction's category, or with `every_time` the rule for its vendor. A category of null clears the change. |
+| DELETE | `/api/categories/vendor-rules/{rule_id}` | yes | Removes a vendor rule. |
+| PUT | `/api/categories/bank-labels/{label}` | yes | Matches a bank label to a category, or with null sends it to "To sort". |
+| PUT | `/api/recurring/vendors` | yes | Marks a vendor Recurring or One-time, or with null forgets the mark. |
 | GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
 | GET | `/api/connections` | no | Lists the connected institutions and what needs attention, how many logins held on this PC are waiting to be taken over, how many of Plaid's 10 logins are used, and how a refresh or a linking page under way is going. Contacts nothing outside the PC. |
 | POST | `/api/connections/take-over` | yes | Attaches the logins already held on this PC to the open profile. Asks Plaid once about each; creates no login. |
@@ -134,11 +150,11 @@ A refused request comes back with a short message in plain language and one of t
 
 | Code | Meaning |
 |---|---|
-| 400 | The profile name uses characters that are not allowed, a new password is shorter than 12 characters, what was typed cannot be a recovery key, the request was badly formed, or it was addressed to a name other than this PC's. |
+| 400 | A period, month, filter, kind of group or recurring mark is not one the app knows, a name is empty or too long, the profile name uses characters that are not allowed, a new password is shorter than 12 characters, what was typed cannot be a recovery key, the request was badly formed, or it was addressed to a name other than this PC's. |
 | 401 | The request did not carry the session key, or `/enter` was given a wrong or used-up key. |
 | 403 | A wrong password or recovery key, or Windows did not confirm the person. After a wrong password the answer states the wait in seconds. Also: a connection was asked for in the demo profile. |
-| 404 | There is no profile with that name, or no account or connection with that number. |
-| 409 | A profile with that name already exists, or the profile is open in another copy of the app. Also: a refresh or a linking page is already under way, there is nothing to take over, or Plaid's keys or a connection's token are not on this PC. |
+| 404 | There is no profile with that name, or no account, connection, transaction, group, category or vendor rule with that number. |
+| 409 | A profile with that name already exists, or the profile is open in another copy of the app. Also: a group or category with that name already exists, capital letters ignored. Also: a refresh or a linking page is already under way, there is nothing to take over, or Plaid's keys or a connection's token are not on this PC. |
 | 502 | Plaid refused a request or could not be reached. |
 | 422 | The profile's file is damaged, or was written in a format this version does not know. |
 | 423 | The request needs an open profile and none is open. |

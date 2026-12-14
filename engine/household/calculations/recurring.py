@@ -185,9 +185,12 @@ def find(
     visits: Iterable[Visit],
     decisions: Mapping[str, str],
     today: date,
+    keep_ended: bool = False,
 ) -> Found:
     """Recurring items and vendors to sort, from posted transactions with an amount.
-    `decisions` maps a vendor key to the owner's "recurring" or "one_time"."""
+    `decisions` maps a vendor key to the owner's "recurring" or "one_time". Ended items are
+    left out unless `keep_ended` is given (the register still says how an ended item
+    repeated)."""
     grouped: dict[tuple[str, str], list[Visit]] = {}
     for visit in visits:
         if visit.amount_minor == 0:
@@ -218,7 +221,7 @@ def find(
         else:
             steady, listed = False, found.to_sort
         last = dates[-1]
-        if _ended(last, rhythm, today):
+        if not keep_ended and _ended(last, rhythm, today):
             continue
         listed.append(
             Item(

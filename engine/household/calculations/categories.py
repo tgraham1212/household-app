@@ -51,9 +51,7 @@ def bank_label(transaction: Mapping) -> str | None:
     return transaction["subcategory"] or transaction["category"] or None
 
 
-def _label_match(
-    transaction: Mapping, matches: Mapping[str, int | None]
-) -> tuple[bool, int | None]:
+def label_match(transaction: Mapping, matches: Mapping[str, int | None]) -> tuple[bool, int | None]:
     """Whether a match applies, and its category. The detailed label is tried first; a
     match row with no category sends the label to "To sort" even when its primary label
     is matched."""
@@ -73,7 +71,7 @@ def sort(transaction: Mapping, choices: Choices) -> Sorted:
     found = choices.vendor_rules.get(vendor_key(vendor))
     if found in choices.categories:
         return Sorted(choices.categories[found], VENDOR_RULE, vendor, label)
-    applies, found = _label_match(transaction, choices.label_matches)
+    applies, found = label_match(transaction, choices.label_matches)
     if applies and found in choices.categories:
         return Sorted(choices.categories[found], BANK_LABEL, vendor, label)
     return Sorted(None, TO_SORT, vendor, label)

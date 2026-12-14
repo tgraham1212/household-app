@@ -167,6 +167,8 @@ code = [
 [docs."cash-flow.md"]
 code = [
     "engine/household/cashflow/records.py",
+    "engine/household/cashflow/views.py",
+    "engine/household/api/__init__.py",
     "engine/household/calculations/vendors.py",
     "engine/household/calculations/categories.py",
     "engine/household/calculations/recurring.py",
