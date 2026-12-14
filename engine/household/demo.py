@@ -19,15 +19,33 @@ DEMO_NAME = "demo"
 # Published on purpose: the demo's data is invented, so anyone may open it.
 DEMO_PASSWORD = "household-demo"  # noqa: S105
 DEFAULT_SEED = 1
-# A fixed last day keeps the data identical whenever it is built.
-LAST_DAY = date(2026, 11, 30)
+# A fixed last day keeps the data identical whenever it is built. It is part-way through a
+# month, so that the demo has a current month with bills still to come; the engine takes it
+# as today when the demo is open (`today_for`).
+LAST_DAY = date(2026, 12, 13)
 MONTHS = 18
 
 _GROCERS = ["Maple Street Market", "Greenfield Grocery", "Corner Pantry"]
 _DINING = ["Blue Door Cafe", "Noodle Garden", "Harbor Tacos", "Sunrise Bagels"]
-_SHOPS = ["Pine & Oak Hardware", "Lantern Books", "Northside Pharmacy", "Trail Outfitters"]
+# Each shop with the detailed label its bank gives. The superstore's label has no starting
+# match, so its visits wait in "To sort".
+_SHOPS = {
+    "Pine & Oak Hardware": "HOME_IMPROVEMENT_HARDWARE",
+    "Lantern Books": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+    "Northside Pharmacy": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+    "Trail Outfitters": "GENERAL_MERCHANDISE_SPORTING_GOODS",
+    "Bigbox Superstore": "GENERAL_MERCHANDISE_SUPERSTORES",
+}
 _FUEL = ["Summit Fuel", "Crossroads Gas"]
-_SUBSCRIPTIONS = [("Streamly", 1599), ("Tunebox", 1099), ("CloudLocker", 299), ("Fit Club", 3900)]
+# name, price, day of the month charged, detailed label
+_SUBSCRIPTIONS = [
+    ("Streamly", 1599, 4, "ENTERTAINMENT_TV_AND_MOVIES"),
+    ("Tunebox", 1099, 17, "ENTERTAINMENT_MUSIC_AND_AUDIO"),
+    ("CloudLocker", 299, 21, "GENERAL_SERVICES_OTHER_GENERAL_SERVICES"),
+    ("Fit Club", 3900, 6, "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS"),
+]
+# A market visited every Saturday, for amounts that vary: on a rhythm, but not a bill.
+_MARKET = "Saturday Farmers Market"
 
 CHECKING, SAVINGS, CARD, INVESTMENT, LOAN = 1, 2, 3, 4, 5
 BANK, CARD_ISSUER, BROKER = "Lakeshore Bank", "Summit Card Services", "Northfield Investments"
@@ -52,13 +70,29 @@ _CATEGORIES = {
     "transfer in": ("TRANSFER_IN", "TRANSFER_IN_SAVINGS"),
     "utilities": ("RENT_AND_UTILITIES", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY"),
     "internet": ("RENT_AND_UTILITIES", "RENT_AND_UTILITIES_INTERNET_AND_CABLE"),
-    "subscription": ("ENTERTAINMENT", "ENTERTAINMENT_TV_AND_MOVIES"),
     "groceries": ("FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
     "dining": ("FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
     "fuel": ("TRANSPORTATION", "TRANSPORTATION_GAS"),
-    "shops": ("GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE"),
     "card payment": ("LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
 }
+
+
+def _labels(group: str) -> tuple[str, str]:
+    """The primary and detailed bank labels of a row's group. A group that is itself a
+    detailed label (the shops and subscriptions) takes its primary label from it."""
+    if group in _CATEGORIES:
+        return _CATEGORIES[group]
+    for primary in ("GENERAL_MERCHANDISE", "HOME_IMPROVEMENT", "MEDICAL", "ENTERTAINMENT",
+                    "GENERAL_SERVICES", "PERSONAL_CARE"):  # fmt: skip
+        if group.startswith(primary + "_"):
+            return primary, group
+    raise ValueError(f"No bank label for {group!r}.")
+
+
+def today_for(profile_name: str, today: date) -> date:
+    """The day the engine takes as today: the demo's last day for the demo profile, so that
+    it always has a current month with data (design Decision 6)."""
+    return LAST_DAY if profile_name == DEMO_NAME else today
 
 
 def _months(last_day: date, count: int) -> list[date]:
@@ -102,29 +136,39 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
 
         # Everyday spending, on the card.
         spent = 0
-        for name, price in _SUBSCRIPTIONS:
-            rows.append((CARD, day(rng.randint(3, 9)), name, -price, "subscription"))
+        for name, price, charged_on, label in _SUBSCRIPTIONS:
+            rows.append((CARD, day(charged_on), name, -price, label))
             spent += price
+        for number in range(1, days + 1):
+            if day(number).weekday() == 5:  # a Saturday
+                amount = rng.randint(1800, 6400)
+                rows.append((CARD, day(number), _MARKET, -amount, "groceries"))
+                spent += amount
         for names, group, times, low, high in (
-            (_GROCERS, "groceries", (5, 7), 3500, 14500),
+            (_GROCERS, "groceries", (4, 6), 3500, 14500),
             (_DINING, "dining", (4, 8), 900, 6200),
             (_FUEL, "fuel", (2, 4), 3000, 5600),
-            (_SHOPS, "shops", (1, 4), 1200, 18000),
+            (list(_SHOPS), "shops", (1, 4), 1200, 18000),
         ):
             for _ in range(rng.randint(*times)):
                 amount = rng.randint(low, high)
-                rows.append((CARD, day(rng.randint(1, days)), rng.choice(names), -amount, group))
+                name = rng.choice(names)
+                label = _SHOPS[name] if group == "shops" else group
+                rows.append((CARD, day(rng.randint(1, days)), name, -amount, label))
                 spent += amount
 
         # The card is paid in full from checking: a transfer, not spending.
         rows.append((CHECKING, day(25), "Payment to Rewards Card", -spent, "card payment"))
         rows.append((CARD, day(25), "Payment received - thank you", spent, "card payment"))
+    # Nothing after the last day: this month's card payment is still to come.
+    rows = [row for row in rows if row[1] <= LAST_DAY]
     rows.sort(key=lambda row: (row[1], row[0]))
     return rows
 
 
 def _record_days() -> list[date]:
-    return [first.replace(day=RECORD_DAY) for first in _months(LAST_DAY, MONTHS)]
+    """The record day of each month, or the last day when this month's comes after it."""
+    return [min(first.replace(day=RECORD_DAY), LAST_DAY) for first in _months(LAST_DAY, MONTHS)]
 
 
 def _investments(rng: random.Random) -> tuple[list[dict], list[dict], list[dict]]:
@@ -139,7 +183,7 @@ def _investments(rng: random.Random) -> tuple[list[dict], list[dict], list[dict]
         costs[index] = int(opened_with * Decimal("0.82")) if monthly else opened_with
     positions, activity, balances = [], [], []
     for month, on in enumerate(_record_days()):
-        bought_on = on.replace(day=16)
+        bought_on = on.replace(day=min(16, on.day))
         for index, (ticker, name, _, cash_like, _, monthly) in enumerate(_SECURITIES):
             if cash_like:
                 continue
@@ -170,9 +214,9 @@ def _investments(rng: random.Random) -> tuple[list[dict], list[dict], list[dict]
                 activity.append(
                     {
                         "account": INVESTMENT,
-                    "security": index + 1,
+                        "security": index + 1,
                         "source_id": f"demo-dividend-{month + 1:02d}-{ticker}",
-                        "on_date": on.replace(day=18).isoformat(),
+                        "on_date": on.replace(day=min(18, on.day)).isoformat(),
                         "kind": "cash",
                         "subkind": "dividend",
                         "quantity": None,
@@ -207,7 +251,7 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
     rng = random.Random(seed)  # noqa: S311 - invented data, not security
     spending = _spending(rng)
     transactions = [
-        (number, account, posted.isoformat(), description, amount, "USD", *_CATEGORIES[group])
+        (number, account, posted.isoformat(), description, amount, "USD", *_labels(group))
         for number, (account, posted, description, amount, group) in enumerate(spending, start=1)
     ]
     accounts = [
@@ -255,12 +299,29 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
         "positions": positions,
         "investment_activity": activity,
         "card_details": [
-            (CARD, -held[CARD], last.isoformat(), 3500, "2026-12-25", paid[3],
-             paid[1].isoformat(), "22.49", "USD")
+            (
+                CARD,
+                -held[CARD],
+                last.isoformat(),
+                3500,
+                "2026-12-25",
+                paid[3],
+                paid[1].isoformat(),
+                "22.49",
+                "USD",
+            )
         ],
         "loan_details": [
-            (LOAN, _MORTGAGE_RATE, "2026-12-02", MORTGAGE_PAYMENT, "2050-06-02",
-             MORTGAGE_PAYMENT, "2026-11-02", "USD")
+            (
+                LOAN,
+                _MORTGAGE_RATE,
+                "2027-01-02",
+                MORTGAGE_PAYMENT,
+                "2050-06-02",
+                MORTGAGE_PAYMENT,
+                "2026-12-02",
+                "USD",
+            )
         ],
     }
 

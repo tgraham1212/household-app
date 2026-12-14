@@ -30,8 +30,8 @@
 
 ## 6. The demo profile
 
-- [ ] 6.1 Move the demo's last day to 2026-12-13 with no data after it, charge each subscription on a fixed day of the month, give the demo's shops detailed bank labels (hardware, books, pharmacy, sporting goods, and the gym for Fit Club) and keep one shop on a superstore label so that the demo has "To sort" transactions, and have the engine use the demo's last day as today for the demo profile (design Decision 6); update `tests/test_demo_profile.py` and add a test that the demo shows at least 1 recurring item of each of the rhythms every month and twice a month, 1 vendor to sort, and 1 "To sort" transaction; verify `uv run pytest tests/test_demo_profile.py` passes
-- [ ] 6.2 Update "The demo profile" in `docs/profiles.md`; verify the dates and counts it states match a built demo profile
+- [x] 6.1 Move the demo's last day to 2026-12-13 with no data after it, charge each subscription on a fixed day of the month, give the demo's shops detailed bank labels (hardware, books, pharmacy, sporting goods, and the gym for Fit Club) and keep one shop on a superstore label so that the demo has "To sort" transactions, and have the engine use the demo's last day as today for the demo profile (design Decision 6); update `tests/test_demo_profile.py` and add a test that the demo shows at least 1 recurring item of each of the rhythms every month and twice a month, 1 vendor to sort, and 1 "To sort" transaction; verify `uv run pytest tests/test_demo_profile.py` passes
+- [x] 6.2 Update "The demo profile" in `docs/profiles.md`; verify the dates and counts it states match a built demo profile
 
 ## 7. The engine's requests
 
