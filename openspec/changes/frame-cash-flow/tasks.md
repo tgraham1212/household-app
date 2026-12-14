@@ -47,8 +47,8 @@
 
 ## 9. The views
 
-- [ ] 9.1 Add client functions for every request of design Decision 7 to `ui/src/api/client.ts` and invented sample answers to `ui/src/fixtures/sample.ts`, with tests in `ui/src/api/client.test.ts`; verify `npm --prefix ui test` passes and `tests/test_app_shell.py::test_ui_has_single_data_client` passes
-- [ ] 9.2 Write `ui/src/screens/cashFlowColours.ts` with `ui/src/screens/cashFlowColours.test.ts::colours follow the owner's order and fold the rest into Other` (both scenarios of requirement 11.18: 14 groups, and the 9 categories of one group); verify it passes
+- [x] 9.1 Add client functions for every request of design Decision 7 to `ui/src/api/client.ts` and invented sample answers to `ui/src/fixtures/sample.ts`, with tests in `ui/src/api/client.test.ts`; verify `npm --prefix ui test` passes and `tests/test_app_shell.py::test_ui_has_single_data_client` passes
+- [x] 9.2 Write `ui/src/screens/cashFlowColours.ts` with `ui/src/screens/cashFlowColours.test.ts::colours follow the owner's order and fold the rest into Other` (both scenarios of requirement 11.18: 14 groups, and the 9 categories of one group); verify it passes
 - [ ] 9.3 Build `OverviewScreen` (MTD and longer periods, design Decision 9) with its story, style-guide row and `ui/src/screens/OverviewScreen.test.tsx::shows the period at a glance` (both scenarios of requirement 11.27, and MTD chosen on opening for 11.23); verify the test passes
 - [ ] 9.4 Build `YearGridScreen` (a row for each group, opening to its categories), `CalendarScreen` and `ByCategoryScreen` (a group or a single category) with stories, style-guide rows and the tests named by requirements 11.15, 11.16 and 11.17, covering every scenario of each; verify they pass
 - [ ] 9.5 Build `IncomeScreen` with its story, row and `ui/src/screens/IncomeScreen.test.tsx::shows each source by month` (requirement 11.19); verify it passes

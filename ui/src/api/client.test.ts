@@ -5,12 +5,37 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
   accounts,
+  byCategory,
+  byGroup,
+  calendarMonth,
+  categoryChoices,
   connections,
   connectionsWaiting,
   holdings,
+  income,
+  overviewMtd,
+  recurring,
+  toSortPage,
   transactionPage,
+  yearGrid,
 } from "../fixtures/sample";
 import {
+  addCategory,
+  addGroup,
+  changeGroup,
+  getByCategory,
+  getCalendar,
+  getCategories,
+  getIncome,
+  getOverview,
+  getRecurring,
+  getYearGrid,
+  markVendor,
+  matchBankLabel,
+  removeVendorRule,
+  renameCategory,
+  ruleReach,
+  setTransactionCategory,
   connectInstitution,
   copyRecoveryKey,
   createProfile,
@@ -217,4 +242,92 @@ test("a refused connection request carries the engine's own words", async () => 
   const refusal = await refreshConnections().catch((error: unknown) => error);
 
   expect(refusal).toMatchObject({ code: 409, message: "A refresh is already running." });
+});
+
+test("the cash flow requests go to the addresses of docs/local-api.md and give back what the engine sent", async () => {
+  answers.push(
+    { status: 200, body: overviewMtd },
+    { status: 200, body: yearGrid },
+    { status: 200, body: calendarMonth },
+    { status: 200, body: calendarMonth },
+    { status: 200, body: byGroup },
+    { status: 200, body: byCategory },
+    { status: 200, body: income },
+    { status: 200, body: recurring },
+    { status: 200, body: categoryChoices },
+    { status: 200, body: { others: 34 } },
+    { status: 200, body: toSortPage },
+  );
+
+  expect(await getOverview("YTD")).toEqual(overviewMtd);
+  expect(await getYearGrid()).toEqual(yearGrid);
+  expect(await getCalendar()).toEqual(calendarMonth);
+  await getCalendar("2026-11");
+  expect(await getByCategory({ kind: "group", id: 3 })).toEqual(byGroup);
+  await getByCategory({ kind: "category", id: 15 });
+  expect(await getIncome()).toEqual(income);
+  expect(await getRecurring()).toEqual(recurring);
+  expect(await getCategories()).toEqual(categoryChoices);
+  expect(await ruleReach(596, 15)).toBe(34);
+  expect(await listTransactions(null, 2, "to_sort")).toEqual(toSortPage);
+
+  expect(sent.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    "GET /api/overview?period=ytd",
+    "GET /api/cash-flow/year-grid",
+    "GET /api/cash-flow/calendar",
+    "GET /api/cash-flow/calendar?month=2026-11",
+    "GET /api/cash-flow/by-category?group=3",
+    "GET /api/cash-flow/by-category?category=15",
+    "GET /api/cash-flow/income",
+    "GET /api/cash-flow/recurring",
+    "GET /api/categories",
+    "GET /api/categories/transactions/596/reach?category=15",
+    "GET /api/transactions?page=2&show=to_sort",
+  ]);
+});
+
+test("the owner's category changes are local records with the bodies the engine expects", async () => {
+  answers.push(
+    { status: 204 },
+    { status: 204 },
+    { status: 201, body: { id: 17 } },
+    { status: 204 },
+    { status: 201, body: { id: 78 } },
+    { status: 204 },
+    { status: 204 },
+    { status: 204 },
+    { status: 204 },
+  );
+
+  await setTransactionCategory(596, 15, true);
+  await setTransactionCategory(597, null, false);
+  expect(await addGroup("Boat", "spending")).toBe(17);
+  await changeGroup(17, { position: 2 });
+  expect(await addCategory(17, "Moorings")).toBe(78);
+  await renameCategory(78, "Mooring fees");
+  await removeVendorRule(1);
+  await matchBankLabel("TRAVEL/FLIGHTS", null);
+  await markVendor("Tunebox", "one_time");
+
+  expect(sent).toEqual([
+    { method: "PUT", path: "/api/categories/transactions/596", body: { category_id: 15, every_time: true } },
+    { method: "PUT", path: "/api/categories/transactions/597", body: { category_id: null, every_time: false } },
+    { method: "POST", path: "/api/categories/groups", body: { name: "Boat", counts_as: "spending" } },
+    { method: "PUT", path: "/api/categories/groups/17", body: { position: 2 } },
+    { method: "POST", path: "/api/categories", body: { group_id: 17, name: "Moorings" } },
+    { method: "PUT", path: "/api/categories/78", body: { name: "Mooring fees" } },
+    { method: "DELETE", path: "/api/categories/vendor-rules/1", body: undefined },
+    { method: "PUT", path: "/api/categories/bank-labels/TRAVEL%2FFLIGHTS", body: { category_id: null } },
+    { method: "PUT", path: "/api/recurring/vendors", body: { vendor: "Tunebox", decision: "one_time" } },
+  ]);
+});
+
+test("a name already used is refused in the engine's own words", async () => {
+  answers.push({ status: 409, body: { detail: "There is already a group called Food." } });
+
+  const refusal = await addGroup("food", "spending").catch((error: unknown) => error);
+
+  expect(refusal).toBeInstanceOf(Refusal);
+  expect((refusal as Refusal).code).toBe(409);
+  expect((refusal as Refusal).message).toBe("There is already a group called Food.");
 });
