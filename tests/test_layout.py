@@ -1,4 +1,4 @@
-"""The database layout: layout 2 (connected accounts) and the step up from layout 1."""
+"""The database layout: layout 3 (cash flow), and the steps up from layouts 1 and 2."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -15,6 +15,15 @@ LAYOUT_2_TABLES = {
     "securities",
     "transactions",
 }
+# Layout 3 adds the owner's groups, categories and choices (docs/cash-flow.md).
+LAYOUT_3_TABLES = LAYOUT_2_TABLES | {
+    "category_groups",
+    "categories",
+    "vendor_rules",
+    "label_matches",
+    "vendor_repeats",
+}
+LATEST = 3
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
     (1, "Everyday Checking", "checking", "USD"),
@@ -52,11 +61,11 @@ def _layout_1_file(store, name: str) -> bytes:
     return store.path(name).read_bytes()
 
 
-def test_a_new_profile_is_made_at_layout_2(store):
+def test_a_new_profile_is_made_at_the_latest_layout(store):
     profile, _ = store.create("home", PASSWORD)
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 2
-        assert _tables(connection) == LAYOUT_2_TABLES
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_3_TABLES
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     profile.close()
 
@@ -72,8 +81,8 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
     assert store.path("older").read_bytes() != before, "the upgraded profile was saved"
 
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 2
-        assert _tables(connection) == LAYOUT_2_TABLES
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_3_TABLES
         accounts = connection.execute(
             "SELECT id, name, kind, currency FROM accounts ORDER BY id"
         ).fetchall()
@@ -90,6 +99,10 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
         ).fetchone()[0] == 0
         pending = connection.execute("SELECT COUNT(*) FROM transactions WHERE pending")
         assert pending.fetchone()[0] == 0
+        changed = connection.execute(
+            "SELECT COUNT(*) FROM transactions WHERE owner_category_id IS NOT NULL"
+        )
+        assert changed.fetchone()[0] == 0
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 

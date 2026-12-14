@@ -151,3 +151,41 @@ An account's kind comes from the institution's type and subtype:
   has set the kind by hand (`docs/connected-accounts.md`).
 - A record that cannot be read (an amount sent as text, a missing date or id) is skipped and
   counted; it is never guessed at.
+
+## Calc 4: Vendor names
+
+**Module:** `engine/household/calculations/vendors.py`
+
+**Formula:**
+
+- If the institution gives a merchant name: `vendor = merchant`, with runs of spaces made
+  one.
+- Otherwise, from the description: remove a card processor's tag at the start (`SQ *`,
+  `TST*`, `PAYPAL *`, `SP *`), then `#` with the digits after it, then every run of 3 or
+  more digits; make runs of spaces one; remove spaces and punctuation at the end. If what
+  is left is all in capitals, write each word with one capital letter.
+- `key = vendor` folded to lower case.
+
+**Data sources:** Each transaction's merchant name and description, as stored from the
+institution (Calc 3).
+
+**Description:** Many shops put a store number or a till number in the description, so
+the same shop reads differently on each visit: `CORNER MARKET #0412` and
+`Corner Market #0388`. Removing the numbers leaves "Corner Market" both times, so the two
+visits share one vendor. Payments taken through a card processor carry its tag in front,
+`SQ *HARBOR GRILL 8841`, which is removed in the same way. When the institution gives the
+merchant's name it is used as it is, since it is already the same on each visit.
+
+The owner's "every time" rules and recurring marks are kept by the key, so a rule set on
+"Corner Market" also applies to "CORNER MARKET".
+
+**Assumptions:**
+
+- One or two digits are kept, since they are often part of a name ("7 Eleven",
+  "Studio 54"). Three or more are taken to be a store, till or reference number.
+- Writing each word with one capital letter can be wrong for a few names ("At&T" for
+  AT&T). It changes only how the name is shown, never which vendor it is.
+- If cleaning leaves nothing (a description of digits only), the description itself is
+  the vendor.
+- Two different shops that differ only by a store number become one vendor. This is
+  rare, and the owner can change any one transaction's category.

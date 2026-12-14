@@ -243,15 +243,25 @@ def _store(connection, row: dict, reading: dict, today: date, counts: dict) -> N
         if account_id is None:
             counts["skipped"] += 1
             continue
+        carried = None
         if record["replaces"]:
-            # The posted form of a payment first read as pending: the pending one goes (10.7).
+            # The posted form of a payment first read as pending: the pending one goes (10.7),
+            # and the owner's category change goes with it to the posted one (11.7).
+            pending = connection.execute(
+                f"SELECT owner_category_id FROM transactions"  # noqa: S608 - fixed names
+                f" WHERE source_id = ? AND account_id IN ({marks})",
+                (record["replaces"], *ours),
+            ).fetchone()
+            carried = pending["owner_category_id"] if pending else None
             drop(record["replaces"])
-        counts["transactions"] += _put(
-            connection,
-            "transactions",
-            {"account_id": account_id, "source_id": record["source_id"]},
-            _transaction_values(record),
-        )
+        key = {"account_id": account_id, "source_id": record["source_id"]}
+        counts["transactions"] += _put(connection, "transactions", key, _transaction_values(record))
+        if carried is not None:
+            connection.execute(
+                "UPDATE transactions SET owner_category_id = ?"
+                " WHERE account_id = ? AND source_id = ? AND owner_category_id IS NULL",
+                (carried, account_id, record["source_id"]),
+            )
     for source_id in changes["withdrawn"]:
         counts["withdrawn"] += drop(source_id)
 

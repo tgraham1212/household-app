@@ -43,6 +43,7 @@ code = [
     "engine/household/storage/__init__.py",
     "engine/household/storage/migrations/001_initial.sql",
     "engine/household/storage/migrations/002_connected_accounts.sql",
+    "engine/household/storage/migrations/003_cash_flow.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -161,4 +162,11 @@ code = [
     "tools/window_shortcut.ps1",
     "tools/window_watch.py",
     ".github/workflows/ci.yml",
+]
+
+[docs."cash-flow.md"]
+code = [
+    "engine/household/cashflow/records.py",
+    "engine/household/calculations/vendors.py",
+    "engine/household/storage/migrations/003_cash_flow.sql",
 ]

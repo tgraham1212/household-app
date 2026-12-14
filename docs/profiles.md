@@ -113,12 +113,16 @@ that needs new tables adds the next numbered file; existing files are never edit
 |---|---|---|
 | 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
 | 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
+| 3 | `003_cash_flow.sql` | Adds `category_groups`, `categories`, `vendor_rules`, `label_matches` and `vendor_repeats`, with the 16 starting groups, their 77 categories and the starting bank-label matches. `transactions` gains `owner_category_id`, the owner's own category for it. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
 the new one takes its name. Every account and transaction of a layout 1 profile is kept
 (`tests/test_layout.py`). What each table holds is described in
 `docs/connected-accounts.md`.
+
+Layout 3 only adds tables and one empty column, so every row is kept as it was. What its
+tables hold is described in `docs/cash-flow.md`.
 
 ## How amounts are stored
 

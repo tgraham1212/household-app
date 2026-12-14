@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 from household import backup
+from household.cashflow import records
 from household.connections import store as conn
 from household.connections.refresh import LOCKED, UNREACHABLE, Refresher, refresh
 from household.connections.store import ConnectionProblem
@@ -381,6 +382,49 @@ def test_owner_kind_is_kept(store, home, double):
     # The owner has set nothing for the other: it takes the reported kind.
     followed = _one(home, "SELECT kind, reported_subtype FROM accounts WHERE id = ?", brokerage)
     assert followed == {"kind": "other", "reported_subtype": "stock plan"}
+
+
+# -- requirement 11.7 ------------------------------------------------------------
+
+
+def test_owner_category_is_kept(store, home, double):
+    bank_login, card_login = connected(home, double, bank(), card_and_mortgage())
+    refresh(home, store, DAY, NOW)
+    dining = _one(home, "SELECT id FROM categories WHERE name = 'Dining out'")["id"]
+    groceries = _one(home, "SELECT id FROM categories WHERE name = 'Groceries'")["id"]
+    market = _one(home, "SELECT id FROM transactions WHERE source_id = 'b1-t1'")["id"]
+    records.set_transaction_category(home, market, dining, False, DAY)
+    records.match_label(home, "FOOD_AND_DRINK_RESTAURANT", groceries)
+    records.mark_vendor(home, "Blue Door Cafe", "one_time", DAY)
+
+    # A changed transaction is read again, with a new description.
+    bank_login.batch(
+        modified=[spend("b1-t1", "b1-chk-0001", 21.49, "2027-01-04", "MAPLE ST MARKET #12")]
+    )
+    refresh(home, store, NEXT_DAY, LATER)
+    kept = _one(home, "SELECT description, owner_category_id FROM transactions WHERE id = ?",
+                market)
+    assert kept == {"description": "MAPLE ST MARKET #12", "owner_category_id": dining}
+
+    # A pending transaction the owner changed posts.
+    card = "c1-crd-0005"
+    card_login.batch(added=[spend("c1-p1", card, 23.1, "2027-01-11", "CAFE PENDING", pending=True)])
+    refresh(home, store, NEXT_DAY, LATER)
+    pending = _one(home, "SELECT id FROM transactions WHERE source_id = 'c1-p1'")["id"]
+    records.set_transaction_category(home, pending, dining, False, NEXT_DAY)
+    card_login.batch(
+        added=[spend("c1-p2", card, 24.6, "2027-01-12", "BLUE DOOR CAFE", replaces="c1-p1")],
+        removed=["c1-p1"],
+    )
+    refresh(home, store, NEXT_DAY, LATER)
+    posted = _rows(home, "SELECT source_id, pending, owner_category_id FROM transactions"
+                         " WHERE description LIKE '%CAFE%'")
+    assert posted == [{"source_id": "c1-p2", "pending": 0, "owner_category_id": dining}]
+
+    # The owner's other choices are untouched.
+    assert _one(home, "SELECT category_id FROM label_matches"
+                      " WHERE label = 'FOOD_AND_DRINK_RESTAURANT'") == {"category_id": groceries}
+    assert count(home, "vendor_repeats", "decision = 'one_time'") == 1
 
 
 # -- the background worker -------------------------------------------------------

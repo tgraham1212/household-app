@@ -180,7 +180,7 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `connections` | One row per login | |
 | `accounts` | Name, kind, currency, last digits, the institution's own id and its reported type and subtype | The kind follows the reported type unless you have set it yourself; then yours is kept and the reported one is stored beside it |
 | `balances` | Current, available and limit | One record per account per day (the PC's date). A second refresh on the same day replaces that day's record |
-| `transactions` | Date, description, amount, merchant, category, pending or not | Once each, by the institution's id. A pending payment is replaced by its posted form. A transaction the institution withdraws is removed |
+| `transactions` | Date, description, amount, merchant, category, pending or not | Once each, by the institution's id. A pending payment is replaced by its posted form, which keeps the owner's own category for it (`docs/cash-flow.md`). A transaction the institution withdraws is removed |
 | `securities` | Ticker, name, kind | Once each |
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |

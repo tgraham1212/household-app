@@ -1,0 +1,53 @@
+# Cash Flow
+
+The app sorts every transaction into a category, and each category into a group. A group
+counts as spending, income or not counted (transfers between your own accounts). Your
+sorting is your own bookkeeping, kept in the profile on this PC. Nothing about it is sent to
+a bank or to Plaid, and the app still cannot change anything at an institution
+(`docs/read-only.md`).
+
+- **Code:** `engine/household/cashflow/records.py` (your groups, categories, changes,
+  rules, label matches and recurring marks),
+  `engine/household/calculations/vendors.py` (the vendor name of a transaction),
+  `engine/household/storage/migrations/003_cash_flow.sql` (the tables and the starting
+  categories)
+- **Runs:** when you change a category, a rule, a label match or a recurring mark
+- **Tests:** `tests/test_categories.py`, `tests/test_refresh.py`, `tests/test_layout.py`
+
+## Groups and categories
+
+A new profile starts with 16 groups holding 77 categories: 14 spending groups from Housing to
+Fees & other, then Income (counted as income) and Transfers (not counted). You can add and
+rename groups and categories, move a group up or down, and change what a group counts as.
+Two groups, or two categories, cannot share a name, with capital letters ignored.
+
+## How a transaction gets its category
+
+The first of these that applies:
+
+1. Your change to this one transaction.
+2. Your rule for its vendor, "every time".
+3. The bank's label for it, matched to one of your categories.
+4. "To sort".
+
+A vendor is the merchant name the bank gives, or else the description with store numbers
+and card-processor tags such as `SQ *` removed, so 2 visits to one shop share 1 vendor.
+
+## What is stored
+
+| Table | Holds |
+|---|---|
+| `category_groups` | Each group's name, what it counts as, and its place in your order |
+| `categories` | Each category's name, its group and its place in the group |
+| `vendor_rules` | Your "every time" rules: the vendor, its category and the day it was set |
+| `label_matches` | The bank's labels matched to a category; an empty category means "To sort" |
+| `vendor_repeats` | Your Recurring or One-time mark for a vendor, and the day it was set |
+
+`transactions.owner_category_id` holds your change to one transaction. A refresh never
+writes it. When a pending payment is replaced by its posted form, your change moves to the
+posted one (`docs/connected-accounts.md`).
+
+## Keeping This Document Current
+
+Update this document in the same change as any edit to the files listed under **Code**
+above.
