@@ -3,21 +3,21 @@
   flex-direction: column;
 }
 
-/* The top line stands on the double rule; the tabs rest directly on it. */
+/* The top line, with a double rule under it. */
 .masthead {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-7);
-  padding-top: var(--space-5);
+  padding: var(--space-5) 0 var(--space-4);
   border-bottom: 3px double var(--color-text);
 }
 
 .left {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-3) 30px;
 }
 
@@ -25,7 +25,6 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding-bottom: var(--space-4);
 }
 
 .name {
@@ -36,32 +35,29 @@
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-2) 22px;
 }
 
+/* The sections are plain words. */
 .tab {
-  padding: 7px 15px 6px;
-  border: 1px solid var(--color-rule-hair);
-  border-bottom: 0;
+  padding: var(--space-1) 0;
+  border-bottom: 2px solid transparent;
   color: var(--color-text-quiet);
   font-size: var(--text-md);
 }
 
 .tab:hover {
   color: var(--color-text);
-  border-color: var(--color-rule-axis);
 }
 
-/* The current section is a filled "paper" tab. */
+/* The current section is underlined in the accent colour. */
 .tab[aria-current="page"] {
-  background: var(--color-text);
-  border-color: var(--color-text);
-  color: var(--color-surface);
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
   font-weight: 600;
 }
 
 .profile {
-  padding-bottom: 0;
   color: var(--color-text-quiet);
 }
 
@@ -82,17 +78,18 @@
 
 .view {
   padding: var(--space-1) 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
   color: var(--color-text-quiet);
+  font-size: var(--text-base);
 }
 
 .view:hover {
   color: var(--color-text);
 }
 
-/* The current view is underlined in the accent colour. */
+/* The current view is underlined in the text colour, lighter than the section's. */
 .view[aria-current="page"] {
-  border-bottom-color: var(--color-accent);
+  border-bottom-color: var(--color-text);
   color: var(--color-text);
   font-weight: 600;
 }
@@ -102,7 +99,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  padding-bottom: var(--space-3);
 }
 
 .buttons {

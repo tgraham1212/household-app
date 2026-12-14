@@ -1,6 +1,8 @@
 // The app header (requirements 7.10 and 7.11): the icon and name, the
-// sections as index tabs standing on a double rule, which profile is open,
-// and below the rule the views of the current section.
+// sections as plain words with the current one underlined, a double rule under
+// the top line, which profile is open, and below the rule the views of the
+// current section. A section with a single view lists no views there; the row
+// then holds only that section's own controls, such as the Overview's periods.
 
 import type { MouseEvent, ReactNode } from "react";
 
@@ -116,11 +118,11 @@ export function AppHeader({
         </div>
       </div>
 
-      {(views.length > 0 || controls) && (
+      {(views.length > 1 || controls) && (
         <div className={styles.viewsRow}>
-          <nav aria-label="Views" className={styles.views}>
-            {section &&
-              views.map(({ id, label }) => (
+          {section && views.length > 1 ? (
+            <nav aria-label="Views" className={styles.views}>
+              {views.map(({ id, label }) => (
                 <a
                   key={id}
                   href={`#${section.id}/${id}`}
@@ -131,7 +133,8 @@ export function AppHeader({
                   {label}
                 </a>
               ))}
-          </nav>
+            </nav>
+          ) : null}
           {controls}
         </div>
       )}

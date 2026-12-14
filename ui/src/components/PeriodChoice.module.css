@@ -1,0 +1,25 @@
+.group {
+  display: inline-flex;
+  gap: var(--space-5);
+}
+
+.period {
+  padding: var(--space-1) 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-quiet);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.period:hover {
+  color: var(--color-text);
+}
+
+.period[aria-pressed="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}

@@ -131,7 +131,7 @@ Each component is four files side by side in `ui/src/components/`: the component
 | Component | What it is | Requirement |
 |---|---|---|
 | `ui/src/components/AppIcon.tsx` | The house on the total line: roof, chimney and door standing on a double rule. The browser-tab icon is the same drawing. | 7.10 |
-| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; on the right, the refresh line, the open profile and "read-only", then the gear for Settings and the padlock for Lock; below the rule, the current section's views. Settings is not a tab: while it is open, the gear is filled and Settings' views sit below the rule. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as plain words above a double rule, the current one underlined in the accent colour; on the right, the refresh line, the open profile and "read-only", then the gear for Settings and the padlock for Lock; below the rule, the current section's views, the current one underlined. A section with a single view, such as the Overview, lists no views; the row then holds only its controls. Settings is not a tab: while it is open, the gear is filled and Settings' views sit below the rule. With no sections it shows only the top line. | 7.10, 7.11 |
 | `ui/src/components/HeaderIcons.tsx` | The gear and the padlock, drawn on the app icon's 32-unit grid in the same manner: solid shapes, the roof's round-ended stroke for the shackle and the door's square for the keyhole. The drawings are in `ui/src/tokens/icon.ts`. | 7.10 |
 | `ui/src/components/IconButton.tsx` | A square button drawn with an icon and no words. Its name is read out and shown as a tooltip; the current one is filled like the current tab. | 7.12 |
 | `ui/src/components/RefreshLine.tsx` | When the data was last refreshed, the Refresh button, and a "!" mark with how many connections need attention. While a refresh runs, the button is switched off and the line names the institution being read. Dates and times are written by `ui/src/format/dates.ts`. | 10.16 |
@@ -148,6 +148,11 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/Checkbox.tsx` | A tick box with its sentence beside it. | 7.18 |
 | `ui/src/components/Notice.tsx` | A message that something was refused: a "!" mark, what happened, and an optional second line such as how long to wait. Screen readers announce it when it appears. | 7.18 |
 | `ui/src/components/KeyGrid.tsx` | A recovery key as 8 groups of 4 characters in a grid 4 wide, closed by a double rule. | 8.7 |
+| `ui/src/components/NotBuilt.tsx` | What a view shows before it is built: the one quiet line "Not built yet." | 7.19 |
+| `ui/src/components/PeriodChoice.tsx` | The Overview's periods as words, MTD 3M 6M YTD 1Y, the chosen one underlined like the current view. Each says its full name to a screen reader. | 11.23 |
+| `ui/src/components/Switch.tsx` | A boxed row of a few buttons choosing one way to show something, such as Table or Charts, or the Register's filters. The chosen one is filled. | 11.17, 11.19, 11.21 |
+| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. | 11.27 |
+| `ui/src/components/CategorySelect.tsx` | One drop-down of the owner's categories: each group a heading with its categories beneath; optionally "All of" each group, and "To sort". It shares its styles with `TextField`. | 11.9 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
 spending, where a rise is the bad direction, the screens that show spending will need the

@@ -38,3 +38,9 @@
 .control:disabled {
   color: var(--color-text-quiet);
 }
+
+/* A shorter control, for use in a table row or a side panel. */
+.compact {
+  height: 30px;
+  font-size: var(--text-base);
+}

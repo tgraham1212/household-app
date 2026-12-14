@@ -17,44 +17,13 @@ import type {
 import type { NavSection } from "../components/AppHeader";
 import type { LegendItem } from "../components/Legend";
 import { categoryColor } from "../tokens/tokens";
+import { SECTIONS, SETTINGS } from "../menu";
 
 export const CURRENCY = "USD";
 
-export const sections: NavSection[] = [
-  {
-    id: "overview",
-    label: "Overview",
-    views: [
-      { id: "dashboard", label: "Dashboard" },
-      { id: "statement", label: "Statement" },
-    ],
-  },
-  {
-    id: "spending",
-    label: "Spending",
-    views: [
-      { id: "year-grid", label: "Year grid" },
-      { id: "calendar", label: "Calendar" },
-      { id: "category-charts", label: "Category charts" },
-      { id: "by-category", label: "By category" },
-      { id: "register", label: "Register" },
-    ],
-  },
-  { id: "investments", label: "Investments", views: [] },
-  { id: "assets", label: "Assets", views: [] },
-  { id: "projections", label: "Projections", views: [] },
-];
-
-/** Settings: reached from the gear beside Lock, not a tab. */
-export const settingsSection: NavSection = {
-  id: "settings",
-  label: "Settings",
-  views: [
-    { id: "connections", label: "Connections" },
-    { id: "account-kinds", label: "Account kinds" },
-    { id: "status", label: "Status" },
-  ],
-};
+// The app's own menu (ui/src/menu.ts), so stories and tests show the real one.
+export const sections: NavSection[] = SECTIONS;
+export const settingsSection: NavSection = SETTINGS;
 
 export const categories = [
   "Housing",
@@ -366,3 +335,51 @@ export const refreshResult: RefreshResult = {
   ],
   message: "3 of 4 connections were read.",
 };
+
+// -- the owner's categories (requirement 11.3) -----------------------------------
+
+/** The 16 starting groups and their 77 categories, numbered as a new profile numbers them. */
+const STARTING: readonly [string, "spending" | "income" | "not_counted", readonly string[]][] = [
+  ["Housing", "spending", ["Mortgage/rent", "Property taxes", "HOA/common charges", "Home insurance", "Maintenance & repairs", "Cleaning services", "Furniture & household"]],
+  ["Utilities", "spending", ["Electricity", "Gas/oil", "Water & sewer", "Trash", "Phone", "Internet", "Cable"]],
+  ["Food", "spending", ["Groceries", "Dining out", "Fast food & coffee"]],
+  ["Transportation", "spending", ["Car payment/lease", "Fuel", "Auto insurance", "Repairs", "Parking & tolls", "Public transit", "Taxi & rideshare", "Registration & fees", "Tickets"]],
+  ["Health", "spending", ["Health insurance", "Doctor & dentist", "Pharmacy", "Gym", "Life insurance"]],
+  ["Personal care", "spending", ["Clothing", "Dry cleaning", "Personal supplies", "Salon & barber", "Spa & nails"]],
+  ["Entertainment", "spending", ["Games", "Movies", "Concerts & shows", "Books", "Hobbies", "Sports", "Outdoor recreation", "Travel & vacation"]],
+  ["Subscriptions", "spending", ["News & magazines", "Streaming TV", "Music", "Memberships & dues", "Software & storage"]],
+  ["Kids & education", "spending", ["Childcare & babysitting", "Tuition & school fees", "School supplies"]],
+  ["Pets", "spending", ["Pet supplies", "Vet"]],
+  ["Giving", "spending", ["Gifts", "Charity", "Religious donations", "Holidays"]],
+  ["Taxes & advisors", "spending", ["Federal tax", "State & local tax", "Lawyer", "Accountant & tax prep", "Financial advisor"]],
+  ["Debt payments", "spending", ["Student loan", "Personal loan"]],
+  ["Fees & other", "spending", ["Bank fees", "Postage", "Other"]],
+  ["Income", "income", ["Paycheck", "Interest", "Dividends", "Refunds", "Other income"]],
+  ["Transfers", "not_counted", ["To savings", "To investments", "Card payments", "Between my accounts"]],
+];
+
+export interface SampleGroup {
+  id: number;
+  name: string;
+  counts_as: "spending" | "income" | "not_counted";
+  categories: { id: number; name: string }[];
+}
+
+export const startingGroups: SampleGroup[] = (() => {
+  let next = 1;
+  return STARTING.map(([name, counts_as, names], index) => ({
+    id: index + 1,
+    name,
+    counts_as,
+    categories: names.map((category) => ({ id: next++, name: category })),
+  }));
+})();
+
+/** A category of the starting list by name, as the engine sends it with a transaction. */
+export function categoryRef(name: string): CategoryRef {
+  for (const group of startingGroups) {
+    const found = group.categories.find((category) => category.name === name);
+    if (found) return { id: found.id, name, group_id: group.id, group: group.name, counts_as: group.counts_as };
+  }
+  throw new Error(`No sample category ${name}`);
+}

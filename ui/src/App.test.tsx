@@ -190,6 +190,8 @@ test("shows the locked screen once the engine has closed the profile", async () 
   render(<App />);
   await pass();
   expect(screen.getByText("home profile, read-only")).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Assets" }));
+  await pass();
   expect(screen.getByText("Everyday Checking")).toBeTruthy();
 
   // Windows locked, so the engine closed the profile. The screen was not told;
@@ -380,17 +382,52 @@ test("shows when the last backup was made or why it was missed", async () => {
   expect(backupOf()).toBe("No backup folder is set.");
 });
 
+// Requirement 7.19.
+test("lists every section and view, and unbuilt views say so", async () => {
+  engine.getStatus.mockResolvedValue(OPEN);
+  render(<App />);
+
+  // Once signed in: the five tabs, with the Overview open.
+  const nav = await screen.findByRole("navigation", { name: "Sections" });
+  const tabs = within(nav).getAllByRole("link");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Overview", "Cash flow", "Investments", "Assets", "Projections"]);
+  expect(tabs.filter((tab) => tab.getAttribute("aria-current") === "page").map((tab) => tab.textContent)).toEqual([
+    "Overview",
+  ]);
+
+  const viewsOf = (section: string) => {
+    fireEvent.click(within(nav).getByRole("link", { name: section }));
+    const views = screen.queryByRole("navigation", { name: "Views" });
+    return views ? within(views).getAllByRole("link").map((view) => view.textContent) : [];
+  };
+  expect(viewsOf("Overview")).toEqual([]);
+  expect(viewsOf("Cash flow")).toEqual(["Year grid", "Calendar", "By category", "Income", "Recurring", "Register"]);
+  expect(viewsOf("Investments")).toEqual(["Holdings", "Performance", "Activity"]);
+  expect(viewsOf("Assets")).toEqual(["Accounts", "Net worth", "Debts"]);
+  expect(viewsOf("Projections")).toEqual([]);
+  expect(screen.getByText("Not built yet.")).toBeTruthy();
+  await openSettings("Categories");
+  const settingsViews = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
+  expect(settingsViews.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Status"]);
+
+  // A view not built yet shows those words and nothing else.
+  fireEvent.click(within(nav).getByRole("link", { name: "Investments" }));
+  fireEvent.click(screen.getByRole("link", { name: "Performance" }));
+  const main = screen.getByRole("main");
+  expect(main.textContent).toBe("Not built yet.");
+});
+
 test("each view is reached from the header", async () => {
   engine.getStatus.mockResolvedValue(OPEN);
   render(<App />);
 
-  // After sign-in: Assets, Accounts, with the first account chosen.
+  // Assets, Accounts, with the first account chosen.
+  fireEvent.click(await screen.findByRole("link", { name: "Assets" }));
   expect(await screen.findByRole("heading", { name: "Accounts" })).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "Latest transactions" })).toBeTruthy();
-  const tabs = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("link");
-  expect(tabs.map((tab) => tab.textContent)).toEqual(["Spending", "Investments", "Assets"]);
 
-  fireEvent.click(screen.getByRole("link", { name: "Spending" }));
+  fireEvent.click(screen.getByRole("link", { name: "Cash flow" }));
+  fireEvent.click(screen.getByRole("link", { name: "Register" }));
   expect(await screen.findByText(/History begins/)).toBeTruthy();
   // The Register opens on all accounts together, and the picker narrows it to one.
   expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1);

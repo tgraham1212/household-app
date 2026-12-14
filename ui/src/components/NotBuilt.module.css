@@ -1,0 +1,4 @@
+.line {
+  padding: var(--space-8) 0;
+  color: var(--color-text-quiet);
+}

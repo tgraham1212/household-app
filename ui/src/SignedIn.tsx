@@ -1,9 +1,12 @@
 // What the app shows while a profile is open: the header with its tabs, the
-// refresh line, Settings and Lock, and the view that is chosen. It asks the
-// engine for each view's data when the view is opened. When the profile is
+// refresh line, Settings and Lock, and the view that is chosen. Every section
+// and view comes from the one table in menu.ts; a view not built yet says so
+// (requirement 7.19). This component keeps only what spans views: accounts,
+// connections and the refresh line. Each view asks the engine for its own data
+// through useEngine, and asks again when a refresh ends. When the profile is
 // locked, App drops this component and everything it held (requirement 8.13).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   connectInstitution,
@@ -24,8 +27,10 @@ import {
   type TakenOver,
   type TransactionPage,
 } from "./api/client";
+import { useEngine } from "./api/useEngine";
 import styles from "./App.module.css";
-import { AppHeader, type NavSection } from "./components/AppHeader";
+import { AppHeader } from "./components/AppHeader";
+import { NotBuilt } from "./components/NotBuilt";
 import { Notice } from "./components/Notice";
 import { RefreshLine } from "./components/RefreshLine";
 import { AccountKindsScreen } from "./screens/AccountKindsScreen";
@@ -34,37 +39,14 @@ import { ConnectionsScreen } from "./screens/ConnectionsScreen";
 import { HoldingsScreen } from "./screens/HoldingsScreen";
 import { StatusScreen } from "./screens/StatusScreen";
 import { AccountPicker, TransactionsScreen } from "./screens/TransactionsScreen";
+import { FIRST_PLACE, firstView, isBuilt, SECTIONS, SETTINGS } from "./menu";
 
 /** How often the connections are asked about while a refresh or a link is under way. */
 export const WORK_EVERY_MS = 2000;
 
-// The tabs that have something built (docs/screen-map.md). Overview and
-// Projections are shown once their changes build them.
-export const SECTIONS: NavSection[] = [
-  { id: "spending", label: "Spending", views: [{ id: "register", label: "Register" }] },
-  { id: "investments", label: "Investments", views: [{ id: "holdings", label: "Holdings" }] },
-  { id: "assets", label: "Assets", views: [{ id: "accounts", label: "Accounts" }] },
-];
-
-export const SETTINGS: NavSection = {
-  id: "settings",
-  label: "Settings",
-  views: [
-    { id: "connections", label: "Connections" },
-    { id: "account-kinds", label: "Account kinds" },
-    { id: "status", label: "Status" },
-  ],
-};
-
 interface Place {
   section: string;
   view: string;
-}
-
-const FIRST_PLACE: Place = { section: "assets", view: "accounts" };
-
-function firstView(sectionId: string): string {
-  return [...SECTIONS, SETTINGS].find((section) => section.id === sectionId)?.views[0]?.id ?? "";
 }
 
 function busy(state: Connections | null): boolean {
@@ -81,10 +63,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [connections, setConnections] = useState<Connections | null>(null);
-  const [holdings, setHoldings] = useState<HoldingsAccount[] | null>(null);
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AccountDetail>(null);
-  const [registerPage, setRegisterPage] = useState<TransactionPage | null>(null);
+  // Counts the refreshes that have ended, so that open views ask again.
+  const [refreshed, setRefreshed] = useState(0);
   // The Register opens on all accounts together; a null id is all of them.
   const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number }>({ id: null, page: 1 });
   const [takenOver, setTakenOver] = useState<Pick<TakenOver, "taken" | "refused"> | null>(null);
@@ -128,23 +110,17 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     };
   }, [chosen, place.section, failed]);
 
-  useEffect(() => {
-    if (place.section !== "spending") return;
-    let current = true;
-    listTransactions(registerAt.id, registerAt.page).then((page) => current && setRegisterPage(page), failed);
-    return () => {
-      current = false;
-    };
-  }, [place.section, registerAt, failed]);
-
-  useEffect(() => {
-    if (place.section !== "investments") return;
-    let current = true;
-    listHoldings().then((found) => current && setHoldings(found), failed);
-    return () => {
-      current = false;
-    };
-  }, [place.section, accounts, failed]);
+  const shown = `${place.section}/${place.view}`;
+  const registerPage = useEngine<TransactionPage>(
+    shown === "cash-flow/register" ? () => listTransactions(registerAt.id, registerAt.page) : null,
+    [registerAt.id, registerAt.page, refreshed],
+    failed,
+  );
+  const holdings = useEngine<HoldingsAccount[]>(
+    shown === "investments/holdings" ? listHoldings : null,
+    [refreshed],
+    failed,
+  );
 
   // While a refresh or a link is under way, keep asking how it is going. When
   // it ends, what the views hold is asked for again.
@@ -152,13 +128,20 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   useEffect(() => {
     if (!working) return;
     const timer = setInterval(() => {
-      listConnections().then((next) => {
-        setConnections(next);
-        if (!busy(next)) void loadAccounts();
-      }, failed);
+      listConnections().then(setConnections, failed);
     }, WORK_EVERY_MS);
     return () => clearInterval(timer);
-  }, [working, loadAccounts, failed]);
+  }, [working, failed]);
+
+  // When the work ends, the accounts and every open view are asked for again.
+  const wasWorking = useRef(false);
+  useEffect(() => {
+    if (wasWorking.current && !working) {
+      void loadAccounts();
+      setRefreshed((count) => count + 1);
+    }
+    wasWorking.current = working;
+  }, [working, loadAccounts]);
 
   const act = (work: Promise<Connections>) => {
     setProblem(null);
@@ -187,8 +170,9 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     ) : undefined;
 
   let view = null;
-  const shown = `${place.section}/${place.view}`;
-  if (shown === "assets/accounts" && accounts) {
+  if (!isBuilt(place.section, place.view)) {
+    view = <NotBuilt />;
+  } else if (shown === "assets/accounts" && accounts) {
     view = (
       <AccountsScreen
         accounts={accounts}
@@ -197,13 +181,13 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onChoose={setChosenId}
         onOpenRegister={(id) => {
           setRegisterAt({ id, page: 1 });
-          go("spending", "register");
+          go("cash-flow", "register");
         }}
         onOpenHoldings={() => go("investments", "holdings")}
         onConnect={() => go("settings", "connections")}
       />
     );
-  } else if (shown === "spending/register" && accounts) {
+  } else if (shown === "cash-flow/register" && accounts) {
     view = <TransactionsScreen accounts={accounts} page={registerPage} onChoose={(id) => setRegisterAt({ id, page: 1 })} onPage={(page) => setRegisterAt({ ...registerAt, page })} />;
   } else if (shown === "investments/holdings" && holdings) {
     view = <HoldingsScreen accounts={holdings} />;
@@ -238,7 +222,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   }
 
   const controls =
-    shown === "spending/register" && accounts && accounts.length > 0 ? (
+    shown === "cash-flow/register" && accounts && accounts.length > 0 ? (
       <AccountPicker accounts={accounts} chosenId={registerAt.id} onChoose={(id) => setRegisterAt({ id, page: 1 })} />
     ) : undefined;
 
