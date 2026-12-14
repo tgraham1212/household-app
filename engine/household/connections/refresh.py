@@ -14,6 +14,10 @@ connection has been tried. Then:
 - if the profile was closed meanwhile, or Plaid could not be reached at all,
   nothing is written.
 
+After the connections, and before anything is stored, the refresh reads
+market prices from Tiingo for the days not yet held (investments/market.py,
+requirements 12.1 to 12.6); they are stored in the same save.
+
 One refresh runs at a time, in a background worker (`Refresher`).
 """
 
@@ -25,6 +29,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from household.connections import store
 from household.connections.store import ConnectionProblem
+from household.investments import market
 from household.profiles import ProfileStore
 from household.protection import NotOpen, ProtectionError
 from household.protection.opened import OpenProfile
@@ -435,10 +440,21 @@ def refresh(
         ]
         return result
 
+    # Market prices, for the days not yet held (requirements 12.1 to 12.6). Nothing is
+    # stored until the profile is changed below.
+    readings = [reading for _, reading, _ in tried if reading is not None]
+    with profile.read() as connection:
+        symbols = market.symbols_to_price(connection, readings)
+        last_held, last_asked = market.what_is_held(connection)
+    if profile.closed:
+        raise NotOpen(LOCKED)
+    prices = market.read(symbols, last_held, last_asked, today)
+    result["prices"] = prices["message"]
+
     if profile.closed:
         raise NotOpen(LOCKED)
     with profile.change() as connection:
-        written = 0
+        written = market.store(connection, prices, today)
         for row, reading, failed in tried:
             if reading is None:
                 if failed.outcome != "not_here":

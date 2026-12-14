@@ -151,7 +151,11 @@ One refresh runs at a time, in the background. For each connection in turn:
 4. If the connection has an investment account: positions, then investment activity.
 5. If it has a card or a loan: card and loan details.
 
-Everything read is held in memory until every connection has been tried. Then:
+When every connection has been tried, daily market prices are read from Tiingo for the
+symbols held, for the days not yet held (`docs/investments.md`). A failure at Tiingo never
+stops the refresh: the result names what was not read, and the rest is stored as usual.
+
+Everything read is held in memory until then. Then:
 
 - If anything differs from what the profile holds, a safety copy of the profile is made
   (`docs/backups.md`) and everything is written and saved in one go.
@@ -159,7 +163,7 @@ Everything read is held in memory until every connection has been tried. Then:
 - A connection that failed contributes nothing. Its earlier data and its bookmark stay, so
   the next refresh picks up where the last good one ended.
 - If Plaid could not be reached for any connection, or the profile was locked during the
-  refresh, nothing at all is written.
+  refresh, nothing at all is written, and no prices are asked for.
 
 Step 4 or 5 may be refused on its own: the institution does not offer it, or Plaid is still
 collecting it. That part is then noted in the result and the rest of the connection is

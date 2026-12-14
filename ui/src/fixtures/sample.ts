@@ -374,6 +374,7 @@ export const refreshResult: RefreshResult = {
     },
   ],
   message: "3 of 4 connections were read.",
+  prices: "Market prices: 11 symbols read, 1 not known to Tiingo (NFSCV).",
 };
 
 

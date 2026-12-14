@@ -7,11 +7,13 @@ figures are worked out from what Plaid reads from your brokers and from daily ma
 read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.md`).
 
 - **Code:** `engine/household/sources/tiingo.py` (reading prices from Tiingo),
+  `engine/household/investments/market.py` (which prices a refresh asks for, and keeping them),
   `engine/household/calculations/prices.py` (a security's price on a day, Calc 10),
   `tools/set_tiingo_key.py` (adding the Tiingo key)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
-- **Tests:** `tests/test_market_prices.py`, `tests/test_secrets.py`
+- **Tests:** `tests/test_market_prices.py`, `tests/test_secrets.py`,
+  `ui/src/screens/ConnectionsScreen.test.tsx`
 
 ## Where the data comes from
 
@@ -39,6 +41,35 @@ uv run python -m tools.set_tiingo_key
 Paste the key when asked. It is not shown as you paste it, and it is stored only in Windows
 Credential Manager, as `tiingo-key` under the name `HouseholdApp`. Until a key is held, a
 refresh says that market prices were not read, and values use your broker's own prices.
+
+### Prices in a refresh
+
+Prices are asked for only during a refresh you start, and only when the profile has at least
+one connection: opening a view sends nothing, and the demo profile never asks.
+
+- **Which symbols.** Every symbol held in an investment account at any time in the history
+  the profile holds, including funds sold since, and `SPY`. Cash, options, coins and
+  holdings without a symbol are left out: they are valued at the broker's price.
+- **Which days.** For a symbol never read, the 730 days before today. After that, only the
+  days after the last price held. A symbol is asked for at most once a day.
+- **How many.** At most 45 requests a refresh, as Tiingo's free tier allows 50 an hour.
+  Symbols never asked for go first, then those asked for longest ago. Any left over are read
+  by the next refresh.
+- **What is kept.** One record per symbol per trading day, in the `prices` table, with the
+  figures exactly as Tiingo gives them; a day read again keeps the later figures. The
+  `price_reads` table holds the day each symbol was last asked for and how that went.
+
+The result of the refresh says how many symbols were read and names any that were not:
+
+| What happened | What the refresh does |
+|---|---|
+| No Tiingo key on this PC | Asks for nothing; says market prices were not read |
+| Tiingo does not know a symbol | Stores the others; names the symbol. It is asked for again the next day |
+| Tiingo cannot be reached | Stops asking; the prices held stay as they were |
+| Tiingo refuses the key | Stores no prices from this refresh; says the key was refused |
+| Tiingo's hourly limit is reached | Keeps what was read; the rest wait for the next refresh |
+
+The result shows on Settings › Connections under **Last refresh**.
 
 ## Keeping This Document Current
 

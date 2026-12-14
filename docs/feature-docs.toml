@@ -194,6 +194,7 @@ code = [
 [docs."investments.md"]
 code = [
     "engine/household/sources/tiingo.py",
+    "engine/household/investments/market.py",
     "engine/household/calculations/prices.py",
     "tools/set_tiingo_key.py",
 ]

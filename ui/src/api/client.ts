@@ -277,6 +277,8 @@ export interface RefreshResult {
   stored: boolean;
   connections: { institution: string; ok: boolean; message: string; notes: string[] }[];
   message: string;
+  /** What was read from Tiingo, and what was not. */
+  prices?: string;
 }
 
 export type RefreshState =
