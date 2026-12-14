@@ -31,6 +31,7 @@ from household.connections import views
 from household.connections.linking import Linking
 from household.connections.refresh import Refresher
 from household.connections.store import ConnectionProblem
+from household.investments import accounts as investment_accounts
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
@@ -114,6 +115,11 @@ class ProfileList(BaseModel):
 class NewKind(BaseModel):
     # One of the app's kinds of account, or nothing: follow what the institution reports.
     kind: StrictStr | None
+
+
+class NewInvestmentType(BaseModel):
+    # retirement, brokerage, or nothing: follow the account's reported subtype.
+    type: StrictStr | None
 
 
 class Created(BaseModel):
@@ -330,6 +336,10 @@ def create_app(
     @app.put("/api/accounts/{account_id}/kind", status_code=204)
     def set_account_kind(account_id: int, body: NewKind) -> None:
         views.set_kind(sign_in.opened(), account_id, body.kind)
+
+    @app.put("/api/accounts/{account_id}/investment-type", status_code=204)
+    def set_investment_type(account_id: int, body: NewInvestmentType) -> None:
+        investment_accounts.set_type(sign_in.opened(), account_id, body.type)
 
     def day_for(profile) -> date:
         """Today, or for the demo profile its own last day (design Decision 6)."""

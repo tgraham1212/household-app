@@ -8,11 +8,13 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
 
 - **Code:** `engine/household/sources/tiingo.py` (reading prices from Tiingo),
   `engine/household/investments/market.py` (which prices a refresh asks for, and keeping them),
+  `engine/household/investments/accounts.py` (Retirement or Brokerage),
   `engine/household/calculations/prices.py` (a security's price on a day, Calc 10),
   `tools/set_tiingo_key.py` (adding the Tiingo key)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
-- **Tests:** `tests/test_market_prices.py`, `tests/test_secrets.py`,
+- **Tests:** `tests/test_market_prices.py`, `tests/test_investment_returns.py`,
+  `tests/test_secrets.py`, `tests/test_connected_api.py`,
   `ui/src/screens/ConnectionsScreen.test.tsx`
 
 ## Where the data comes from
@@ -70,6 +72,28 @@ The result of the refresh says how many symbols were read and names any that wer
 | Tiingo's hourly limit is reached | Keeps what was read; the rest wait for the next refresh |
 
 The result shows on Settings › Connections under **Last refresh**.
+
+## Retirement or Brokerage
+
+Every investment account is either Retirement or Brokerage. Sales in a Retirement account
+are not taxed, so the two are kept apart on every view, and only Brokerage trades have a tax
+estimate.
+
+An account counts as Retirement when the subtype its institution reports is one of these, and
+as Brokerage otherwise:
+
+<!-- retirement-subtypes: the test reads this list -->
+- `401a`, `401k`, `403b`, `457b`, `529`, `education savings account`,
+  `health reimbursement arrangement`, `hsa`, `ira`, `keogh`,
+  `non-taxable brokerage account`, `pension`, `profit sharing plan`, `retirement`,
+  `roth`, `roth 401k`, `sarsep`, `sep ira`, `simple ira`, `thrift savings plan`
+- Canadian and British: `lif`, `lira`, `lrif`, `lrsp`, `prif`, `rdsp`, `resp`, `rlif`,
+  `rrif`, `rrsp`, `sipp`, `tfsa`, `isa`
+<!-- end of retirement-subtypes -->
+
+You can set an account to Retirement or Brokerage yourself in Settings › Account kinds. Your
+choice is kept by every later refresh, and choosing "Follow the subtype" goes back to the
+list above.
 
 ## Keeping This Document Current
 

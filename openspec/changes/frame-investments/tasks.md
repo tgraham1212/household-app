@@ -23,7 +23,7 @@
 
 ## 5. Retirement or Brokerage
 
-- [ ] 5.1 Write the account-type rule (design Decision 4) and the local-record request `PUT /api/accounts/{id}/investment-type`, kept across refreshes; add `tests/test_investment_returns.py::test_retirement_or_brokerage` (both scenarios of 12.8, and every subtype of the list), an API test for the request and its refusals, and the request's line in `docs/local-api.md`; start `docs/investments.md` (what it does; Code, Runs, Tests; the subtype list) and register it in `docs/feature-docs.toml`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
+- [x] 5.1 Write the account-type rule (design Decision 4) and the local-record request `PUT /api/accounts/{id}/investment-type`, kept across refreshes; add `tests/test_investment_returns.py::test_retirement_or_brokerage` (both scenarios of 12.8, and every subtype of the list), an API test for the request and its refusals, and the request's line in `docs/local-api.md`; start `docs/investments.md` (what it does; Code, Runs, Tests; the subtype list) and register it in `docs/feature-docs.toml`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
 
 ## 6. Past holdings and returns
 

@@ -2,15 +2,17 @@
 `household.cashflow.views`, with their categories.
 
 These only read the open profile, apart from `set_kind`, which records the
-owner's choice of an account's kind. Amounts leave as whole minor units with a
-currency, or as nothing at all when the institution gave none
-(requirements 4.3 and 10.9).
+owner's choice of an account's kind. An investment account also carries whether
+it is Retirement or Brokerage (`household.investments.accounts`). Amounts leave
+as whole minor units with a currency, or as nothing at all when the institution
+gave none (requirements 4.3 and 10.9).
 """
 
 from __future__ import annotations
 
 from household.connections import convert
 from household.connections.store import ConnectionProblem
+from household.investments import accounts as investment_accounts
 from household.protection.opened import OpenProfile
 
 # The order the kinds are shown in.
@@ -25,7 +27,7 @@ def money(minor: int | None, currency: str | None) -> dict | None:
 
 _ACCOUNT = (
     "SELECT accounts.id, accounts.name, accounts.kind, accounts.kind_set_by_owner,"
-    " accounts.mask, accounts.reported_type, accounts.reported_subtype,"
+    " accounts.mask, accounts.reported_type, accounts.reported_subtype, accounts.investment_type,"
     " COALESCE(connections.institution, accounts.institution) AS institution"
     " FROM accounts LEFT JOIN connections ON connections.id = accounts.connection_id"
 )
@@ -40,6 +42,13 @@ def _account(row) -> dict:
         "institution": row["institution"],
         "mask": row["mask"],
         "reported": row["reported_subtype"] or row["reported_type"],
+        # Retirement or Brokerage, for an investment account only (requirement 12.8).
+        "investment_type": (
+            investment_accounts.type_of(row["reported_subtype"], row["investment_type"])
+            if row["kind"] == "investment"
+            else None
+        ),
+        "investment_type_set_by_owner": row["investment_type"] is not None,
     }
 
 

@@ -195,6 +195,7 @@ code = [
 code = [
     "engine/household/sources/tiingo.py",
     "engine/household/investments/market.py",
+    "engine/household/investments/accounts.py",
     "engine/household/calculations/prices.py",
     "tools/set_tiingo_key.py",
 ]
