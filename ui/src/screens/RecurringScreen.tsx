@@ -91,8 +91,12 @@ export function RecurringScreen({ recurring, onMark }: RecurringScreenProps) {
                   align: "right",
                   cell: (item) => (
                     <span className={styles.buttons}>
-                      <Button onClick={() => onMark(item.vendor, "recurring")}>Recurring</Button>
-                      <Button onClick={() => onMark(item.vendor, "one_time")}>One-time</Button>
+                      <Button compact onClick={() => onMark(item.vendor, "recurring")}>
+                        Recurring
+                      </Button>
+                      <Button compact onClick={() => onMark(item.vendor, "one_time")}>
+                        One-time
+                      </Button>
                     </span>
                   ),
                 },

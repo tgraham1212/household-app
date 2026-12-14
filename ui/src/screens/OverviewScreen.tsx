@@ -279,8 +279,12 @@ function ComingUpPanel({ items, overview }: { items: RecurringItem[]; overview: 
     minor: item.direction === "in" ? item.amount.minor : -item.amount.minor,
     currency: item.amount.currency,
   });
-  const into = items.filter((item) => item.direction === "in").reduce((sum, item) => sum + item.amount.minor, 0);
-  const out = items.filter((item) => item.direction === "out").reduce((sum, item) => sum + item.amount.minor, 0);
+  // Transfers between your own accounts are listed but not counted in the sums.
+  const counted = items.filter((item) => item.counts_as !== "not_counted");
+  const sumOf = (direction: "in" | "out") =>
+    counted.filter((item) => item.direction === direction).reduce((sum, item) => sum + item.amount.minor, 0);
+  const into = sumOf("in");
+  const out = sumOf("out");
   const month = monthName(overview.today);
   return (
     <Panel

@@ -111,10 +111,11 @@ export function TransactionPanel({ transaction, groups, account, onReach, onSave
       </dl>
 
       <div className={styles.buttons}>
-        <Button kind="main" disabled={!changed} onClick={() => onSave(transaction.id, chosen, everyTime)}>
+        <Button kind="main" compact disabled={!changed} onClick={() => onSave(transaction.id, chosen, everyTime)}>
           Save
         </Button>
         <Button
+          compact
           disabled={!changed}
           onClick={() => {
             setChosen(current);

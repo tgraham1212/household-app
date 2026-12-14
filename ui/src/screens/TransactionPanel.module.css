@@ -1,16 +1,17 @@
 /* The Register's chosen transaction: figures, the category choice, then what the bank said. */
 
+/* The labels share one line and the figures another, sitting on one baseline. */
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-5) 40px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: 3px 40px;
 }
 
 .fact {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: contents;
 }
 
 .label {

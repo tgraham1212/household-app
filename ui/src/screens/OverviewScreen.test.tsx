@@ -82,3 +82,26 @@ test("a group's name opens it", () => {
 
   expect(onOpenGroup).toHaveBeenCalledWith(overviewMtd.groups.find((group) => group.name === "Food")!.id);
 });
+
+test("a transfer still to come is listed but not counted in Coming up's sums", () => {
+  const coming = overviewMtd.coming_up!;
+  const transfer = {
+    ...coming[1],
+    vendor: "Payment to Rewards Card",
+    direction: "out" as const,
+    counts_as: "not_counted" as const,
+    category: null,
+    amount: usd(124074),
+    a_year: null,
+  };
+  const into = coming.filter((item) => item.direction === "in").reduce((sum, item) => sum + item.amount.minor, 0);
+  const out = coming.filter((item) => item.direction === "out").reduce((sum, item) => sum + item.amount.minor, 0);
+  render(<OverviewScreen overview={{ ...overviewMtd, coming_up: [...coming, transfer] }} />);
+
+  const table = screen.getByRole("table", { name: "Recurring items still to come this month" });
+  expect(within(table).getByText("Payment to Rewards Card")).toBeTruthy();
+  expect(within(table).getByText(/not counted/)).toBeTruthy();
+  const net = within(table).getAllByRole("row").at(-1)!;
+  const dollars = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
+  expect(net.textContent).toContain(dollars(into - out));
+});

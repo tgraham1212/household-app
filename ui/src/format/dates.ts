@@ -3,8 +3,10 @@
 // not a moment, so it is read as that day wherever the PC is. A moment
 // (an ISO time with its zone) is shown in this PC's time.
 
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+// Three-letter month names, fixed: the browser's own short names write "Sept".
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY = { format: (date: Date) => `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}` };
+const SHORT_DAY = { format: (date: Date) => `${date.getDate()} ${MONTHS[date.getMonth()]}` };
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
 
 function calendarDay(iso: string): Date {
