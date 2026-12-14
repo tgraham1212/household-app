@@ -14,8 +14,8 @@
 ## 3. Vendors and categories
 
 - [x] 3.1 Write `engine/household/calculations/vendors.py` (design Decision 4) with `tests/test_categories.py::test_vendor_names` (both scenarios of requirement 11.5, plus the processor tags) and "Calc 4: Vendor names" in `docs/calculations.md`; verify `uv run pytest tests/test_categories.py tests/test_calculations_doc.py` passes
-- [ ] 3.2 Write `engine/household/calculations/categories.py` (the first category that applies, detailed label before primary label, its group and what that counts as) with `tests/test_categories.py::test_first_category_that_applies` (the four scenarios of requirement 11.1), `::test_counts_as` (both scenarios of 11.2) and `::test_starting_label_matches` (both scenarios of 11.4, every row of the Decision 2 table, and the three explicit "To sort" labels), and "Calc 5: The category of a transaction"; verify they pass
-- [ ] 3.3 Add `tests/test_categories.py::test_vendor_rule_applies_every_time` (the three scenarios of requirement 11.6, including the reach counted before saving); verify it passes
+- [x] 3.2 Write `engine/household/calculations/categories.py` (the first category that applies, detailed label before primary label, its group and what that counts as) with `tests/test_categories.py::test_first_category_that_applies` (the four scenarios of requirement 11.1), `::test_counts_as` (both scenarios of 11.2) and `::test_starting_label_matches` (both scenarios of 11.4, every row of the Decision 2 table, and the three explicit "To sort" labels), and "Calc 5: The category of a transaction"; verify they pass
+- [x] 3.3 Add `tests/test_categories.py::test_vendor_rule_applies_every_time` (the three scenarios of requirement 11.6, including the reach counted before saving); verify it passes
 
 ## 4. Recurring
 

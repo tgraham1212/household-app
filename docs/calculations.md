@@ -189,3 +189,48 @@ The owner's "every time" rules and recurring marks are kept by the key, so a rul
   the vendor.
 - Two different shops that differ only by a store number become one vendor. This is
   rare, and the owner can change any one transaction's category.
+
+## Calc 5: The category of a transaction
+
+**Module:** `engine/household/calculations/categories.py`
+
+**Formula:**
+
+- `category` = the first of these that applies:
+  1. the owner's change to this transaction;
+  2. the owner's rule for its vendor key (Calc 4);
+  3. the match for its detailed bank label, if that label has a match row; else the match
+     for its primary bank label; a match row with no category means "To sort";
+  4. "To sort".
+- `counts as` = the setting of the category's group: spending, income or not counted. A
+  transaction still to sort counts as spending when `amount < 0` and as income otherwise.
+- `spending = −Σ amount` over transactions that count as spending;
+  `income = Σ amount` over transactions that count as income. Not-counted transactions are
+  in neither.
+- Reach of a vendor rule = the number of the vendor's other transactions, not changed by
+  the owner one by one, whose category today is not the rule's category.
+
+**Data sources:** Each transaction's merchant name, description, bank labels (the primary
+and detailed labels Plaid gives, stored as `category` and `subcategory`) and the owner's
+change to it; the owner's groups, categories, vendor rules and label matches, all from the
+profile (`docs/cash-flow.md`).
+
+**Description:** The bank's labels are a good start but not always right, so the owner's
+own choices come first. A change to one transaction beats everything; a rule for a vendor
+beats the bank's label for every visit to that vendor, earlier and later. The bank's
+detailed label is more exact than its primary one, so it is tried first: `TRAVEL_FLIGHTS`
+has no match of its own and takes the match of `TRAVEL`, while `TRANSFER_OUT_WITHDRAWAL`
+has a match row with no category, so cash withdrawals wait in "To sort" even though
+`TRANSFER_OUT` is matched.
+
+Paying a card is a transfer: the purchases were already counted when they were made. With
+2,000.00 of purchases and a 2,000.00 card payment in Transfers › Card payments, the month's
+spending is 2,000.00, not 4,000.00.
+
+**Assumptions:**
+
+- A transaction still to sort is counted by the way the money went, so that totals are
+  never short while the owner sorts. Once sorted, it counts as its group does.
+- A refund in a spending category lowers that category's spending; it is not income.
+- A category is found again each time it is needed, never stored, so a changed rule or
+  match applies at once to every transaction.

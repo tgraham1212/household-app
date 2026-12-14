@@ -31,7 +31,7 @@ def test_new_profile_has_the_current_layout(store):
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
         assert {"accounts", "transactions"} <= tables
-        assert storage.schema_version(connection) == 2
+        assert storage.schema_version(connection) == storage.latest_version()
     profile.close()
 
 

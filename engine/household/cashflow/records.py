@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from household.calculations import categories
+from household.calculations.categories import Category, Choices
 from household.calculations.vendors import vendor_key, vendor_name
 from household.protection.opened import OpenProfile
 
@@ -57,6 +59,51 @@ def _exists(connection, table: str, row_id: int, what: str) -> None:
     # `table` is a fixed name.
     if connection.execute(f"SELECT 1 FROM {table} WHERE id = ?", (row_id,)).fetchone() is None:  # noqa: S608
         raise CashFlowProblem("missing", f"There is no such {what}.")
+
+
+# -- reading -------------------------------------------------------------------------
+
+
+def read_choices(connection) -> Choices:
+    """The owner's categories, vendor rules and label matches, for Calc 5."""
+    categories = {
+        row["id"]: Category(
+            id=row["id"],
+            name=row["name"],
+            group_id=row["group_id"],
+            group=row["group_name"],
+            counts_as=row["counts_as"],
+            group_position=row["group_position"],
+            position=row["position"],
+        )
+        for row in connection.execute(
+            "SELECT categories.*, category_groups.name AS group_name,"
+            " category_groups.counts_as, category_groups.position AS group_position"
+            " FROM categories JOIN category_groups ON category_groups.id = categories.group_id"
+        )
+    }
+    rules = dict(connection.execute("SELECT vendor_key, category_id FROM vendor_rules"))
+    matches = dict(connection.execute("SELECT label, category_id FROM label_matches"))
+    return Choices(categories, rules, matches)
+
+
+def rule_reach(profile: OpenProfile, transaction_id: int, category_id: int) -> int:
+    """How many other transactions a rule "every time" for this transaction's vendor would
+    move, told to the owner before the rule is saved (requirement 11.6)."""
+    with profile.read() as connection:
+        row = connection.execute(
+            "SELECT merchant, description FROM transactions WHERE id = ?", (transaction_id,)
+        ).fetchone()
+        if row is None:
+            raise CashFlowProblem("missing", "There is no such transaction.")
+        _exists(connection, "categories", category_id, "category")
+        choices = read_choices(connection)
+        rows = connection.execute(
+            "SELECT id, merchant, description, category, subcategory, owner_category_id"
+            " FROM transactions"
+        ).fetchall()
+    vendor = vendor_name(row["merchant"], row["description"])
+    return categories.reach(rows, choices, vendor, category_id, transaction_id)
 
 
 # -- groups and categories -----------------------------------------------------------

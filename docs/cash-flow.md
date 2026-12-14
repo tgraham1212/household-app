@@ -8,7 +8,8 @@ a bank or to Plaid, and the app still cannot change anything at an institution
 
 - **Code:** `engine/household/cashflow/records.py` (your groups, categories, changes,
   rules, label matches and recurring marks),
-  `engine/household/calculations/vendors.py` (the vendor name of a transaction),
+  `engine/household/calculations/vendors.py` (the vendor name of a transaction, Calc 4),
+  `engine/household/calculations/categories.py` (the category of a transaction, Calc 5),
   `engine/household/storage/migrations/003_cash_flow.sql` (the tables and the starting
   categories)
 - **Runs:** when you change a category, a rule, a label match or a recurring mark
@@ -32,6 +33,12 @@ The first of these that applies:
 
 A vendor is the merchant name the bank gives, or else the description with store numbers
 and card-processor tags such as `SQ *` removed, so 2 visits to one shop share 1 vendor.
+
+Before a rule is saved, the app says how many other transactions of that vendor it will
+move. Transactions you changed one by one keep your change. Removing a rule lets the bank's
+label decide again. A group that counts as not counted (Transfers, to start with) is left
+out of every spending and income total. A transaction still to sort counts as spending when
+money went out and as income when it came in.
 
 ## What is stored
 

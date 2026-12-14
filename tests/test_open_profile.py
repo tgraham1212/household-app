@@ -22,7 +22,7 @@ def _open(path, **options):
 def test_a_change_survives_closing_and_reopening(path):
     profile, recovery_key = opened.create("home", path, PASSWORD, TEST_COST)
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 2
+        assert storage.schema_version(connection) == storage.latest_version()
     add_account(profile, "Checking")
     add_account(profile, "Savings")
     profile.close()
@@ -159,7 +159,7 @@ def test_an_older_layout_is_upgraded_at_opening(path):
     profile = _open(path, before_upgrade=lambda: asked.append(path.read_bytes()))
     assert len(asked) == 1, "the caller is told before the layout is changed"
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 2
+        assert storage.schema_version(connection) == storage.latest_version()
     assert path.read_bytes() != asked[0], "the upgraded profile was saved"
     add_account(profile, "Checking")
     profile.close()

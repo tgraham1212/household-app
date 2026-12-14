@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 from household import storage
+from household.calculations import categories
 from household.calculations.vendors import vendor_key, vendor_name
 from household.cashflow import records
 from household.protection import format, locks, saving
@@ -251,3 +252,282 @@ def test_vendor_names():
     assert vendor_name(None, "  ") == ""
     assert vendor_name("", "000123") == "000123"
     assert vendor_name("  Fit   Club ", None) == "Fit Club"
+
+
+# Design Decision 2: every starting match, label -> category.
+STARTING_MATCHES = {
+    "LOAN_PAYMENTS_MORTGAGE_PAYMENT": "Mortgage/rent",
+    "RENT_AND_UTILITIES_RENT": "Mortgage/rent",
+    "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE": "Maintenance & repairs",
+    "HOME_IMPROVEMENT_HARDWARE": "Maintenance & repairs",
+    "HOME_IMPROVEMENT_FURNITURE": "Furniture & household",
+    "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY": "Electricity",
+    "RENT_AND_UTILITIES_WATER": "Water & sewer",
+    "RENT_AND_UTILITIES_SEWAGE_AND_WASTE_MANAGEMENT": "Water & sewer",
+    "RENT_AND_UTILITIES_TELEPHONE": "Phone",
+    "RENT_AND_UTILITIES_INTERNET_AND_CABLE": "Internet",
+    "FOOD_AND_DRINK_GROCERIES": "Groceries",
+    "FOOD_AND_DRINK_RESTAURANT": "Dining out",
+    "FOOD_AND_DRINK_FAST_FOOD": "Fast food & coffee",
+    "FOOD_AND_DRINK_COFFEE": "Fast food & coffee",
+    "LOAN_PAYMENTS_CAR_PAYMENT": "Car payment/lease",
+    "TRANSPORTATION_GAS": "Fuel",
+    "GENERAL_SERVICES_AUTOMOTIVE": "Repairs",
+    "TRANSPORTATION_PARKING": "Parking & tolls",
+    "TRANSPORTATION_TOLLS": "Parking & tolls",
+    "TRANSPORTATION_PUBLIC_TRANSIT": "Public transit",
+    "TRANSPORTATION_TAXIS_AND_RIDE_SHARES": "Taxi & rideshare",
+    "MEDICAL_PRIMARY_CARE": "Doctor & dentist",
+    "MEDICAL_DENTAL_CARE": "Doctor & dentist",
+    "MEDICAL_EYE_CARE": "Doctor & dentist",
+    "MEDICAL_PHARMACIES_AND_SUPPLEMENTS": "Pharmacy",
+    "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS": "Gym",
+    "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES": "Clothing",
+    "PERSONAL_CARE_LAUNDRY_AND_DRY_CLEANING": "Dry cleaning",
+    "PERSONAL_CARE_HAIR_AND_BEAUTY": "Salon & barber",
+    "ENTERTAINMENT_VIDEO_GAMES": "Games",
+    "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS": "Concerts & shows",
+    "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS": "Books",
+    "GENERAL_MERCHANDISE_SPORTING_GOODS": "Sports",
+    "TRAVEL": "Travel & vacation",
+    "ENTERTAINMENT_TV_AND_MOVIES": "Streaming TV",
+    "ENTERTAINMENT_MUSIC_AND_AUDIO": "Music",
+    "GENERAL_SERVICES_CHILDCARE": "Childcare & babysitting",
+    "GENERAL_SERVICES_EDUCATION": "Tuition & school fees",
+    "GENERAL_MERCHANDISE_PET_SUPPLIES": "Pet supplies",
+    "MEDICAL_VETERINARY_SERVICES": "Vet",
+    "GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES": "Gifts",
+    "GOVERNMENT_AND_NON_PROFIT_DONATIONS": "Charity",
+    "GOVERNMENT_AND_NON_PROFIT_TAX_PAYMENT": "Federal tax",
+    "GENERAL_SERVICES_CONSULTING_AND_LEGAL": "Lawyer",
+    "GENERAL_SERVICES_ACCOUNTING_AND_FINANCIAL_PLANNING": "Accountant & tax prep",
+    "LOAN_PAYMENTS_STUDENT_LOAN_PAYMENT": "Student loan",
+    "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT": "Personal loan",
+    "BANK_FEES": "Bank fees",
+    "GENERAL_SERVICES_POSTAGE_AND_SHIPPING": "Postage",
+    "INCOME_WAGES": "Paycheck",
+    "INCOME_INTEREST_EARNED": "Interest",
+    "INCOME_DIVIDENDS": "Dividends",
+    "INCOME_TAX_REFUND": "Refunds",
+    "INCOME": "Other income",
+    "TRANSFER_IN_SAVINGS": "To savings",
+    "TRANSFER_OUT_SAVINGS": "To savings",
+    "TRANSFER_IN_INVESTMENT_AND_RETIREMENT_FUNDS": "To investments",
+    "TRANSFER_OUT_INVESTMENT_AND_RETIREMENT_FUNDS": "To investments",
+    "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT": "Card payments",
+    "TRANSFER_IN": "Between my accounts",
+    "TRANSFER_OUT": "Between my accounts",
+}
+STARTING_TO_SORT = {"TRANSFER_IN_DEPOSIT", "TRANSFER_OUT_WITHDRAWAL", "GENERAL_SERVICES_INSURANCE"}
+
+
+def _choices(profile) -> categories.Choices:
+    with profile.read() as connection:
+        return records.read_choices(connection)
+
+
+def _named(choices: categories.Choices, name: str) -> categories.Category:
+    (found,) = [c for c in choices.categories.values() if c.name == name]
+    return found
+
+
+def _row(
+    description="CORNER MARKET #0412",
+    detailed=None,
+    primary=None,
+    owner=None,
+    amount=-1250,
+    merchant=None,
+) -> dict:
+    return {
+        "description": description,
+        "merchant": merchant,
+        "subcategory": detailed,
+        "category": primary,
+        "owner_category_id": owner,
+        "amount_minor": amount,
+    }
+
+
+def test_starting_label_matches(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.read() as connection:
+        stored = {
+            row["label"]: row["name"]
+            for row in connection.execute(
+                "SELECT label, categories.name FROM label_matches"
+                " LEFT JOIN categories ON categories.id = label_matches.category_id"
+            )
+        }
+    assert stored == {**STARTING_MATCHES, **dict.fromkeys(STARTING_TO_SORT)}
+    choices = _choices(profile)
+    profile.close()
+
+    # A grocery purchase.
+    groceries = categories.sort(
+        _row(detailed="FOOD_AND_DRINK_GROCERIES", primary="FOOD_AND_DRINK"), choices
+    )
+    assert (groceries.category.name, groceries.category.group) == ("Groceries", "Food")
+    assert groceries.source == categories.BANK_LABEL
+
+    # A label with no starting match.
+    store_run = categories.sort(
+        _row(detailed="GENERAL_MERCHANDISE_SUPERSTORES", primary="GENERAL_MERCHANDISE"), choices
+    )
+    assert (store_run.category, store_run.source) == (None, categories.TO_SORT)
+    assert store_run.bank_label == "GENERAL_MERCHANDISE_SUPERSTORES"
+
+    # A primary match catches the detailed labels under it that have none of their own,
+    # and an explicit "To sort" row stops it.
+    flight = categories.sort(_row(detailed="TRAVEL_FLIGHTS", primary="TRAVEL"), choices)
+    assert flight.category.name == "Travel & vacation"
+    cash = categories.sort(
+        _row(detailed="TRANSFER_OUT_WITHDRAWAL", primary="TRANSFER_OUT"), choices
+    )
+    assert cash.category is None
+    # A primary label alone, when no detailed one is given.
+    assert categories.sort(_row(primary="BANK_FEES"), choices).category.name == "Bank fees"
+
+
+def test_first_category_that_applies(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.read() as connection:
+        dining = _category(connection, "Dining out")
+        groceries = _category(connection, "Groceries")
+        supplies = _category(connection, "Personal supplies")
+    records.match_label(profile, "GENERAL_MERCHANDISE_SUPERSTORES", supplies)
+    transaction = _one_transaction(profile, "CORNER MARKET #0412")
+    records.set_transaction_category(profile, transaction, groceries, True, DAY)
+    choices = _choices(profile)
+    profile.close()
+    superstore = {"detailed": "GENERAL_MERCHANDISE_SUPERSTORES", "primary": "GENERAL_MERCHANDISE"}
+
+    # The owner changed this transaction.
+    found = categories.sort(_row(owner=dining, **superstore), choices)
+    assert (found.category.name, found.source) == ("Dining out", categories.OWNER)
+
+    # A vendor rule and a bank label.
+    found = categories.sort(_row(description="Corner Market #0388", **superstore), choices)
+    assert (found.category.name, found.source) == ("Groceries", categories.VENDOR_RULE)
+    assert found.vendor == "Corner Market"
+
+    # Only the bank's label.
+    found = categories.sort(
+        _row("CITY POWER", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY", "RENT_AND_UTILITIES"), choices
+    )
+    assert (found.category.name, found.category.group) == ("Electricity", "Utilities")
+    assert found.source == categories.BANK_LABEL
+
+    # Nothing applies: no label, or a label matched to no category.
+    for row in (
+        _row("HARBOR GRILL"),
+        _row("HARBOR GRILL", "GENERAL_SERVICES_INSURANCE", "GENERAL_SERVICES"),
+    ):
+        found = categories.sort(row, choices)
+        assert (found.category, found.source) == (None, categories.TO_SORT)
+
+
+def test_counts_as(store):
+    profile, _ = store.create("home", PASSWORD)
+    choices = _choices(profile)
+    card = _named(choices, "Card payments").id
+
+    # A card payment: 2,000.00 of purchases, then the 2,000.00 payment that settles them.
+    month = [
+        _row("GREEN GROCER", "FOOD_AND_DRINK_GROCERIES", amount=-120000),
+        _row("CITY POWER", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY", amount=-80000),
+        _row("CARD PAYMENT", owner=card, amount=-200000),
+        _row("PAYROLL", "INCOME_WAGES", amount=285000),
+    ]
+    assert categories.totals(month, choices) == {"spending": 200000, "income": 285000}
+    # Still to sort: counted by the way the money went.
+    assert categories.totals([_row("MYSTERY SHOP", amount=-500)], choices)["spending"] == 500
+    assert categories.totals([_row("MYSTERY DEPOSIT", amount=900)], choices)["income"] == 900
+
+    # A group changes what it counts as.
+    subscriptions = _named(choices, "Streaming TV")
+    names = [
+        "News & magazines",
+        "Streaming TV",
+        "Music",
+        "Memberships & dues",
+        "Software & storage",
+    ]
+    rows = [_row(f"SHOP {name}", owner=_named(choices, name).id, amount=-1000) for name in names]
+    rows += month
+
+    def by_group(choices):
+        found: dict[str, int] = {}
+        for row in rows:
+            sorted_ = categories.sort(row, choices)
+            if categories.counts_as(sorted_, row["amount_minor"]) == "spending":
+                found[sorted_.category.group] = (
+                    found.get(sorted_.category.group, 0) - row["amount_minor"]
+                )
+        return found
+
+    before = by_group(choices)
+    assert categories.totals(rows, choices)["spending"] == 205000
+    records.change_group(profile, subscriptions.group_id, counts_as="not_counted")
+    after_choices = _choices(profile)
+    profile.close()
+    assert categories.totals(rows, after_choices)["spending"] == 200000
+    after = by_group(after_choices)
+    assert "Subscriptions" not in after
+    assert after == {group: total for group, total in before.items() if group != "Subscriptions"}
+
+
+def _corner_market(profile, day: int) -> int:
+    with profile.change() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO accounts (id, name, kind, currency)"
+            " VALUES (1, 'Everyday', 'checking', 'USD')"
+        )
+        return connection.execute(
+            "INSERT INTO transactions (account_id, posted_on, description, amount_minor,"
+            " currency, category, subcategory) VALUES (1, ?, ?, -4210, 'USD',"
+            " 'GENERAL_MERCHANDISE', 'GENERAL_MERCHANDISE_SUPERSTORES')",
+            (f"2026-{1 + day // 28:02d}-{1 + day % 28:02d}", f"CORNER MARKET #{400 + day:04d}"),
+        ).lastrowid
+
+
+def _sorted_names(profile) -> dict[str, int]:
+    with profile.read() as connection:
+        choices = records.read_choices(connection)
+        rows = connection.execute("SELECT * FROM transactions").fetchall()
+    found: dict[str, int] = {}
+    for row in rows:
+        category = categories.sort(row, choices).category
+        name = category.name if category else "To sort"
+        found[name] = found.get(name, 0) + 1
+    return found
+
+
+def test_vendor_rule_applies_every_time(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.read() as connection:
+        supplies = _category(connection, "Personal supplies")
+        groceries = _category(connection, "Groceries")
+        dining = _category(connection, "Dining out")
+    records.match_label(profile, "GENERAL_MERCHANDISE_SUPERSTORES", supplies)
+    visits = [_corner_market(profile, day) for day in range(24)]
+    records.set_transaction_category(profile, visits[5], dining, False, DAY)
+    assert _sorted_names(profile) == {"Personal supplies": 23, "Dining out": 1}
+
+    # Every time for Corner Market: the reach is told first, then the rule is saved.
+    assert records.rule_reach(profile, visits[0], groceries) == 22
+    records.set_transaction_category(profile, visits[0], groceries, True, DAY)
+    assert _sorted_names(profile) == {"Groceries": 23, "Dining out": 1}
+    # Nothing left to move.
+    assert records.rule_reach(profile, visits[1], groceries) == 0
+
+    # A later transaction.
+    _corner_market(profile, 30)
+    assert _sorted_names(profile) == {"Groceries": 24, "Dining out": 1}
+
+    # The rule is removed: the bank label's match applies again.
+    with profile.read() as connection:
+        rule = connection.execute("SELECT id FROM vendor_rules").fetchone()["id"]
+    records.remove_vendor_rule(profile, rule)
+    assert _sorted_names(profile) == {"Personal supplies": 24, "Dining out": 1}
+    profile.close()
