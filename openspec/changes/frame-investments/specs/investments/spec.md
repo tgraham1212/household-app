@@ -1,0 +1,179 @@
+## Purpose
+
+The Investments tab's views (Holdings, Performance and Trades) and the settings they use:
+the tax rates in Settings › Assumptions and each account's type in Settings › Account kinds.
+
+## ADDED Requirements
+
+### Requirement: 12.29 Investments has three views
+The Investments section SHALL offer the views Holdings, Performance and Trades, in that order, opening on Holdings.
+
+**Rationale:** The owner's three stories are the portfolio over time, each position, and each trade; Activity's money put in and dividends now show in Performance.
+**Traces to:** 12, 7.11
+**Verified by:** Test: `ui/src/App.test.tsx::investments has holdings, performance and trades`
+
+#### Scenario: Opening Investments
+- **WHEN** the owner chooses Investments in the header
+- **THEN** the views row lists Holdings, Performance and Trades, Holdings is open, and no view is named Activity
+
+### Requirement: 12.30 Holdings shows the totals across the top
+The Holdings view SHALL show across the top the value of the holdings shown, their gain on what was paid, today's change from the previous close, and the largest holding with its share of the value.
+
+**Traces to:** 12, 10.15
+**Verified by:** Test: `ui/src/screens/HoldingsScreen.test.tsx::shows the totals across the top`
+
+#### Scenario: Six holdings in three accounts
+- **WHEN** the holdings shown are worth 262,140.00 USD, of which 141,472.80 USD is `NFTSX`, on 214,600.00 USD paid
+- **THEN** the figures read Value 262,140.00 USD, Gain +47,540.00 USD, the change since the previous close, and Largest `NFTSX` at 54% of the total
+
+### Requirement: 12.31 An opened holding shows its lots and its price
+Opening a holding's row SHALL show its average price paid, its gain split into short term, long term and no tax, a chart of its price over 24 months with each buy marked and a line at the average price paid, and its lots grouped by account.
+
+**Rationale:** The owner wants each position's money, lots and gain rolled into one place.
+**Traces to:** 12, 12.21, 12.23
+**Verified by:** Test: `ui/src/screens/HoldingsScreen.test.tsx::an opened holding shows its lots and price`
+
+#### Scenario: Apple in two accounts
+- **WHEN** the owner opens `AAPL`, held in a Brokerage account and a Retirement account
+- **THEN** the row shows the average paid, the Brokerage lots' short- and long-term gain, the Retirement lots' gain as no tax, the price chart with a mark at each buy, and the lots under each account's name
+
+#### Scenario: Shares held from before the history
+- **WHEN** an opened holding has a lot from before the history
+- **THEN** that lot is listed as "before" with the date its account's history begins
+
+### Requirement: 12.32 Holdings are filtered by account type and grouped two ways
+The Holdings view SHALL offer a choice of All, Retirement or Brokerage accounts and a switch between rows by holding and rows by account, opening on All and By holding.
+
+**Traces to:** 12, 12.8
+**Verified by:** Test: `ui/src/screens/HoldingsScreen.test.tsx::filters by account type and groups by account`
+
+#### Scenario: Brokerage only
+- **WHEN** the owner chooses Brokerage
+- **THEN** only holdings in Brokerage accounts are listed and every figure covers those alone
+
+#### Scenario: By account
+- **WHEN** the owner switches to By account
+- **THEN** each account is a group with its own holdings and total, and Apple appears once under each account that holds it
+
+### Requirement: 12.33 Performance shows the period's figures
+The Performance view SHALL offer the periods 3M, 6M, YTD, 1Y and 2Y and a choice of all investment accounts, Retirement, Brokerage or one account, opening on 2Y and all accounts, and show the value, gain, return, the S&P 500's return and the dividends for the choice.
+
+**Traces to:** 12, 12.13, 12.14, 12.15
+**Verified by:** Test: `ui/src/screens/PerformanceScreen.test.tsx::shows the figures for the period and accounts chosen`
+
+#### Scenario: Two years, all accounts
+- **WHEN** the owner opens Performance
+- **THEN** 2Y and All investment accounts are chosen, and the figures read Value, Gain with the money put in beneath, Return with the 1-year return beneath, S&P 500 with the difference in points beneath, and Dividends
+
+#### Scenario: One account
+- **WHEN** the owner chooses the Roth IRA
+- **THEN** every figure, the chart and the breakdown cover the Roth IRA alone
+
+### Requirement: 12.34 The return chart sets each account against the S&P 500
+The Performance view SHALL chart the return since the period's start of each account chosen, with the S&P 500 as a dashed line, and offer a switch to chart value instead.
+
+**Traces to:** 12, 7.13
+**Verified by:** Test: `ui/src/screens/PerformanceScreen.test.tsx::charts each account against the S&P 500`
+
+#### Scenario: Three accounts
+- **WHEN** all investment accounts are chosen and the profile holds 3
+- **THEN** the chart has 3 solid lines and a dashed S&P 500 line, each named in the legend
+
+#### Scenario: Value
+- **WHEN** the owner switches to Value
+- **THEN** the chart shows each account's value in dollars and no S&P 500 line
+
+### Requirement: 12.35 Performance splits the change in value on one line
+The Performance view SHALL show the change in value over the period on one line, the start value plus money put in plus dividends plus price changes equalling the value now, above a bar whose parts are in proportion.
+
+**Rationale:** The owner wanted the breakdown kept quiet and small.
+**Traces to:** 12, 12.17
+**Verified by:** Test: `ui/src/screens/PerformanceScreen.test.tsx::splits the change in value on one line`
+
+#### Scenario: Two years
+- **WHEN** the period is 2Y and the parts are those of requirement 12.17's scenario
+- **THEN** the line reads 200,000 + 24,000 + 6,000 + 32,000 = 262,000 in whole dollars, and the bar's 4 parts are in that proportion
+
+### Requirement: 12.36 Performance lists each account against the S&P 500
+The Performance view SHALL list each investment account under Retirement or Brokerage with its value, its value 2 years ago, money put in, gain, return over 1 and 2 years, 2-year return against the S&P 500 in points and share of the total, then the S&P 500's returns and a total.
+
+**Traces to:** 12, 12.8, 12.16
+**Verified by:** Test: `ui/src/screens/PerformanceScreen.test.tsx::lists each account against the S&P 500`
+
+#### Scenario: Three accounts
+- **WHEN** the profile holds 2 Retirement accounts and 1 Brokerage account
+- **THEN** the table has a Retirement group with 2 accounts, a Brokerage group with 1, a row "S&P 500, for comparison" with its 1- and 2-year returns, and a total "All accounts" whose shares add to 100%
+
+### Requirement: 12.37 Trades shows the figures for the trades chosen
+The Trades view SHALL offer filters by account type, by term and by year sold, and show across the top, each on one line, the gain from trades, the number sold with a gain, the average gain and average loss, the average time held and the taxable gain.
+
+**Rationale:** The owner wanted figures that do not wrap.
+**Traces to:** 12, 12.25
+**Verified by:** Test: `ui/src/screens/TradesScreen.test.tsx::shows the figures for the trades chosen`
+
+#### Scenario: All trades over 2 years
+- **WHEN** 14 trades were sold in the last 2 years, 9 with a gain
+- **THEN** the figures read the total gain "14 trades", "9 of 14" with 64%, the average return of the 9 and of the 5, the average days held, and the Brokerage gain split into long and short term
+
+#### Scenario: Long term in Brokerage
+- **WHEN** the owner chooses Brokerage and Long term
+- **THEN** the figures, the chart and the list cover only long-term Brokerage trades
+
+### Requirement: 12.38 Each trade is a dot of time held against return
+The Trades view SHALL draw each trade as a dot placed by days held and return, sized by the amount paid, coloured and named by account type, with a dashed line at 365 days between short term and long term.
+
+**Traces to:** 12, 7.13
+**Verified by:** Test: `ui/src/screens/TradesScreen.test.tsx::draws each trade as a dot`
+
+#### Scenario: Fourteen trades
+- **WHEN** 14 trades are shown
+- **THEN** the chart has 14 dots each labelled with its symbol, a legend names Brokerage and Retirement, and pointing at a dot shows its symbol, account, return, days held and gain
+
+### Requirement: 12.39 Taxes, lots soon long term and groups sit beside the chart
+Beside the trade chart the Trades view SHALL show the estimated tax on Brokerage trades for each year sold, the lots that become long term soon, and the trades grouped into short term, long term, Brokerage and Retirement.
+
+**Traces to:** 12, 12.26, 12.27, 12.28
+**Verified by:** Test: `ui/src/screens/TradesScreen.test.tsx::shows taxes, lots soon long term and groups`
+
+#### Scenario: Two years of sales
+- **WHEN** Brokerage trades were sold in 2025 at a net loss and in 2026 at a net gain
+- **THEN** Taxes on trades shows the 2026 estimate with its short- and long-term parts, and a row for each year, 2025's as tax saved
+
+#### Scenario: Nothing becomes long term soon
+- **WHEN** no open Brokerage lot with a gain becomes long term within 90 days
+- **THEN** Long term soon says "None in the next 90 days."
+
+### Requirement: 12.40 Trades lists each trade sold
+The Trades view SHALL list each trade sold, newest first, with its symbol, account, buy and sale dates, time held, shares, amount paid, amount sold for, gain, return and term, a Retirement trade's term reading "no tax", and a total row.
+
+**Traces to:** 12, 12.19, 12.25
+**Verified by:** Test: `ui/src/screens/TradesScreen.test.tsx::lists each trade sold`
+
+#### Scenario: A sale that used two lots
+- **WHEN** one sale used shares from 2 lots
+- **THEN** the list has 2 rows for it, one for each lot, each with its own buy date and term
+
+### Requirement: 12.41 Settings › Assumptions holds the tax rates
+Settings › Assumptions SHALL hold the tax rates for income and short-term gains, long-term gains and the state, starting at 22%, 15% and 5%, each accepted from 0% to 60% to 2 decimal places, with a way to put back the defaults.
+
+**Rationale:** The estimated tax depends on the owner's own rates.
+**Traces to:** 12, 12.26
+**Verified by:** Test: `ui/src/screens/AssumptionsScreen.test.tsx::holds the tax rates`, `tests/test_investments_api.py::test_tax_rates`
+
+#### Scenario: A new rate
+- **WHEN** the owner sets the long-term rate to 20 and saves
+- **THEN** the rate is kept in the profile and every estimated tax uses 20%
+
+#### Scenario: A rate out of range
+- **WHEN** the owner types 75 as the state rate
+- **THEN** the rate is refused and the field says it must be from 0 to 60
+
+### Requirement: 12.42 Settings › Account kinds sets Retirement or Brokerage
+Settings › Account kinds SHALL show each investment account's type, Retirement or Brokerage, and let the owner change it.
+
+**Traces to:** 12, 12.8
+**Verified by:** Test: `ui/src/screens/AccountKindsScreen.test.tsx::sets retirement or brokerage`
+
+#### Scenario: Changing a type
+- **WHEN** the owner changes an investment account from Brokerage to Retirement
+- **THEN** the change is kept in the profile and the account's trades count as no tax
