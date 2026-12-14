@@ -196,6 +196,7 @@ code = [
     "engine/household/sources/tiingo.py",
     "engine/household/investments/market.py",
     "engine/household/investments/accounts.py",
+    "engine/household/investments/views.py",
     "engine/household/calculations/prices.py",
     "engine/household/calculations/holdings_history.py",
     "engine/household/calculations/returns.py",

@@ -133,6 +133,32 @@ def time_weighted(found: Series, start: str, end: str) -> Return:
     return Return(growth - 1, first if first > start else None)
 
 
+def cumulative(found: Series, start: str, end: str) -> list[tuple[str, Decimal | None]]:
+    """The time-weighted return from `start` to each day through `end`, for the chart: the
+    same product as `time_weighted`, taken day by day. None before the first value."""
+    growth = Decimal(1)
+    previous: int | None = None
+    waiting = 0
+    found_days = []
+    for day, value in zip(found.days, found.values, strict=True):
+        if day < start or day > end:
+            continue
+        if previous is None:
+            if value:
+                previous = value
+                found_days.append((day, Decimal(0)))
+            else:
+                found_days.append((day, None))
+            continue
+        waiting += found.put_in.get(day, 0)
+        if value is not None:
+            if previous > 0:
+                growth *= Decimal(value - waiting) / Decimal(previous)
+            previous, waiting = value, 0
+        found_days.append((day, growth - 1))
+    return found_days
+
+
 def market_return(book: PriceBook, start: str, end: str) -> Decimal | None:
     """The S&P 500's return: `SPY`'s adjusted close at the end over that at the start,
     less 1, each the latest on or before the day (12.15)."""

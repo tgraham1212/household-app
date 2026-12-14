@@ -9,6 +9,8 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
 - **Code:** `engine/household/sources/tiingo.py` (reading prices from Tiingo),
   `engine/household/investments/market.py` (which prices a refresh asks for, and keeping them),
   `engine/household/investments/accounts.py` (Retirement or Brokerage),
+  `engine/household/investments/views.py` (what each view is given; its requests are listed
+  in `docs/local-api.md`),
   `engine/household/calculations/prices.py` (a security's price on a day, Calc 10),
   `engine/household/calculations/holdings_history.py` (past holdings and value, Calc 11),
   `engine/household/calculations/returns.py` (returns and the S&P 500, Calc 12),
@@ -18,7 +20,7 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_market_prices.py`, `tests/test_investment_returns.py`,
-  `tests/test_trades.py`, `tests/test_taxes.py`,
+  `tests/test_trades.py`, `tests/test_taxes.py`, `tests/test_investments_api.py`,
   `tests/test_secrets.py`, `tests/test_connected_api.py`,
   `ui/src/screens/ConnectionsScreen.test.tsx`
 

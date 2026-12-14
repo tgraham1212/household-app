@@ -507,6 +507,8 @@ and the account is named.
   `(value(t) − put_in(t)) / value(t − 1)` − 1, from the first day with a value above zero.
   A group of accounts uses its summed values and money put in.
 - `market(period)` = `adjusted(SPY, end) / adjusted(SPY, start)` − 1 (Calc 10).
+- The chart takes `return` and `market` from the start to each day of the period, the
+  same product and ratio taken through that day.
 - `against` = `(return − market) × 100`, in points, rounded half to even to 0.1, over the
   same days.
 - The breakdown: `price changes` = `value(end) − value(start) − put_in − dividends`, so

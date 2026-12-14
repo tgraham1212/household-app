@@ -44,8 +44,8 @@
 
 ## 9. The engine's requests
 
-- [ ] 9.1 Write `engine/household/investments/views.py` (reads the profile once per request and works the history out once) and add the four investment reads of design Decision 10 to `engine/household/api/__init__.py`, with the refusals in the existing form; add `tests/test_investments_api.py` against the demo profile, one test per read, checking the shapes and that the trades' Brokerage gains match the taxes' inputs; verify they pass and `uv run pytest tests/test_connected_api.py` still passes
-- [ ] 9.2 Add `GET` and `PUT /api/settings/tax-rates` (0 to 60, at most 2 decimals, put back the defaults) with `tests/test_investments_api.py::test_tax_rates` (both API halves of requirement 12.41) and the refresh result's prices line; list every new request in `docs/local-api.md` and register `investments/` in `docs/feature-docs.toml`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
+- [x] 9.1 Write `engine/household/investments/views.py` (reads the profile once per request and works the history out once) and add the four investment reads of design Decision 10 to `engine/household/api/__init__.py`, with the refusals in the existing form; add `tests/test_investments_api.py` against the demo profile, one test per read, checking the shapes and that the trades' Brokerage gains match the taxes' inputs; verify they pass and `uv run pytest tests/test_connected_api.py` still passes
+- [x] 9.2 Add `GET` and `PUT /api/settings/tax-rates` (0 to 60, at most 2 decimals, put back the defaults) with `tests/test_investments_api.py::test_tax_rates` (both API halves of requirement 12.41) and the refresh result's prices line; list every new request in `docs/local-api.md` and register `investments/` in `docs/feature-docs.toml`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
 
 ## 10. The screens
 

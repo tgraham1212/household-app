@@ -9,12 +9,13 @@ the screen run in its own window later without being rewritten (requirement 5.5)
   `engine/household/protection/signin.py` (the sign-in state), `engine/household/api/session.py`
   (the session key and the rules sent with every answer),
   `engine/household/connections/views.py` (what the accounts, transactions and holdings
-  views are given), `engine/household/launcher.py`
+  views are given), `engine/household/investments/views.py` (what the Investments views
+  are given), `engine/household/launcher.py`
   (starting the engine), `ui/src/api/client.ts` (the screen's one data client)
 - **Runs:** whenever the app is running, on 127.0.0.1. Started with `uv run household` the
   port is 8321; started by the window program it is a free port chosen at that start.
 - **Tests:** `tests/test_app_shell.py`, `tests/test_sign_in.py`, `tests/test_privacy.py`,
-  `tests/test_connected_api.py`,
+  `tests/test_connected_api.py`, `tests/test_investments_api.py`,
   `ui/src/App.test.tsx`
 
 ## Who can reach it
@@ -124,6 +125,12 @@ logs warnings only, and never the body of a request.
 | PUT | `/api/categories/bank-labels/{label}` | yes | Matches a bank label to a category, or with null sends it to "To sort". |
 | PUT | `/api/recurring/vendors` | yes | Marks a vendor Recurring or One-time, or with null forgets the mark. |
 | GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
+| GET | `/api/investments/holdings` | no | Holdings: every holding of `?accounts=all`, `retirement` or `brokerage`, rolled up `?by=holding` or grouped `?by=account`, with the value, what was paid, the gain, today's change and the largest holding (`docs/investments.md`). |
+| GET | `/api/investments/holdings/{security_id}` | no | One holding opened, for the same `?accounts=`: the average paid, the gain by term, 24 months of closes with each buy, and its lots by account. |
+| GET | `/api/investments/performance` | no | Performance for `?period=3m`, `6m`, `ytd`, `1y` or `2y` (2Y when none is given) and `?accounts=all`, `retirement`, `brokerage` or an account's id: the figures, each account's daily return and value with the S&P 500's, the breakdown, the by-account table, and any account whose past value is far from its balance. |
+| GET | `/api/investments/trades` | no | Trades for `?accounts=`, `?term=any`, `long` or `short`, and `?sold=last-2-years` or a year: the figures, each trade sold, the groups, and for Brokerage whatever the filters, the tax for each year and the lots long term soon. |
+| GET | `/api/settings/tax-rates` | no | The tax rates for income, long term and state, and their defaults. |
+| PUT | `/api/settings/tax-rates` | yes | Keeps the tax rates `{income, long_term, state}`, each a percent from 0 to 60 with at most 2 decimal places; `{defaults: true}` puts back 22, 15 and 5. |
 | GET | `/api/connections` | no | Lists the connected institutions and what needs attention, how many logins held on this PC are waiting to be taken over, how many of Plaid's 10 logins are used, and how a refresh or a linking page under way is going. Contacts nothing outside the PC. |
 | POST | `/api/connections/take-over` | yes | Attaches the logins already held on this PC to the open profile. Asks Plaid once about each; creates no login. |
 | POST | `/api/connections` | yes | Starts connecting a new institution: opens Plaid's page in the owner's default browser and waits for it in the background. |
