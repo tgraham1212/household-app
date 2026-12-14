@@ -196,6 +196,13 @@ def test_trades(shown):
         "Brokerage",
         "Retirement",
     ]
+    short, long_, brokerage, retirement = answer["groups"]
+    assert short["count"] + long_["count"] == len(trades)
+    assert brokerage["count"] + retirement["count"] == len(trades)
+    assert brokerage["with_gain"] + retirement["with_gain"] == figures["with_gain"]
+    days = [t["days_held"] for t in trades]
+    assert short["average_days"] < 366 <= long_["average_days"]
+    assert min(days) <= brokerage["average_days"] <= max(days)
     assert answer["soon"], "a lot turns long term within 90 days"
     assert answer["rates"]["income"] == "22"
 

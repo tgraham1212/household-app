@@ -151,7 +151,7 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/NotBuilt.tsx` | What a view shows before it is built: the one quiet line "Not built yet." | 7.19 |
 | `ui/src/components/PeriodChoice.tsx` | The Overview's periods as words, MTD 3M 6M YTD 1Y, the chosen one underlined like the current view. Each says its full name to a screen reader. | 11.23 |
 | `ui/src/components/Switch.tsx` | A boxed row of a few buttons choosing one way to show something, such as Table or Charts, or the Register's filters. The chosen one is filled. | 11.17, 11.19, 11.21 |
-| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. | 11.27 |
+| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. With `noWrap`, each figure stays on one line and the figures sit side by side; below about 1,100px they fall onto two lines of three instead of wrapping inside a figure. | 11.27, 12.37 |
 | `ui/src/components/CategorySelect.tsx` | One drop-down of the owner's categories: each group a heading with its categories beneath; optionally "All of" each group, and "To sort". It shares its styles with `TextField`. | 11.9 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
@@ -225,6 +225,10 @@ chart takes its colours from the tokens through that file.
 | `ui/src/charts/TrendChart.tsx` | Where is this figure heading? | A line over time. A projection is a dashed line inside a band for its likely range. The value axis does not start at zero, so the direction of travel is visible. |
 | `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. |
 | `ui/src/charts/ColumnsAgainstUsual.tsx` | Is this period out of the ordinary? | One column per period, the latest in the accent colour, against a dashed line at the usual level. |
+| `ui/src/charts/ReturnChart.tsx` | How has each account done against the market? | One line per account in the category colours, in the order of the by-account table, with the S&P 500 as a dashed line in the quiet text colour. Each line is named in the legend and again at its right end with its latest value; names that would touch are moved apart. Shows returns with a line at zero, or values in dollars. |
+| `ui/src/charts/PriceChart.tsx` | How does what was paid compare with the price? | A holding's close over 24 months in the text colour, a ringed dot (category 2) at each buy, and a dashed accent line at the average price paid, with the latest close written at the line's end. The price axis does not start at zero. |
+| `ui/src/charts/TradeDots.tsx` | Which trades worked, and did holding longer help? | A dot for each trade, placed by days held and return, its area in proportion to the amount paid, coloured by Brokerage (category 2) or Retirement (category 1) and labelled with its symbol. A dashed line at 365 days divides short term from long term. Pointing at a dot names its account, return, days held and gain. |
+| `ui/src/charts/ValueBreakdown.tsx` | Where did the change in value come from? | One line of text, the start plus each part equalling the value now, above a 6px bar whose parts are in proportion, 2px apart. The start is grey; the parts take categories 7, 4 and 5, which pass the palette validator next to it and to each other. A part that took value away is written on the line and has no length on the bar. |
 
 Rules every chart follows:
 
@@ -237,7 +241,8 @@ Rules every chart follows:
 - **Text is never in a series colour.** Labels and figures use the text colours; the mark
   beside them carries the colour.
 - **Fixed size.** Each chart is given a width and a height, so it draws the same in the
-  tests as on the screen.
+  tests as on the screen. A screen that wants a chart to fill its column measures the
+  column and passes the size in.
 
 Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
 screen passes each chart two small functions that turn a value into text: a short one for
@@ -245,11 +250,11 @@ the axis and a full one for the box that follows the pointer.
 
 ### Price charts (candlesticks)
 
-Recharts has no candlestick chart, and none is built here. The plan agreed with the owner:
-add TradingView Lightweight Charts for price charts only, in the `investments-and-trades`
-change, and move to ECharts instead if those screens need more than it offers. Both draw on
-a canvas and cannot read a stylesheet, which is why `tokenHex()` exists. Lightweight Charts
-asks for a TradingView credit; its licence terms are to be confirmed in that change.
+A holding's price is a close line (`PriceChart`), which Recharts draws. Recharts has no
+candlestick chart, and none is built. If one is wanted later, the plan agreed with the owner
+stands: add TradingView Lightweight Charts for candlesticks only, or ECharts if more is
+needed. Both draw on a canvas and cannot read a stylesheet, which is why `tokenHex()` exists.
+Lightweight Charts asks for a TradingView credit; its licence terms would be confirmed then.
 
 ## Keeping This Document Current
 

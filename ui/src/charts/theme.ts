@@ -71,3 +71,28 @@ export const tooltipStyle: {
   labelStyle: { color: chartTheme.label, marginBottom: spacing[1] },
   itemStyle: { color: chartTheme.value, padding: 0 },
 };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A day as its month and short year, for a time axis: "2025-03-03" is "Mar 25". */
+export function shortMonth(day: string): string {
+  return `${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(2, 4)}`;
+}
+
+// The days to label on a time axis: the first day of the series, then the first
+// day held in every few months, so that no more than `most` labels are written.
+export function monthTicks(days: readonly string[], most = 9): string[] {
+  if (days.length === 0) return [];
+  const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+  const first = monthIndex(days[0]);
+  const span = monthIndex(days[days.length - 1]) - first + 1;
+  const step = [1, 2, 3, 6, 12].find((months) => span / months <= most) ?? 12;
+  const ticks = [days[0]];
+  let last = first;
+  for (const day of days) {
+    const month = monthIndex(day);
+    if (month !== last && (month - first) % step === 0) ticks.push(day);
+    if (month !== last) last = month;
+  }
+  return ticks;
+}

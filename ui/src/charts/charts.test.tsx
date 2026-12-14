@@ -3,12 +3,28 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { categories, CURRENCY, months, netWorth, projection, spending, spendingSeries, usual } from "../fixtures/sample";
+import {
+  categories,
+  CURRENCY,
+  holdingOpened,
+  months,
+  netWorth,
+  performance,
+  projection,
+  spending,
+  spendingSeries,
+  tradesSample,
+  usual,
+} from "../fixtures/sample";
 import { formatMoney, formatWholeUnits } from "../format/money";
 import { ColumnsAgainstUsual } from "./ColumnsAgainstUsual";
+import { PriceChart } from "./PriceChart";
+import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
 import { roundTicks } from "./theme";
+import { TradeDots } from "./TradeDots";
 import { TrendChart } from "./TrendChart";
+import { ValueBreakdown } from "./ValueBreakdown";
 
 afterEach(cleanup);
 
@@ -71,6 +87,95 @@ test("every series is named in words", () => {
     "Earlier months",
     "Usual month",
   ]);
+  cleanup();
+
+  // Each account's return against the S&P 500: a line each, the S&P 500 dashed.
+  const percent = (value: number) => `${value}%`;
+  render(
+    <ReturnChart
+      title="Return"
+      days={performance.chart.days}
+      lines={performance.chart.lines.map((line, position) => ({
+        name: line.account.name,
+        color: `category-${position + 1}` as const,
+        values: line.returns,
+      }))}
+      reference={{ name: "S&P 500", values: performance.chart.market }}
+      formatTick={percent}
+      formatValue={percent}
+    />,
+  );
+  expect(legendOf(screen.getByRole("figure", { name: "Return" }))).toEqual([
+    ["Rollover IRA", "category-1"],
+    ["Roth IRA", "category-2"],
+    ["Brokerage", "category-3"],
+    ["S&P 500", "text-quiet"],
+  ]);
+  cleanup();
+
+  // A holding's price: the price, the buys and the average paid.
+  render(
+    <PriceChart
+      title="AAPL price"
+      prices={holdingOpened.prices.map(({ on, close }) => ({ day: on, close: Number(close) }))}
+      buys={holdingOpened.buys.map((buy) => ({ day: buy.on, price: Number(buy.price), what: `${buy.shares} shares` }))}
+      average={162}
+      {...formats}
+    />,
+  );
+  expect(legendOf(screen.getByRole("figure", { name: "AAPL price" })).map(([name]) => name)).toEqual([
+    "Price",
+    "A buy",
+    "Average paid",
+  ]);
+  cleanup();
+
+  // Trades as dots, in two groups.
+  render(
+    <TradeDots
+      title="Each trade"
+      dots={tradesSample.trades.map((trade) => ({
+        label: trade.symbol ?? trade.name,
+        group: trade.account.type === "brokerage" ? "Brokerage" : "Retirement",
+        days: trade.days_held,
+        percent: trade.return ?? 0,
+        paid: trade.paid?.minor ?? 0,
+        details: [],
+      }))}
+      groups={[
+        { name: "Brokerage", color: "category-2" },
+        { name: "Retirement", color: "category-1" },
+      ]}
+      formatPercent={percent}
+    />,
+  );
+  expect(legendOf(screen.getByRole("figure", { name: "Each trade" }))).toEqual([
+    ["Brokerage", "category-2"],
+    ["Retirement", "category-1"],
+  ]);
+  cleanup();
+
+  // The change in value names every part in words on its one line.
+  render(
+    <ValueBreakdown
+      title="Change in value"
+      parts={[
+        { label: "Value, Dec 24", minor: 19465000, color: "mark-muted" },
+        { label: "Put in", minor: 2600000, color: "category-7" },
+      ]}
+      end={{ label: "Now", minor: 22065000 }}
+      formatValue={formats.formatValue}
+    />,
+  );
+  expect(screen.getByRole("figure", { name: "Change in value" }).textContent).toBe(
+    "Value, Dec 24$194,650.00+Put in$26,000.00=Now$220,650.00",
+  );
+});
+
+test("names at the ends of lines are spread so they do not overlap", () => {
+  // Two lines ending 4 pixels apart are written 13 apart; one far away stays where it is.
+  expect(spread([100, 104, 200], 13)).toEqual([100, 113, 200]);
+  expect(spread([50, 40, 45], 13)).toEqual([66, 40, 53]);
 });
 
 test("the value axis is labelled in round numbers that cover the figures", () => {

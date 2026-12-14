@@ -11,8 +11,13 @@ import {
   categoryChoices,
   connections,
   connectionsWaiting,
+  holdingOpened,
   holdings,
+  holdingsView,
   income,
+  performance,
+  taxRates,
+  tradesSample,
   overviewMtd,
   recurring,
   toSortPage,
@@ -24,6 +29,13 @@ import {
   addGroup,
   changeGroup,
   getByCategory,
+  getHolding,
+  getInvestmentHoldings,
+  getPerformance,
+  getTaxRates,
+  getTrades,
+  setInvestmentType,
+  setTaxRates,
   getCalendar,
   getCategories,
   getIncome,
@@ -330,4 +342,49 @@ test("a name already used is refused in the engine's own words", async () => {
   expect(refusal).toBeInstanceOf(Refusal);
   expect((refusal as Refusal).code).toBe(409);
   expect((refusal as Refusal).message).toBe("There is already a group called Food.");
+});
+
+test("the investment requests go to the addresses of docs/local-api.md and give back what the engine sent", async () => {
+  answers.push(
+    { status: 200, body: holdingsView },
+    { status: 200, body: holdingsView },
+    { status: 200, body: holdingOpened },
+    { status: 200, body: performance },
+    { status: 200, body: performance },
+    { status: 200, body: tradesSample },
+    { status: 200, body: tradesSample },
+    { status: 204 },
+    { status: 204 },
+    { status: 200, body: taxRates },
+    { status: 200, body: { ...taxRates, long_term: "20" } },
+    { status: 200, body: taxRates },
+  );
+
+  expect(await getInvestmentHoldings()).toEqual(holdingsView);
+  await getInvestmentHoldings("brokerage", "account");
+  expect(await getHolding(2, "retirement")).toEqual(holdingOpened);
+  expect(await getPerformance()).toEqual(performance);
+  await getPerformance("YTD", "9");
+  expect(await getTrades()).toEqual(tradesSample);
+  await getTrades("brokerage", "long", "2025");
+  expect(await setInvestmentType(5, "retirement")).toBeUndefined();
+  expect(await setInvestmentType(5, null)).toBeUndefined();
+  expect(await getTaxRates()).toEqual(taxRates);
+  expect((await setTaxRates({ income: "22", long_term: "20", state: "5" })).long_term).toBe("20");
+  expect(await setTaxRates("defaults")).toEqual(taxRates);
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/investments/holdings?accounts=all&by=holding", body: undefined },
+    { method: "GET", path: "/api/investments/holdings?accounts=brokerage&by=account", body: undefined },
+    { method: "GET", path: "/api/investments/holdings/2?accounts=retirement", body: undefined },
+    { method: "GET", path: "/api/investments/performance?period=2Y&accounts=all", body: undefined },
+    { method: "GET", path: "/api/investments/performance?period=YTD&accounts=9", body: undefined },
+    { method: "GET", path: "/api/investments/trades?accounts=all&term=any&sold=last-2-years", body: undefined },
+    { method: "GET", path: "/api/investments/trades?accounts=brokerage&term=long&sold=2025", body: undefined },
+    { method: "PUT", path: "/api/accounts/5/investment-type", body: { type: "retirement" } },
+    { method: "PUT", path: "/api/accounts/5/investment-type", body: { type: null } },
+    { method: "GET", path: "/api/settings/tax-rates", body: undefined },
+    { method: "PUT", path: "/api/settings/tax-rates", body: { income: "22", long_term: "20", state: "5" } },
+    { method: "PUT", path: "/api/settings/tax-rates", body: { defaults: true } },
+  ]);
 });

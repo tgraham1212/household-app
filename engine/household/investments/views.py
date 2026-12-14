@@ -96,7 +96,7 @@ def _read(profile: OpenProfile, today: date) -> _Held:
         book = prices_calc.load(connection)
         rows = hh.load(connection)
         found = connection.execute(
-            "SELECT accounts.id, accounts.name, accounts.reported_subtype,"
+            "SELECT accounts.id, accounts.name, accounts.mask, accounts.reported_subtype,"
             " accounts.investment_type,"
             " COALESCE(connections.institution, accounts.institution) AS institution"
             " FROM accounts LEFT JOIN connections ON connections.id = accounts.connection_id"
@@ -116,6 +116,7 @@ def _read(profile: OpenProfile, today: date) -> _Held:
         accounts[row["id"]] = {
             "id": row["id"],
             "name": row["name"],
+            "mask": row["mask"],
             "institution": row["institution"],
             "type": investment_accounts.type_of(row["reported_subtype"], row["investment_type"]),
         }
@@ -573,9 +574,11 @@ def _group(name: str, trades: list[lots_calc.Trade]) -> dict:
     return {
         "name": name,
         "count": len(trades),
+        "with_gain": sum(1 for t in trades if t.gain is not None and t.gain > 0),
         "gain": _money(gain),
         "left_out": left_out,
         "average_return": _percent(_average(ratios)),
+        "average_days": round(sum(t.days_held for t in trades) / len(trades)) if trades else None,
     }
 
 

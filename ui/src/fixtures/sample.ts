@@ -5,7 +5,23 @@
 
 import type {
   Account,
+  AccountChoice,
   AccountName,
+  Holding,
+  HoldingRow,
+  Holdings,
+  HoldingsBy,
+  InvestmentAccount,
+  InvestmentType,
+  Lot,
+  Performance,
+  SoldChoice,
+  TaxRates,
+  Term,
+  TermChoice,
+  Trade,
+  TradeGroup,
+  Trades,
   Connection,
   Connections,
   HoldingsAccount,
@@ -142,6 +158,8 @@ const account = (
   institution,
   mask,
   reported: kind.replace("_", " "),
+  investment_type: kind !== "investment" ? null : name === "Brokerage" ? "brokerage" : "retirement",
+  investment_type_set_by_owner: false,
   balance: balance === null ? null : usd(balance),
   available: available === null ? null : usd(available),
   limit: null,
@@ -854,3 +872,487 @@ export const noHistory: {
     history_begins_on: null,
   },
 };
+
+// -- investments (invented; docs/investments.md) --------------------------------
+
+const investmentAccount = (id: number, name: string, mask: string, type: InvestmentType): InvestmentAccount => ({
+  id,
+  name,
+  mask,
+  institution: "Northfield Investments",
+  type,
+});
+
+/** The three investment accounts, in the order of the by-account table: Retirement first. */
+export const rollover = investmentAccount(6, "Rollover IRA", "8842", "retirement");
+export const roth = investmentAccount(9, "Roth IRA", "2210", "retirement");
+export const brokerage = investmentAccount(5, "Brokerage", "3306", "brokerage");
+export const investmentAccounts = [rollover, roth, brokerage];
+
+interface Invented {
+  id: number;
+  symbol: string;
+  name: string;
+  price: string;
+  /** Shares in each account. */
+  shares: [InvestmentAccount, number][];
+  /** Paid and today's change, in cents, across every account. */
+  paid: number;
+  change: number;
+}
+
+// Six holdings worth $262,140.00, $141,472.80 of it NFTSX, on $214,600.00 paid (requirement 12.30).
+const INVENTED: Invented[] = [
+  { id: 1, symbol: "NFTSX", name: "Northfield Total Stock Index", price: "168.42", shares: [[rollover, 300], [roth, 140], [brokerage, 400]], paid: 10800000, change: 88200 },
+  { id: 2, symbol: "AAPL", name: "Apple", price: "231.5", shares: [[rollover, 30], [brokerage, 120]], paid: 2430000, change: 22500 },
+  { id: 3, symbol: "NFBND", name: "Northfield Bond Index", price: "10.86", shares: [[rollover, 2800]], paid: 3192000, change: -2800 },
+  { id: 4, symbol: "MSFT", name: "Microsoft", price: "452.1", shares: [[roth, 25], [brokerage, 30]], paid: 1815000, change: 11550 },
+  { id: 5, symbol: "NFINX", name: "Northfield International Index", price: "61.7", shares: [[roth, 179], [brokerage, 200]], paid: 2633000, change: 3790 },
+  { id: 6, symbol: "COST", name: "Costco", price: "910.55", shares: [[brokerage, 8]], paid: 590000, change: -1200 },
+];
+
+const cents = (price: string, shares: number) => Math.round(Number(price) * 100 * shares);
+const tenth = (value: number) => Math.round(value * 10) / 10 + 0; // + 0 turns -0 into 0
+
+/** A holding's row across some accounts; paid and change are shared out by shares. */
+function holdingRow(invented: Invented, among: InvestmentAccount[]): HoldingRow | null {
+  const own = invented.shares.filter(([account]) => among.includes(account));
+  const shares = own.reduce((sum, [, count]) => sum + count, 0);
+  if (shares === 0) return null;
+  const allShares = invented.shares.reduce((sum, [, count]) => sum + count, 0);
+  const value = own.reduce((sum, [, count]) => sum + cents(invented.price, count), 0);
+  const paid = Math.round((invented.paid * shares) / allShares);
+  return {
+    security_id: invented.id,
+    symbol: invented.symbol,
+    name: invented.name,
+    shares: String(shares),
+    price: invented.price,
+    value: usd(value),
+    paid: usd(paid),
+    gain: usd(value - paid),
+    gain_ratio: tenth(((value - paid) * 100) / paid),
+    lots_without_cost: 0,
+    change: usd(Math.round((invented.change * shares) / allShares)),
+    accounts: own.map(([account]) => account),
+  };
+}
+
+function holdingRows(among: InvestmentAccount[]): HoldingRow[] {
+  return INVENTED.map((invented) => holdingRow(invented, among))
+    .filter((row): row is HoldingRow => row !== null)
+    .sort((a, b) => b.value!.minor - a.value!.minor);
+}
+
+/** The figures across the top, worked out from the rows as the engine does. */
+function holdingFigures(rows: HoldingRow[], cash: number): Holdings["figures"] {
+  const value = rows.reduce((sum, row) => sum + row.value!.minor, 0) + cash;
+  const paid = rows.reduce((sum, row) => sum + row.paid!.minor, 0);
+  const gain = rows.reduce((sum, row) => sum + row.gain!.minor, 0);
+  const largest = rows[0];
+  return {
+    value: usd(value),
+    paid: usd(paid),
+    gain: usd(gain),
+    gain_ratio: tenth((gain * 100) / paid),
+    lots_without_cost: 0,
+    change: usd(rows.reduce((sum, row) => sum + row.change!.minor, 0)),
+    largest: largest ? { symbol: largest.symbol, name: largest.name, share: tenth((largest.value!.minor * 100) / value) } : null,
+    cash: usd(cash),
+  };
+}
+
+/** Holdings across the accounts of a choice, by holding or by account. */
+export function investmentHoldings(choice: AccountChoice = "all", by: HoldingsBy = "holding", cash = 0): Holdings {
+  const among = investmentAccounts.filter((account) => choice === "all" || account.type === choice);
+  const rows = holdingRows(among);
+  return {
+    as_of: TODAY,
+    accounts: choice,
+    by,
+    figures: holdingFigures(rows, cash),
+    rows,
+    groups:
+      by === "account"
+        ? among.map((account) => {
+            const own = holdingRows([account]);
+            const total = own.reduce((sum, row) => sum + row.value!.minor, 0);
+            return { account, rows: own, cash: usd(0), total: usd(total) };
+          })
+        : [],
+  };
+}
+
+export const holdingsView: Holdings = investmentHoldings();
+
+/** Weekdays from `first` to `last`, as YYYY-MM-DD. */
+function weekdays(first: string, last: string): string[] {
+  const days: string[] = [];
+  for (let at = new Date(`${first}T12:00:00Z`); at <= new Date(`${last}T12:00:00Z`); at.setUTCDate(at.getUTCDate() + 1)) {
+    if (at.getUTCDay() !== 0 && at.getUTCDay() !== 6) days.push(at.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+// Apple's closes over 24 months: straight lines between these days, with a small ripple.
+const AAPL_PATH: [string, number][] = [
+  ["2024-12-13", 196],
+  ["2025-02-18", 188.2],
+  ["2025-04-04", 147.47],
+  ["2025-07-01", 176],
+  ["2026-01-02", 201],
+  ["2026-06-01", 205],
+  ["2026-09-09", 215.4],
+  ["2026-12-11", 231.5],
+];
+
+function closeOn(day: string, step: number): string {
+  const after = AAPL_PATH.findIndex(([on]) => on >= day);
+  if (AAPL_PATH[after][0] === day) return AAPL_PATH[after][1].toFixed(2);
+  const [fromDay, from] = AAPL_PATH[after - 1];
+  const [toDay, to] = AAPL_PATH[after];
+  const span = Date.parse(toDay) - Date.parse(fromDay);
+  const share = (Date.parse(day) - Date.parse(fromDay)) / span;
+  return (from + (to - from) * share + 2.5 * Math.sin(step / 6)).toFixed(2);
+}
+
+const lot = (
+  opened: string,
+  shares: number,
+  cost: number,
+  price: string,
+  term: Term,
+  before = false,
+): Lot => {
+  const value = cents(price, shares);
+  return {
+    opened,
+    before,
+    shares: String(shares),
+    cost: usd(cost),
+    value: usd(value),
+    gain: usd(value - cost),
+    term,
+    long_term_from: before || term === "no tax" ? null : `${Number(opened.slice(0, 4)) + 1}${opened.slice(4, 8)}${String(Number(opened.slice(8)) + 1).padStart(2, "0")}`,
+  };
+};
+
+/** Apple opened: held in Brokerage and the Rollover IRA (requirement 12.31). */
+export const holdingOpened: Holding = {
+  ...holdingRow(INVENTED[1], investmentAccounts)!,
+  average_paid: "162",
+  gain_by_term: { short: usd(32200), long: usd(758200), "no tax": usd(252100) },
+  prices: weekdays("2024-12-13", "2026-12-11").map((on, step) => ({ on, close: closeOn(on, step) })),
+  buys: [
+    { on: "2025-02-18", price: "188.2", shares: "40", account_id: brokerage.id },
+    { on: "2025-04-04", price: "147.4667", shares: "30", account_id: rollover.id },
+    { on: "2026-09-09", price: "215.4", shares: "20", account_id: brokerage.id },
+  ],
+  groups: [
+    {
+      account: brokerage,
+      lots: [
+        lot("2024-12-16", 60, 804000, "231.5", "long", true),
+        lot("2025-02-18", 40, 752800, "231.5", "long"),
+        lot("2026-09-09", 20, 430800, "231.5", "short"),
+      ],
+    },
+    { account: rollover, lots: [lot("2025-04-04", 30, 442400, "231.5", "no tax")] },
+  ],
+};
+
+// -- Performance ------------------------------------------------------------------
+
+/** Every other weekday's date over 2 years, for the chart. */
+const chartDays = weekdays("2024-12-13", "2026-12-11").filter((_, step) => step % 2 === 0);
+
+/** A return path from 0 to `end` percent, with a dip in spring 2025. */
+function path(end: number, dip: number): number[] {
+  const last = chartDays.length - 1;
+  return chartDays.map((_, step) => {
+    const along = step / last;
+    const fall = -dip * Math.exp(-(((along - 0.17) / 0.06) ** 2));
+    const ripple = step === 0 || step === last ? 0 : 1.2 * Math.sin(step / 5);
+    return tenth(end * along + fall + ripple);
+  });
+}
+
+function values(start: number, end: number, returns: number[]): number[] {
+  const last = returns.length - 1;
+  return returns.map((r, step) =>
+    step === last ? end : Math.round((start + ((end - start) * step) / last) * (1 + (r - (r * step) / last) / 400)),
+  );
+}
+
+const ROLLOVER_RETURNS = path(14.9, 7);
+const ROTH_RETURNS = path(25.9, 11);
+const BROKERAGE_RETURNS = path(21.5, 10);
+
+const accountRow = (
+  account: InvestmentAccount,
+  value: number,
+  then: number,
+  putIn: number,
+  return1y: number,
+  return2y: number,
+  against: number,
+  share: number,
+) => ({
+  account,
+  value: usd(value),
+  value_two_years_ago: usd(then),
+  put_in: usd(putIn),
+  gain: usd(value - then - putIn),
+  return_1y: return1y,
+  return_2y: return2y,
+  against,
+  share,
+});
+
+/** Two years of all three accounts (requirements 12.33 to 12.36). */
+export const performance: Performance = {
+  period: "2Y",
+  periods: ["3M", "6M", "YTD", "1Y", "2Y"],
+  accounts: "all",
+  choices: [
+    { value: "all", label: "All investment accounts" },
+    { value: "retirement", label: "Retirement" },
+    { value: "brokerage", label: "Brokerage" },
+    ...investmentAccounts.map((account) => ({ value: String(account.id), label: account.name })),
+  ],
+  start: "2024-12-13",
+  end: TODAY,
+  since: null,
+  figures: {
+    value: usd(26222459),
+    gain: usd(4157459),
+    put_in: usd(2600000),
+    return: 19.8,
+    return_1y: 12.6,
+    market: 23.4,
+    against: -3.6,
+    dividends: usd(735700),
+  },
+  chart: {
+    days: chartDays,
+    lines: [
+      { account: rollover, returns: ROLLOVER_RETURNS, values: values(6400000, 8830615, ROLLOVER_RETURNS) },
+      { account: roth, returns: ROTH_RETURNS, values: values(2465000, 3100000, ROTH_RETURNS) },
+      { account: brokerage, returns: BROKERAGE_RETURNS, values: values(10600000, 14291844, BROKERAGE_RETURNS) },
+    ],
+    market: path(23.4, 10),
+  },
+  breakdown: {
+    start: usd(19465000),
+    put_in: usd(2600000),
+    dividends: usd(735700),
+    price_changes: usd(3421759),
+    end: usd(26222459),
+  },
+  by_account: {
+    groups: [
+      {
+        type: "retirement",
+        accounts: [
+          accountRow(rollover, 8830615, 6400000, 1400000, 9.5, 14.9, -8.5, 33.7),
+          accountRow(roth, 3100000, 2465000, 0, 16.5, 25.9, 2.5, 11.8),
+        ],
+      },
+      { type: "brokerage", accounts: [accountRow(brokerage, 14291844, 10600000, 1200000, 13.6, 21.5, -1.9, 54.5)] },
+    ],
+    market: { return_1y: 14.9, return_2y: 23.4 },
+    total: {
+      value: usd(26222459),
+      value_two_years_ago: usd(19465000),
+      put_in: usd(2600000),
+      gain: usd(4157459),
+      return_1y: 12.6,
+      return_2y: 19.8,
+      against: -3.6,
+      share: 100,
+    },
+  },
+  checks: [],
+};
+
+// -- Settings › Assumptions ---------------------------------------------------------
+
+export const taxRates: TaxRates = {
+  income: "22",
+  long_term: "15",
+  state: "5",
+  defaults: { income: "22", long_term: "15", state: "5" },
+};
+
+// -- Trades -----------------------------------------------------------------------
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
+const trade = (
+  symbol: string,
+  name: string,
+  account: InvestmentAccount,
+  bought: string,
+  sold: string,
+  shares: number,
+  paid: number,
+  soldFor: number,
+): Trade => {
+  const days = daysBetween(bought, sold);
+  return {
+    symbol,
+    name,
+    account,
+    bought,
+    before: false,
+    sold,
+    days_held: days,
+    shares: String(shares),
+    paid: usd(paid),
+    sold_for: usd(soldFor),
+    gain: usd(soldFor - paid),
+    return: tenth(((soldFor - paid) * 100) / paid),
+    term: account.type === "retirement" ? "no tax" : days > 365 ? "long" : "short",
+  };
+};
+
+/** 14 trades over 2 years, 9 with a gain; the AAPL sale of 20 Nov 2026 used 2 lots. Newest first. */
+const TRADES: Trade[] = [
+  trade("AAPL", "Apple", brokerage, "2025-01-10", "2026-11-20", 10, 192000, 229000),
+  trade("AAPL", "Apple", brokerage, "2026-03-02", "2026-11-20", 5, 102500, 114500),
+  trade("NFSCV", "Northfield Small Cap Value", brokerage, "2025-03-14", "2026-10-22", 20, 142400, 172200),
+  trade("META", "Meta Platforms", roth, "2025-02-11", "2026-08-20", 5, 295000, 351000),
+  trade("AMZN", "Amazon", rollover, "2025-04-22", "2026-06-03", 25, 430000, 536500),
+  trade("T", "AT&T", brokerage, "2025-12-01", "2026-05-12", 100, 260000, 241000),
+  trade("BA", "Boeing", rollover, "2025-10-15", "2026-04-01", 10, 205000, 182500),
+  trade("NVDA", "Nvidia", brokerage, "2025-08-05", "2026-02-02", 30, 294300, 394200),
+  trade("DIS", "Disney", brokerage, "2025-07-02", "2026-01-14", 30, 355200, 312300),
+  trade("KO", "Coca-Cola", brokerage, "2024-12-20", "2026-01-08", 60, 366600, 422400),
+  trade("NKE", "Nike", rollover, "2025-03-03", "2025-12-01", 20, 190000, 151000),
+  trade("INTC", "Intel", brokerage, "2025-01-10", "2025-11-18", 100, 312000, 248000),
+  trade("XOM", "Exxon Mobil", roth, "2025-03-03", "2025-09-30", 20, 217000, 231800),
+  trade("PYPL", "PayPal", brokerage, "2025-05-06", "2025-07-09", 40, 265200, 291600),
+];
+
+const average = (numbers: number[]) =>
+  numbers.length === 0 ? null : numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
+const gainOf = (trades: Trade[]) => trades.reduce((sum, t) => sum + t.gain!.minor, 0);
+
+function tradeGroup(name: string, trades: Trade[]): TradeGroup {
+  const days = average(trades.map((t) => t.days_held));
+  const returns = average(trades.map((t) => t.return!));
+  return {
+    name,
+    count: trades.length,
+    with_gain: trades.filter((t) => t.gain!.minor > 0).length,
+    gain: usd(gainOf(trades)),
+    left_out: 0,
+    average_return: returns === null ? null : tenth(returns),
+    average_days: days === null ? null : Math.round(days),
+  };
+}
+
+const counted = (t: Trade) => (t.term === "long" ? "long" : "short");
+
+/** The trades a choice of filters covers, with the figures, groups and total worked out from them. */
+export function tradesView(choice: AccountChoice = "all", term: TermChoice = "any", sold: SoldChoice = "last-2-years"): Trades {
+  const shown = TRADES.filter(
+    (t) =>
+      (choice === "all" || t.account.type === choice) &&
+      (term === "any" || counted(t) === term) &&
+      (sold === "last-2-years" || t.sold.startsWith(sold)),
+  );
+  const gainers = shown.filter((t) => t.gain!.minor > 0);
+  const losers = shown.filter((t) => t.gain!.minor <= 0);
+  const taxed = shown.filter((t) => t.account.type === "brokerage");
+  const averageGain = average(gainers.map((t) => t.return!));
+  const averageLoss = average(losers.map((t) => t.return!));
+  const days = average(shown.map((t) => t.days_held));
+  return {
+    accounts: choice,
+    term,
+    sold,
+    years: [2026, 2025],
+    figures: {
+      gain: usd(gainOf(shown)),
+      count: shown.length,
+      sales: new Set(shown.map((t) => `${t.account.id} ${t.symbol} ${t.sold}`)).size,
+      with_gain: gainers.length,
+      share_with_gain: shown.length ? tenth((gainers.length * 100) / shown.length) : null,
+      average_gain: averageGain === null ? null : tenth(averageGain),
+      average_loss: averageLoss === null ? null : tenth(averageLoss),
+      average_days: days === null ? null : Math.round(days),
+      taxable_long: usd(gainOf(taxed.filter((t) => counted(t) === "long"))),
+      taxable_short: usd(gainOf(taxed.filter((t) => counted(t) === "short"))),
+      left_out: 0,
+    },
+    trades: shown,
+    total: {
+      paid: usd(shown.reduce((sum, t) => sum + t.paid!.minor, 0)),
+      sold_for: usd(shown.reduce((sum, t) => sum + t.sold_for.minor, 0)),
+      gain: usd(gainOf(shown)),
+    },
+    groups: [
+      tradeGroup("Short term", shown.filter((t) => counted(t) === "short")),
+      tradeGroup("Long term", shown.filter((t) => counted(t) === "long")),
+      tradeGroup("Brokerage", taxed),
+      tradeGroup("Retirement", shown.filter((t) => t.account.type === "retirement")),
+    ],
+    // 2026: a net gain, taxed at 27% short and 20% long; 2025: a net loss against income, tax saved.
+    taxes: [
+      {
+        year: 2026,
+        short_gain: usd(103800),
+        long_gain: usd(144800),
+        carried_in: usd(0),
+        taxed_short: usd(103800),
+        taxed_long: usd(144800),
+        tax: usd(56986),
+        off_income: usd(0),
+        saved: usd(0),
+        carried_out: usd(0),
+        left_out: 0,
+      },
+      {
+        year: 2025,
+        short_gain: usd(-37600),
+        long_gain: usd(0),
+        carried_in: usd(0),
+        taxed_short: usd(0),
+        taxed_long: usd(0),
+        tax: usd(0),
+        off_income: usd(37600),
+        saved: usd(10152),
+        carried_out: usd(0),
+        left_out: 0,
+      },
+    ],
+    soon: [
+      {
+        symbol: "NFINX",
+        account: brokerage,
+        bought: "2026-01-20",
+        shares: "60",
+        long_term_from: "2027-01-21",
+        days: 39,
+        gain: usd(18000),
+        tax_now: usd(4860),
+        tax_then: usd(3600),
+      },
+      {
+        symbol: "MSFT",
+        account: brokerage,
+        bought: "2026-02-03",
+        shares: "10",
+        long_term_from: "2027-02-04",
+        days: 53,
+        gain: usd(42100),
+        tax_now: usd(11367),
+        tax_then: usd(8420),
+      },
+    ],
+    rates: taxRates,
+  };
+}
+
+export const tradesSample: Trades = tradesView();

@@ -22,3 +22,20 @@ test("pairs each label with its figure and note", () => {
   expect(terms).toEqual(["Spent", "Income"]);
   expect(details).toEqual(["$2,140usual $3,900", "$4,800"]);
 });
+
+test("can keep every figure on one line", () => {
+  const { container } = render(
+    <FigureRow
+      noWrap
+      figures={[
+        { label: "Gain from trades", value: "+$2,598", note: "14 trades" },
+        { label: "Sold with a gain", value: "9 of 14", note: "64%" },
+        { label: "Average held", value: "10 mo" },
+      ]}
+    />,
+  );
+
+  const row = container.querySelector("dl") as HTMLElement;
+  expect(row.dataset.layout).toBe("no-wrap");
+  expect(row.style.getPropertyValue("--figures")).toBe("3");
+});

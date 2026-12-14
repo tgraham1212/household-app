@@ -155,6 +155,10 @@ export interface AccountName {
 
 /** An account with its latest balance. A figure the institution did not give is null. */
 export interface Account extends AccountName {
+  /** An investment account's type, from its subtype or as the owner set it; null for others. */
+  investment_type: InvestmentType | null;
+  /** The owner chose the investment type, so a refresh leaves it alone. */
+  investment_type_set_by_owner: boolean;
   balance: Amount | null;
   available: Amount | null;
   limit: Amount | null;
@@ -253,6 +257,282 @@ export function listTransactions(accountId: number | null, page = 1, show: Show 
 
 export function listHoldings(): Promise<HoldingsAccount[]> {
   return request<{ accounts: HoldingsAccount[] }>("holdings").then((body) => body.accounts);
+}
+
+// -- investments (docs/investments.md) -----------------------------------------
+
+/** Retirement gains are not taxed; Brokerage gains are (requirement 12.8). */
+export const INVESTMENT_TYPES = ["retirement", "brokerage"] as const;
+export type InvestmentType = (typeof INVESTMENT_TYPES)[number];
+
+/** Which accounts a view covers: all of them, or one type. */
+export type AccountChoice = "all" | InvestmentType;
+
+/** Set an investment account's type. With null, it follows its subtype again. */
+export function setInvestmentType(accountId: number, type: InvestmentType | null): Promise<void> {
+  return send<void>("PUT", `accounts/${accountId}/investment-type`, { type });
+}
+
+/** An investment account as the investment views name it. */
+export interface InvestmentAccount {
+  id: number;
+  name: string;
+  mask: string | null;
+  institution: string | null;
+  type: InvestmentType;
+}
+
+/** One holding rolled up across the accounts chosen. A figure not known is null. */
+export interface HoldingRow {
+  security_id: number;
+  symbol: string | null;
+  name: string;
+  /** Exact decimal text. */
+  shares: string;
+  /** The latest close, as exact decimal text. */
+  price: string | null;
+  value: Amount | null;
+  /** What the lots with a known cost were paid. */
+  paid: Amount | null;
+  gain: Amount | null;
+  /** The gain as a percentage of what was paid, to 0.1. */
+  gain_ratio: number | null;
+  /** Lots left out of paid and gain because their cost is not known. */
+  lots_without_cost: number;
+  /** The change in value since the previous close. */
+  change: Amount | null;
+  accounts: InvestmentAccount[];
+}
+
+export interface Holdings {
+  as_of: string;
+  accounts: AccountChoice;
+  by: HoldingsBy;
+  figures: {
+    value: Amount;
+    paid: Amount | null;
+    gain: Amount | null;
+    gain_ratio: number | null;
+    lots_without_cost: number;
+    change: Amount | null;
+    /** The largest holding and its share of the value, in percent. */
+    largest: { symbol: string | null; name: string; share: number | null } | null;
+    cash: Amount;
+  };
+  /** Largest first. */
+  rows: HoldingRow[];
+  /** With `by` "account": each account with its own holdings and total. */
+  groups: { account: InvestmentAccount; rows: HoldingRow[]; cash: Amount; total: Amount }[];
+}
+
+export type HoldingsBy = "holding" | "account";
+
+export type Term = "short" | "long" | "no tax";
+
+export interface Lot {
+  /** The day bought; for a "before" lot, the day its account's history begins. */
+  opened: string;
+  before: boolean;
+  shares: string;
+  /** What the lot was paid in all, when known. */
+  cost: Amount | null;
+  value: Amount | null;
+  gain: Amount | null;
+  /** Its term if sold today. */
+  term: Term;
+  /** The day it becomes long term, for a Brokerage lot bought in the history. */
+  long_term_from: string | null;
+}
+
+/** One holding opened (requirement 12.31). */
+export interface Holding extends HoldingRow {
+  /** The average price paid per share, as exact decimal text. */
+  average_paid: string | null;
+  gain_by_term: Record<Term, Amount>;
+  /** 24 months of closes, oldest first. */
+  prices: { on: string; close: string }[];
+  buys: { on: string; price: string | null; shares: string; account_id: number }[];
+  groups: { account: InvestmentAccount; lots: Lot[] }[];
+}
+
+export function getInvestmentHoldings(accounts: AccountChoice = "all", by: HoldingsBy = "holding"): Promise<Holdings> {
+  return request<Holdings>(`investments/holdings?accounts=${accounts}&by=${by}`);
+}
+
+export function getHolding(securityId: number, accounts: AccountChoice = "all"): Promise<Holding> {
+  return request<Holding>(`investments/holdings/${securityId}?accounts=${accounts}`);
+}
+
+export const INVESTMENT_PERIODS = ["3M", "6M", "YTD", "1Y", "2Y"] as const;
+export type InvestmentPeriod = (typeof INVESTMENT_PERIODS)[number];
+
+/** One account's row of the by-account table. */
+export interface AccountPerformance {
+  value: Amount | null;
+  value_two_years_ago: Amount | null;
+  put_in: Amount | null;
+  gain: Amount | null;
+  return_1y: number | null;
+  return_2y: number | null;
+  /** The 2-year return less the S&P 500's, in percentage points. */
+  against: number | null;
+  /** Its share of the value of all accounts, in percent. */
+  share: number | null;
+}
+
+/** The accounts named by the check of the rebuilt value against the balances (12.18). */
+export type PerformanceCheck =
+  | { account: InvestmentAccount; day: string; rebuilt: Amount; balance: Amount }
+  | { account: InvestmentAccount; unlisted: number };
+
+export interface Performance {
+  period: InvestmentPeriod;
+  periods: InvestmentPeriod[];
+  /** "all", "retirement", "brokerage" or an account's id. */
+  accounts: string;
+  choices: { value: string; label: string }[];
+  start: string;
+  end: string;
+  /** The first day measured, when later than the start. */
+  since: string | null;
+  figures: {
+    value: Amount | null;
+    gain: Amount | null;
+    put_in: Amount | null;
+    return: number | null;
+    return_1y: number | null;
+    market: number | null;
+    against: number | null;
+    dividends: Amount | null;
+  };
+  chart: {
+    days: string[];
+    /** Each account's return since the start in percent, and its value in minor units, a day each. */
+    lines: { account: InvestmentAccount; returns: (number | null)[]; values: (number | null)[] }[];
+    /** The S&P 500's return since the start, a day each. */
+    market: (number | null)[];
+  };
+  breakdown: { start: Amount; put_in: Amount; dividends: Amount; price_changes: Amount; end: Amount } | null;
+  by_account: {
+    groups: { type: InvestmentType; accounts: (AccountPerformance & { account: InvestmentAccount })[] }[];
+    market: { return_1y: number | null; return_2y: number | null };
+    total: AccountPerformance;
+  };
+  checks: PerformanceCheck[];
+}
+
+export function getPerformance(period: InvestmentPeriod = "2Y", accounts = "all"): Promise<Performance> {
+  return request<Performance>(`investments/performance?period=${period}&accounts=${accounts}`);
+}
+
+export type TermChoice = "any" | "long" | "short";
+/** "last-2-years" or a year such as "2026". */
+export type SoldChoice = string;
+
+export interface Trade {
+  symbol: string | null;
+  name: string;
+  account: InvestmentAccount;
+  bought: string;
+  /** Sold from a "before" lot, so bought on or before `bought`. */
+  before: boolean;
+  sold: string;
+  days_held: number;
+  shares: string;
+  paid: Amount | null;
+  sold_for: Amount;
+  gain: Amount | null;
+  return: number | null;
+  term: Term | "unknown";
+}
+
+export interface TradeGroup {
+  name: string;
+  count: number;
+  with_gain: number;
+  gain: Amount;
+  left_out: number;
+  average_return: number | null;
+  average_days: number | null;
+}
+
+export interface YearTax {
+  year: number;
+  short_gain: Amount;
+  long_gain: Amount;
+  carried_in: Amount;
+  taxed_short: Amount;
+  taxed_long: Amount;
+  tax: Amount;
+  off_income: Amount;
+  saved: Amount;
+  carried_out: Amount;
+  left_out: number;
+}
+
+export interface SoonLot {
+  symbol: string | null;
+  account: InvestmentAccount;
+  bought: string;
+  shares: string;
+  long_term_from: string;
+  days: number;
+  gain: Amount;
+  tax_now: Amount;
+  tax_then: Amount;
+}
+
+export interface Trades {
+  accounts: AccountChoice;
+  term: TermChoice;
+  sold: SoldChoice;
+  /** The years with a sale, newest first. */
+  years: number[];
+  figures: {
+    gain: Amount;
+    count: number;
+    sales: number;
+    with_gain: number;
+    share_with_gain: number | null;
+    average_gain: number | null;
+    average_loss: number | null;
+    average_days: number | null;
+    taxable_long: Amount;
+    taxable_short: Amount;
+    /** Trades left out of the gain because their cost is not known. */
+    left_out: number;
+  };
+  /** Newest first. */
+  trades: Trade[];
+  total: { paid: Amount; sold_for: Amount; gain: Amount };
+  groups: TradeGroup[];
+  /** Brokerage only, whatever the filters; newest year first. */
+  taxes: YearTax[];
+  soon: SoonLot[];
+  rates: TaxRates;
+}
+
+export function getTrades(accounts: AccountChoice = "all", term: TermChoice = "any", sold: SoldChoice = "last-2-years"): Promise<Trades> {
+  return request<Trades>(`investments/trades?accounts=${accounts}&term=${term}&sold=${sold}`);
+}
+
+/** The owner's tax rates in percent, as exact decimal text. */
+export interface TaxRates {
+  income: string;
+  long_term: string;
+  state: string;
+  defaults: { income: string; long_term: string; state: string };
+}
+
+export type NewTaxRates = Pick<TaxRates, "income" | "long_term" | "state">;
+
+export function getTaxRates(): Promise<TaxRates> {
+  return request<TaxRates>("settings/tax-rates");
+}
+
+/** Keep new tax rates, or with "defaults" put back 22, 15 and 5. */
+export function setTaxRates(rates: NewTaxRates | "defaults"): Promise<TaxRates> {
+  return send<TaxRates>("PUT", "settings/tax-rates", rates === "defaults" ? { defaults: true } : rates);
 }
 
 // -- connections --------------------------------------------------------------

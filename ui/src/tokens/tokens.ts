@@ -107,6 +107,8 @@ export const pairings = {
     { foreground: "gain", on: ["surface", "surface-band"] },
     { foreground: "loss", on: ["surface", "surface-band"] },
     { foreground: "mark-muted", on: ["surface", "surface-band"] },
+    { foreground: "text", on: ["surface", "surface-band"] }, // a holding's price line
+    { foreground: "text-quiet", on: ["surface", "surface-band"] }, // the S&P 500, dashed, beside the accounts
     { foreground: "diverge-cool", on: ["surface"] },
     { foreground: "diverge-warm", on: ["surface"] },
     ...categoryColors.map((foreground) => ({

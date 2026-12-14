@@ -1,7 +1,7 @@
 // Figures across the top of a screen, separated by hairlines. A figure may
 // carry a small chart beside it and a quiet note beneath.
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import styles from "./FigureRow.module.css";
 
@@ -14,9 +14,22 @@ export interface Figure {
   chart?: ReactNode;
 }
 
-export function FigureRow({ figures }: { figures: readonly Figure[] }) {
+export interface FigureRowProps {
+  figures: readonly Figure[];
+  /**
+   * Keep each figure on one line, side by side; on a narrow window the figures
+   * fall onto two lines rather than wrapping inside a figure.
+   */
+  noWrap?: boolean;
+}
+
+export function FigureRow({ figures, noWrap = false }: FigureRowProps) {
   return (
-    <dl className={styles.row}>
+    <dl
+      className={styles.row}
+      data-layout={noWrap ? "no-wrap" : undefined}
+      style={noWrap ? ({ "--figures": figures.length } as CSSProperties) : undefined}
+    >
       {figures.map(({ label, value, note, chart }) => (
         <div key={label} className={styles.figure}>
           <dt className={styles.label}>{label}</dt>
