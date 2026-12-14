@@ -20,6 +20,16 @@ code = [
     "engine/household/api/session.py",
     ".github/workflows/ci.yml",
     "tools/set_tiingo_key.py",
+    "ui/src/screens/HoldingsScreen.tsx",
+    "ui/src/screens/PerformanceScreen.tsx",
+    "ui/src/screens/TradesScreen.tsx",
+    "ui/src/screens/AssumptionsScreen.tsx",
+    "ui/src/screens/investmentParts.tsx",
+    "ui/src/charts/ReturnChart.tsx",
+    "ui/src/charts/PriceChart.tsx",
+    "ui/src/charts/TradeDots.tsx",
+    "ui/src/charts/ValueBreakdown.tsx",
+    "ui/src/charts/useSize.ts",
 ]
 
 [docs."screen-map.md"]
@@ -127,6 +137,8 @@ code = [
     "ui/src/components/Checkbox.tsx",
     "ui/src/components/Notice.tsx",
     "ui/src/components/KeyGrid.tsx",
+    "ui/src/components/WordChoice.tsx",
+    "ui/src/components/PeriodChoice.tsx",
     "ui/src/screens/SignInScreen.tsx",
     "ui/src/screens/LockedScreen.tsx",
     "ui/src/screens/NewProfileScreen.tsx",

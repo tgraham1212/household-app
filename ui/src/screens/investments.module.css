@@ -1,0 +1,169 @@
+/* What the Holdings, Performance and Trades views share. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+.signed {
+  white-space: nowrap;
+}
+
+.signed[data-direction="gain"] {
+  color: var(--color-gain);
+}
+
+.signed[data-direction="loss"] {
+  color: var(--color-loss);
+}
+
+/* Wide tables scroll in their own box when the window is narrow. */
+.scroll {
+  overflow-x: auto;
+}
+
+/* The views row's controls, side by side. */
+.controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-7);
+}
+
+/* A holding's symbol opens its row: plain text that is still a button. */
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.open:hover {
+  color: var(--color-accent);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-quiet);
+}
+
+/* The opened row: its figures above, the price chart and the lots side by side. */
+.opened > td {
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  background: var(--color-surface-band);
+}
+
+.openedFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 36px;
+  margin: 0 0 var(--space-5);
+}
+
+.openedFacts dt {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.openedFacts dd {
+  margin: 3px 0 0;
+  font-size: var(--text-lg);
+}
+
+.sideBySide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+}
+
+.sideBySide > * {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+/* A group's heading row in a table: an account, or Retirement and Brokerage. */
+.groupRow > th,
+.groupRow > td {
+  font-weight: 600;
+}
+
+/* A row inside a group, set in under the group's name. */
+.inGroup {
+  display: inline-block;
+  padding-left: var(--space-6);
+}
+
+/* A comparison row, such as the S&P 500 under the accounts. */
+.comparison > th,
+.comparison > td {
+  color: var(--color-text-quiet);
+}
+
+/* The Trades view: the chart beside a stack of panels, the chart as tall as the stack. */
+.chartAndStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: stretch;
+}
+
+.chartColumn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chartBox {
+  flex: 1;
+  min-height: 320px;
+}
+
+@media (max-width: 1100px) {
+  .chartAndStack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) 36px;
+  margin: 0 0 var(--space-5);
+}
+
+.estimate dt {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.estimate dd {
+  margin: 3px 0 0;
+  font-size: var(--text-md);
+}
+
+.estimate .big {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+/* The checks of the rebuilt values against the balances, and other notes. */
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}

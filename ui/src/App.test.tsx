@@ -505,12 +505,14 @@ test("each view is reached from the header", async () => {
   await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all"));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
-  expect(await screen.findByRole("heading", { name: "Rollover IRA …8842" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Holdings" })).toBeTruthy();
 
   await openSettings("Connections");
   expect(await screen.findByRole("heading", { name: "Connections" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Account kinds" }));
   expect(await screen.findByRole("heading", { name: "Account kinds" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Assumptions" }));
+  expect(await screen.findByRole("heading", { name: "Tax rates" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Status" }));
   expect(await screen.findByText("0.1.0")).toBeTruthy();
 });

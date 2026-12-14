@@ -468,6 +468,8 @@ export interface YearTax {
   saved: Amount;
   carried_out: Amount;
   left_out: number;
+  /** The Brokerage trades sold that year. */
+  trades: number;
 }
 
 export interface SoonLot {

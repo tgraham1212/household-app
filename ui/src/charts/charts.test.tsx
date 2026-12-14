@@ -21,6 +21,7 @@ import { ColumnsAgainstUsual } from "./ColumnsAgainstUsual";
 import { PriceChart } from "./PriceChart";
 import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
+import { categoryColor } from "../tokens/tokens";
 import { roundTicks } from "./theme";
 import { TradeDots } from "./TradeDots";
 import { TrendChart } from "./TrendChart";
@@ -97,7 +98,7 @@ test("every series is named in words", () => {
       days={performance.chart.days}
       lines={performance.chart.lines.map((line, position) => ({
         name: line.account.name,
-        color: `category-${position + 1}` as const,
+        color: categoryColor(position),
         values: line.returns,
       }))}
       reference={{ name: "S&P 500", values: performance.chart.market }}

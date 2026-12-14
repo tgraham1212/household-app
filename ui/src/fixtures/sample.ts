@@ -1252,7 +1252,8 @@ function tradeGroup(name: string, trades: Trade[]): TradeGroup {
   };
 }
 
-const counted = (t: Trade) => (t.term === "long" ? "long" : "short");
+// The term a trade counts as: a Retirement trade's too, by the time it was held.
+const counted = (t: Trade) => (t.term === "long" || (t.term === "no tax" && t.days_held > 365) ? "long" : "short");
 
 /** The trades a choice of filters covers, with the figures, groups and total worked out from them. */
 export function tradesView(choice: AccountChoice = "all", term: TermChoice = "any", sold: SoldChoice = "last-2-years"): Trades {
@@ -1298,20 +1299,22 @@ export function tradesView(choice: AccountChoice = "all", term: TermChoice = "an
       tradeGroup("Brokerage", taxed),
       tradeGroup("Retirement", shown.filter((t) => t.account.type === "retirement")),
     ],
-    // 2026: a net gain, taxed at 27% short and 20% long; 2025: a net loss against income, tax saved.
+    // The Brokerage trades of each year. 2026: a net gain, taxed at 27% short and 20% long;
+    // 2025: a net loss against income, tax saved at 27%.
     taxes: [
       {
         year: 2026,
-        short_gain: usd(103800),
-        long_gain: usd(144800),
+        short_gain: usd(50000),
+        long_gain: usd(122600),
         carried_in: usd(0),
-        taxed_short: usd(103800),
-        taxed_long: usd(144800),
-        tax: usd(56986),
+        taxed_short: usd(50000),
+        taxed_long: usd(122600),
+        tax: usd(38020),
         off_income: usd(0),
         saved: usd(0),
         carried_out: usd(0),
         left_out: 0,
+        trades: 7,
       },
       {
         year: 2025,
@@ -1325,6 +1328,7 @@ export function tradesView(choice: AccountChoice = "all", term: TermChoice = "an
         saved: usd(10152),
         carried_out: usd(0),
         left_out: 0,
+        trades: 2,
       },
     ],
     soon: [

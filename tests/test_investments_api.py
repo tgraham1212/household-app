@@ -213,6 +213,7 @@ def test_trades(shown):
         ).json()
         assert _minor(sold["figures"]["taxable_short"]) == _minor(year["short_gain"])
         assert _minor(sold["figures"]["taxable_long"]) == _minor(year["long_gain"])
+        assert year["trades"] == sold["figures"]["count"]
     assert [year["year"] for year in answer["taxes"]] == [2026, 2025]
 
     # Long term in Brokerage: only those trades.

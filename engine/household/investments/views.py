@@ -678,6 +678,7 @@ def trades(
                 "saved": _money(year.saved),
                 "carried_out": _money(year.carried_out_short + year.carried_out_long),
                 "left_out": year.left_out,
+                "trades": sum(1 for t in brokerage_trades if t.sold[:4] == str(year.year)),
             }
             for year in reversed(yearly)
         ],
