@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { categories, CURRENCY, latest } from "../fixtures/sample";
@@ -97,6 +97,29 @@ test("only the selected row is marked", () => {
   const current = screen.getAllByRole("row").filter((row) => row.getAttribute("aria-current") === "true");
   expect(current).toHaveLength(1);
   expect(within(current[0]).getByText("Dining")).toBeTruthy();
+});
+
+test("a row clicked anywhere is chosen, and its own button is left to itself", () => {
+  const chosen: string[] = [];
+  const pressed: string[] = [];
+  render(
+    <DataTable
+      caption="Rows"
+      rows={["first", "second"]}
+      rowKey={(row) => row}
+      onRowClick={(row) => chosen.push(row)}
+      columns={[
+        { id: "name", header: "Name", rowHeader: true, cell: (row) => <button onClick={() => pressed.push(row)}>{row}</button> },
+        { id: "note", header: "Note", cell: (row) => `note on ${row}` },
+      ]}
+    />,
+  );
+
+  fireEvent.click(screen.getByText("note on second"));
+  expect(chosen).toEqual(["second"]);
+  fireEvent.click(screen.getByRole("button", { name: "first" }));
+  expect(pressed).toEqual(["first"]);
+  expect(chosen).toEqual(["second"]);
 });
 
 test("can leave its headings undrawn while screen readers still have them", () => {

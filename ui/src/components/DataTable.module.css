@@ -42,6 +42,15 @@
   background: var(--color-surface-band);
 }
 
+/* A row that can be clicked anywhere to choose it. */
+.row[data-choosable] {
+  cursor: pointer;
+}
+
+.row[data-choosable]:hover {
+  background: color-mix(in srgb, var(--color-surface-selected) 60%, var(--color-surface));
+}
+
 .row[aria-current="true"] {
   background: var(--color-surface-selected);
 }

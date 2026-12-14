@@ -109,7 +109,7 @@ export function TransactionsTable({
   markToSort?: boolean;
   /** The chosen transaction, marked as the selected row. */
   chosenId?: number | null;
-  /** Called with a transaction's id when its description is clicked. */
+  /** Called with a transaction's id when its row is clicked, or its description chosen from the keyboard. */
   onChoose?: (transactionId: number) => void;
 }) {
   const named = new Map(accounts?.map((account) => [account.id, accountTitle(account)]));
@@ -125,6 +125,7 @@ export function TransactionsTable({
       rows={transactions}
       rowKey={(row) => String(row.id)}
       selectedKey={chosenId == null ? undefined : String(chosenId)}
+      onRowClick={onChoose ? (row) => onChoose(row.id) : undefined}
       columns={[
         { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
         ...(accounts ? [{ id: "account", header: "Account", cell: (row: Transaction) => named.get(row.account_id) ?? <NotGiven /> }] : []),

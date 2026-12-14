@@ -178,6 +178,10 @@ test("changes a category beside the list", async () => {
   expect(screen.getByRole("heading", { name: "Harbor Grill" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "CORNER MARKET" }));
   expect(onChooseRow).toHaveBeenCalledWith(7);
+  // A click anywhere in the row chooses it too.
+  fireEvent.click(within(screen.getByRole("table")).getByText("Personal supplies"));
+  expect(onChooseRow).toHaveBeenCalledTimes(2);
+  expect(onChooseRow).toHaveBeenLastCalledWith(7);
   rerender(shown(7));
   expect(screen.getByRole("heading", { name: "Corner Market" })).toBeTruthy();
   expect(within(screen.getByRole("table")).getByText("CORNER MARKET").closest("tr")?.getAttribute("aria-current")).toBe("true");

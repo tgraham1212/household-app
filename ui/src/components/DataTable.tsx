@@ -2,7 +2,7 @@
 // rule, banded rows, right-aligned figures, an optional selected row and an
 // optional total row closed by a double rule.
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import styles from "./DataTable.module.css";
 
@@ -27,6 +27,12 @@ export interface DataTableProps<Row> {
   rowKey: (row: Row) => string;
   /** The key of the row to mark as selected. */
   selectedKey?: string;
+  /**
+   * Called when a row is clicked anywhere. The row should still hold a button that does the
+   * same, so it can be reached from the keyboard; a click on any button, link or field in
+   * the row is left to it.
+   */
+  onRowClick?: (row: Row) => void;
   /** The total row: what to show under each column, by column id. */
   total?: Record<string, ReactNode>;
   /**
@@ -42,9 +48,14 @@ export function DataTable<Row>({
   rows,
   rowKey,
   selectedKey,
+  onRowClick,
   total,
   showHeadings = true,
 }: DataTableProps<Row>) {
+  const clicked = (row: Row) => (event: MouseEvent<HTMLTableRowElement>) => {
+    if ((event.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
+    onRowClick?.(row);
+  };
   return (
     <table className={styles.table}>
       <caption className={styles.caption}>{caption}</caption>
@@ -61,7 +72,13 @@ export function DataTable<Row>({
         {rows.map((row) => {
           const key = rowKey(row);
           return (
-            <tr key={key} className={styles.row} aria-current={key === selectedKey ? "true" : undefined}>
+            <tr
+              key={key}
+              className={styles.row}
+              aria-current={key === selectedKey ? "true" : undefined}
+              data-choosable={onRowClick ? "" : undefined}
+              onClick={onRowClick ? clicked(row) : undefined}
+            >
               {columns.map(({ id, align = "left", rowHeader, cell }) =>
                 rowHeader ? (
                   <th key={id} scope="row" className={styles.cell} data-align={align}>
