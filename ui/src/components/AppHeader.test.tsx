@@ -24,31 +24,47 @@ test("says so when no profile is open", () => {
 
 test("marks the current section and the current view", () => {
   render(
-    <AppHeader profile="demo" sections={sections} currentSection="spending" currentView="year-grid" />,
+    <AppHeader profile="demo" sections={sections} currentSection="cash-flow" currentView="year-grid" />,
   );
 
   const sectionLinks = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("link");
   expect(sectionLinks.map((link) => link.textContent)).toEqual([
     "Overview",
-    "Spending",
+    "Cash flow",
     "Investments",
     "Assets",
     "Projections",
   ]);
   const currentSections = sectionLinks.filter((link) => link.getAttribute("aria-current") === "page");
-  expect(currentSections.map((link) => link.textContent)).toEqual(["Spending"]);
+  expect(currentSections.map((link) => link.textContent)).toEqual(["Cash flow"]);
 
   // The second level lists the views of the current section only.
   const viewLinks = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
   expect(viewLinks.map((link) => link.textContent)).toEqual([
     "Year grid",
     "Calendar",
-    "Category charts",
     "By category",
+    "Income",
+    "Recurring",
     "Register",
   ]);
   const currentViews = viewLinks.filter((link) => link.getAttribute("aria-current") === "page");
   expect(currentViews.map((link) => link.textContent)).toEqual(["Year grid"]);
+});
+
+test("a section with one view lists no views but keeps its controls", () => {
+  render(
+    <AppHeader
+      profile="demo"
+      sections={sections}
+      currentSection="overview"
+      currentView="overview"
+      controls={<button type="button">MTD</button>}
+    />,
+  );
+
+  expect(screen.queryByRole("navigation", { name: "Views" })).toBeNull();
+  expect(screen.getByRole("button", { name: "MTD" })).toBeTruthy();
 });
 
 test("shows no menu when the app has no sections yet", () => {
@@ -65,7 +81,7 @@ test("reports the section or view that is chosen", () => {
     <AppHeader
       profile="demo"
       sections={sections}
-      currentSection="spending"
+      currentSection="cash-flow"
       currentView="year-grid"
       onNavigate={onNavigate}
     />,
@@ -74,7 +90,7 @@ test("reports the section or view that is chosen", () => {
   fireEvent.click(screen.getByRole("link", { name: "Overview" }));
   fireEvent.click(screen.getByRole("link", { name: "Calendar" }));
 
-  expect(onNavigate.mock.calls).toEqual([["overview", undefined], ["spending", "calendar"]]);
+  expect(onNavigate.mock.calls).toEqual([["overview", undefined], ["cash-flow", "calendar"]]);
 });
 
 // Requirement 8.14.
@@ -87,7 +103,7 @@ test("offers Lock while a profile is open", () => {
 
   // With sections and views in the header, Lock is still there.
   rerender(
-    <AppHeader profile="home" onLock={onLock} sections={sections} currentSection="spending" currentView="year-grid" />,
+    <AppHeader profile="home" onLock={onLock} sections={sections} currentSection="cash-flow" currentView="year-grid" />,
   );
   expect(screen.getByRole("button", { name: "Lock" })).toBeTruthy();
 
@@ -129,7 +145,7 @@ test("Settings is a gear beside Lock, not a tab, and shows its own views when op
   );
   expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
   const views = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
-  expect(views.map((view) => view.textContent)).toEqual(["Connections", "Account kinds", "Status"]);
+  expect(views.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Status"]);
   const tabsNow = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("link");
   expect(tabsNow.filter((tab) => tab.getAttribute("aria-current") === "page")).toEqual([]);
 });

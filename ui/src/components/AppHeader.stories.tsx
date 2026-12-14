@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { sections, settingsSection } from "../fixtures/sample";
 import { AppHeader } from "./AppHeader";
 import { MonthStepper } from "./MonthStepper";
+import { PeriodChoice } from "./PeriodChoice";
 import { RefreshLine } from "./RefreshLine";
 
 const meta = {
@@ -26,13 +27,24 @@ type Story = StoryObj<typeof meta>;
 export const NoSections: Story = { name: "no sections" };
 
 /** Sections stand on the double rule as tabs; the views of the open section sit below it. */
-export const SpendingYearGrid: Story = {
-  name: "Spending, Year grid",
+export const CashFlowYearGrid: Story = {
+  name: "Cash flow, Year grid",
   args: {
     sections,
-    currentSection: "spending",
+    currentSection: "cash-flow",
     currentView: "year-grid",
     controls: <MonthStepper label="November 2026" onPrevious={() => {}} onNext={() => {}} nextDisabled />,
+  },
+};
+
+/** The Overview has one view, so the row under the rule holds only its periods. */
+export const OverviewPeriods: Story = {
+  name: "Overview, periods",
+  args: {
+    sections,
+    currentSection: "overview",
+    currentView: "overview",
+    controls: <PeriodChoice value="MTD" onChange={() => {}} />,
   },
 };
 
@@ -77,7 +89,7 @@ export const NoProfileOpen: Story = {
 /** Click a section or a view to move the markers. */
 export const Clickable: Story = {
   render: (args) => {
-    const [place, setPlace] = useState({ section: "spending", view: "year-grid" });
+    const [place, setPlace] = useState({ section: "cash-flow", view: "year-grid" });
     return (
       <AppHeader
         {...args}

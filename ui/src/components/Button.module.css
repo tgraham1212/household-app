@@ -14,6 +14,13 @@
   background: var(--color-surface-band);
 }
 
+/* The shorter button, the height of the compact fields and switches. */
+.compact {
+  height: 30px;
+  padding: 0 12px;
+  font-size: var(--text-base);
+}
+
 /* The main action is a filled "paper" button, like the current tab. */
 .main {
   border-color: var(--color-text);

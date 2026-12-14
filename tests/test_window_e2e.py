@@ -268,8 +268,6 @@ def test_failed_start_shows_a_message(start, stand_in_program):
     assert running.process.returncode == 1
 
 
-
-
 # -- the stand-in engine: what a page in the window can do ---------------------
 
 
@@ -459,9 +457,7 @@ def _form_values_recorded(browser_folder) -> dict[str, int]:
 def test_typed_values_are_not_kept(start, data_dir):
     # A profile for the window's own engine to open. It is made without a Windows lock,
     # as the demo profile is, so the test leaves nothing in Credential Manager.
-    home, recovery_key = ProfileStore(cost=TEST_COST).create(
-        "home", FIRST_PASSWORD, windows=False
-    )
+    home, recovery_key = ProfileStore(cost=TEST_COST).create("home", FIRST_PASSWORD, windows=False)
     home.close()
     refused_key = locks.new_recovery_key()
     browser_folder = data_dir / "window"
@@ -531,11 +527,12 @@ def test_typed_values_are_not_kept(start, data_dir):
     assert _saved_passwords(browser_folder) == 0
 
 
-# -- requirement 10.13 ---------------------------------------------------------
+# -- requirements 10.13, 7.19 and 11.23 -------------------------------------------
 
 
-def test_demo_profile_opens_on_its_accounts(start):
-    """A real start and sign-in to the demo shows its accounts, and nothing leaves this PC."""
+def test_demo_profile_opens_on_the_overview(start):
+    """A real start and sign-in to the demo shows the Overview for the month to date, then
+    its accounts, and nothing leaves this PC."""
     demo.build(ProfileStore())
     shown = [name for _, name, *_ in demo.generate()["accounts"]]
     running = start()
@@ -563,7 +560,20 @@ def test_demo_profile_opens_on_its_accounts(start):
         tools.type_into(page, window, "Password", demo.DEMO_PASSWORD)
         tools.press(window, "enter")
 
-        # Scenario: Accounts of several kinds (requirement 10.13), on the first screen.
+        # The app opens on the Overview with the month to date chosen (requirements 7.19, 11.23).
+        page.wait_for("Coming up", seconds=30)
+        for words in ("Net worth", "Spent so far", "Left at month end", "Spending by group"):
+            assert page.says(words), f"the Overview shows {words!r}"
+        pressed = page.evaluate(
+            'document.querySelector(\'[aria-label="Month to date"]\').getAttribute("aria-pressed")'
+        )
+        assert pressed == "true", "the month to date is the period chosen"
+
+        # Scenario: Accounts of several kinds (requirement 10.13), under Assets.
+        page.evaluate(
+            '[...document.querySelectorAll("nav[aria-label=Sections] a")]'
+            '.find((tab) => tab.textContent === "Assets").click()'
+        )
         page.wait_for(shown[0])
         for name in shown:
             assert page.says(name), f"the accounts view lists {name!r}"

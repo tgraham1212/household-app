@@ -151,3 +151,248 @@ An account's kind comes from the institution's type and subtype:
   has set the kind by hand (`docs/connected-accounts.md`).
 - A record that cannot be read (an amount sent as text, a missing date or id) is skipped and
   counted; it is never guessed at.
+
+## Calc 4: Vendor names
+
+**Module:** `engine/household/calculations/vendors.py`
+
+**Formula:**
+
+- If the institution gives a merchant name: `vendor = merchant`, with runs of spaces made
+  one.
+- Otherwise, from the description: remove a card processor's tag at the start (`SQ *`,
+  `TST*`, `PAYPAL *`, `SP *`), then `#` with the digits after it, then every run of 3 or
+  more digits; make runs of spaces one; remove spaces and punctuation at the end. If what
+  is left is all in capitals, write each word with one capital letter.
+- `key = vendor` folded to lower case.
+
+**Data sources:** Each transaction's merchant name and description, as stored from the
+institution (Calc 3).
+
+**Description:** Many shops put a store number or a till number in the description, so
+the same shop reads differently on each visit: `CORNER MARKET #0412` and
+`Corner Market #0388`. Removing the numbers leaves "Corner Market" both times, so the two
+visits share one vendor. Payments taken through a card processor carry its tag in front,
+`SQ *HARBOR GRILL 8841`, which is removed in the same way. When the institution gives the
+merchant's name it is used as it is, since it is already the same on each visit.
+
+The owner's "every time" rules and recurring marks are kept by the key, so a rule set on
+"Corner Market" also applies to "CORNER MARKET".
+
+**Assumptions:**
+
+- One or two digits are kept, since they are often part of a name ("7 Eleven",
+  "Studio 54"). Three or more are taken to be a store, till or reference number.
+- Writing each word with one capital letter can be wrong for a few names ("At&T" for
+  AT&T). It changes only how the name is shown, never which vendor it is.
+- If cleaning leaves nothing (a description of digits only), the description itself is
+  the vendor.
+- Two different shops that differ only by a store number become one vendor. This is
+  rare, and the owner can change any one transaction's category.
+
+## Calc 5: The category of a transaction
+
+**Module:** `engine/household/calculations/categories.py`
+
+**Formula:**
+
+- `category` = the first of these that applies:
+  1. the owner's change to this transaction;
+  2. the owner's rule for its vendor key (Calc 4);
+  3. the match for its detailed bank label, if that label has a match row; else the match
+     for its primary bank label; a match row with no category means "To sort";
+  4. "To sort".
+- `counts as` = the setting of the category's group: spending, income or not counted. A
+  transaction still to sort counts as spending when `amount < 0` and as income otherwise.
+- `spending = −Σ amount` over transactions that count as spending;
+  `income = Σ amount` over transactions that count as income. Not-counted transactions are
+  in neither.
+- Reach of a vendor rule = the number of the vendor's other transactions, not changed by
+  the owner one by one, whose category today is not the rule's category.
+
+**Data sources:** Each transaction's merchant name, description, bank labels (the primary
+and detailed labels Plaid gives, stored as `category` and `subcategory`) and the owner's
+change to it; the owner's groups, categories, vendor rules and label matches, all from the
+profile (`docs/cash-flow.md`).
+
+**Description:** The bank's labels are a good start but not always right, so the owner's
+own choices come first. A change to one transaction beats everything; a rule for a vendor
+beats the bank's label for every visit to that vendor, earlier and later. The bank's
+detailed label is more exact than its primary one, so it is tried first: `TRAVEL_FLIGHTS`
+has no match of its own and takes the match of `TRAVEL`, while `TRANSFER_OUT_WITHDRAWAL`
+has a match row with no category, so cash withdrawals wait in "To sort" even though
+`TRANSFER_OUT` is matched.
+
+Paying a card is a transfer: the purchases were already counted when they were made. With
+2,000.00 of purchases and a 2,000.00 card payment in Transfers › Card payments, the month's
+spending is 2,000.00, not 4,000.00.
+
+**Assumptions:**
+
+- A transaction still to sort is counted by the way the money went, so that totals are
+  never short while the owner sorts. Once sorted, it counts as its group does.
+- A refund in a spending category lowers that category's spending; it is not income.
+- A category is found again each time it is needed, never stored, so a changed rule or
+  match applies at once to every transaction.
+
+## Calc 6: Recurring items
+
+**Module:** `engine/household/calculations/recurring.py`
+
+**Formula:** For each vendor key (Calc 4) and direction (money in, money out), take its
+posted transactions oldest first. `gaps` are the days between one date and the next.
+
+- A rhythm fits when at least 80% of the gaps are in its window, tried in this order:
+
+  | Rhythm | Window | Next date | Visits a year |
+  |---|---|---|---|
+  | every week | 6 to 8 days | last + 7 days | 52 |
+  | every two weeks | 13 to 15 days | last + 14 days | 26 |
+  | twice a month | see below | the next of its two days | 24 |
+  | every month | 27 to 33 days | same day next month | 12 |
+  | every three months | 85 to 97 days | same day 3 months on | 4 |
+  | every year | 355 to 375 days | same day next year | 1 |
+
+- Twice a month fits when there are two days of the month at least 10 apart, every date is
+  within 3 days of one of them, both are used, and at least 80% of the gaps are 10 to 20
+  days. Its two days are the medians of the dates near each.
+- A rhythm needs at least 3 visits, or 2 for every year.
+- `usual = median(|amount|)`. Steady: `|amount − usual| ≤ 0.10 × usual` for every amount.
+  About: `|amount − usual| ≤ 0.35 × usual` for every amount, for every month or slower.
+- Rhythm and steady: recurring. Rhythm, monthly or slower, and about: recurring, shown as
+  "about". Rhythm and neither: to sort. No rhythm: neither.
+- The owner's mark for the vendor key overrides this: Recurring makes it recurring, shown
+  as "about"; One-time makes it neither.
+- "Same day" in a shorter month is that month's last day: 31 January plus a month is 28
+  February.
+- Ended: today is after `last + 2 rhythm lengths` (for twice a month, after `last + 1
+  month`). An ended item is not listed, as recurring or to sort.
+- `a year = usual × visits a year`.
+
+**Data sources:** Posted transactions with an amount, their vendor (Calc 4), and the
+owner's Recurring and One-time marks (`docs/cash-flow.md`).
+
+**Description:** A bill, a subscription or a paycheck is the same vendor, on a regular
+rhythm, for about the same amount. Streamline TV taking 17.99 on the 3rd of each month is
+recurring every month at 17.99. A power bill that changes with the season, 110.00 to
+190.00 with a usual 160.00, is recurring every month at about 160.00. A grocer visited every
+week for 60.00 to 140.00 is on a rhythm, but the amounts say nothing certain, so it waits
+for the owner.
+
+Gaps are measured, rather than days of the week or month, so that a bill that comes a day
+or two late still fits. Every two weeks is tried before twice a month: payments on 1 and 15
+February and 1 and 15 March are 14 days apart, and are every two weeks.
+
+**Assumptions:**
+
+- One gap in five may miss the window: a skipped or doubled visit does not end a rhythm.
+- A weekly or two-weekly amount must be steady to be recurring. Varying amounts that often
+  are usually shopping, not a bill.
+- A vendor the owner marks Recurring that fits no rhythm takes the rhythm whose usual gap
+  (7, 14, 30, 91 or 365 days) is nearest its median gap; with one visit, every month.
+- An odd number of amounts has one middle amount; an even number uses the halfway point of
+  the two middle ones, rounded half to even when shown in cents.
+- Pending transactions are left out; they are counted once they post.
+
+## Calc 7: Periods and the usual
+
+**Module:** `engine/household/calculations/periods.py`
+
+**Formula:**
+
+- Every period ends today. It starts on the 1st of a month: MTD this month; 3M 2 months
+  back; 6M 5 months back; YTD 1 January; 1Y 11 months back.
+- Whole months for the usual: the 12 months before this one, keeping only those that
+  began on or after the day history begins (the profile's first transaction).
+- A category's usual month = the median of its spending in those months, a month with none
+  counting as 0. With an even number of months, the halfway point of the middle two,
+  rounded to the nearest cent, half to even. With no whole month, there is none.
+- A group's usual month = the sum of its categories'; the total = the sum of the groups'.
+- Usual for a period = usual month × (whole months in the period + today's day ÷ days in
+  this month), rounded to the nearest cent, half to even.
+
+**Data sources:** Today's date (for the demo profile, its last day: `docs/profiles.md`),
+and the spending of each category by month (Calc 8).
+
+**Description:** On 13 December 2026, 6M runs from 1 July to today: 5 whole months and 13
+of December's 31 days. Dining out with a usual month of 421.00 has a usual for that period
+of 421.00 × (5 + 13/31) = 2,281.548..., shown as 2,281.55. Comparing 13 days of spending
+with a whole usual month would always look thrifty; scaling the usual by the days gone keeps
+the comparison fair.
+
+A median is used rather than an average so that one large month, a holiday or a repair,
+does not lift the usual month for the year after it.
+
+**Assumptions:**
+
+- Periods start on the 1st so that their whole months match the months a usual month is
+  made of. 1Y therefore covers 11 whole months and this month so far, not 365 days.
+- A month is whole only if history had begun by its 1st. Plaid's history starts part-way
+  through a month, so that first month is left out of the usual.
+- The usual is figured per category and summed, so the rows of a table add up to its total.
+  The sum of medians is not the median of the totals; it is chosen so that the figures on a
+  screen agree with each other.
+
+## Calc 8: Cash flow sums
+
+**Module:** `engine/household/calculations/cash_flow.py`
+
+**Formula:**
+
+- Spending of a transaction = `−amount` when it counts as spending (Calc 5), else 0.
+  Income = `amount` when it counts as income, else 0.
+- Spending by category and month, by group and month (the sum of its categories), by day,
+  and income by source (vendor, Calc 4) and month: sums of those figures over the
+  transactions in each cell. A month or day with none is 0.
+- So far = the sum from the 1st of this month through today.
+- Coming up = recurring items (Calc 6) whose next date is after today and in this month.
+  Spending to come = the sum of their usual amounts where they count as spending; income to
+  come likewise for income. A not-counted item is listed but in neither.
+- Left at month end = income so far + income to come − spending so far − spending to come.
+
+**Data sources:** The profile's transactions with an amount, pending ones included, sorted
+into categories by Calc 5; recurring items from Calc 6.
+
+**Description:** Every total is an exact sum of whole minor units, so a row of a table and
+its total always agree to the cent, and no figure is rounded until it is shown (Calc 2).
+Transfers, such as paying the card or moving money to savings, are left out of every sum:
+the money was counted when it was spent or earned.
+
+On 13 December, with 685.12 spent and 2,850.00 earned so far, three subscriptions of
+109.02 in all and a paycheck of 2,850.00 still to come, the month should end with
+2,850.00 + 2,850.00 − 685.12 − 109.02 = 4,905.86 left.
+
+**Assumptions:**
+
+- Pending transactions are counted, since the money has gone; when one posts, the posted
+  form takes its place and nothing is counted twice (`docs/connected-accounts.md`).
+- A recurring item is counted once in what is to come, on its next date, even if a weekly
+  item would come again before the month ends.
+- A refund in a spending category lowers that category's spending, and can make a month's
+  figure negative.
+
+## Calc 9: Net worth
+
+**Module:** `engine/household/calculations/net_worth.py`
+
+**Formula:** `net worth on a day = Σ held − Σ owed`, where each account adds its latest
+balance on or before that day: held for checking, savings, investment and other accounts,
+owed for credit cards and loans. At each month end it is taken on the month's last day, or
+on today for this month.
+
+**Data sources:** Each account's kind and currency, and its balances by day
+(`docs/connected-accounts.md`). A balance is recorded each day the accounts are refreshed.
+
+**Description:** With checking at 2,000.00, savings 11,000.00 and investments 150,000.00,
+and 1,200.00 owed on the card and 270,000.00 on the loan, net worth is
+163,000.00 − 271,200.00 = −108,200.00. A mortgage often makes net worth negative for years;
+the change over time is what the Overview shows.
+
+**Assumptions:**
+
+- An account whose latest balance was not given is left out of net worth, and the
+  Overview names it, rather than counting it as 0.
+- An account with no balance yet on a day (it was connected later) is not counted on that
+  day.
+- All figures are in US dollars. An account in another currency is left out and named.
+- A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).

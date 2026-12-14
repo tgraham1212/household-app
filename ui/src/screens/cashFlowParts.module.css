@@ -1,0 +1,39 @@
+/* Parts the Year grid, Calendar and By category views share. */
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+/* A figure that fills its table cell, so a shade reaches the cell's edges. */
+.cell {
+  display: block;
+  margin: calc(var(--space-2) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-2) var(--space-4);
+}
+
+.cell[data-shade="over"],
+.swatch[data-shade="over"] {
+  background: color-mix(in srgb, var(--color-diverge-warm) var(--shade, var(--shade-max)), transparent);
+}
+
+.cell[data-shade="under"],
+.swatch[data-shade="under"] {
+  background: color-mix(in srgb, var(--color-diverge-cool) var(--shade, var(--shade-max)), transparent);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+
+.swatch + .swatch,
+.key .swatch:not(:first-child) {
+  margin-left: var(--space-4);
+}

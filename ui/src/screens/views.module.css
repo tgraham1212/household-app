@@ -91,6 +91,12 @@
   color: var(--color-accent);
 }
 
+/* What still needs a category: a thing to do, so in the accent colour and bold. */
+.toSort {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 .pager {
   display: flex;
   justify-content: space-between;

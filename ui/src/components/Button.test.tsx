@@ -48,3 +48,9 @@ test("a link-style action is still a button, so the keyboard reaches it", () => 
 
   expect(screen.getByRole("button", { name: "Forgot the password?" })).toBeTruthy();
 });
+
+test("a compact button is the shorter kind", () => {
+  render(<Button compact>Recurring</Button>);
+
+  expect(screen.getByRole("button", { name: "Recurring" }).className).toMatch(/compact/);
+});

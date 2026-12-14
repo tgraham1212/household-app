@@ -1,0 +1,30 @@
+/* By category: figures, the months as a table or a chart, then the transactions. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.narrow {
+  max-width: 520px;
+}
+
+.gap {
+  display: inline-block;
+  width: var(--space-5);
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+/* The choice in the header is wide enough for the longest category name. */
+.choice {
+  display: inline-block;
+  width: 260px;
+}

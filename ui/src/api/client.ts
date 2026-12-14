@@ -162,24 +162,53 @@ export interface Account extends AccountName {
   balance_on: string | null;
 }
 
+/** One of the owner's categories, with its group and what that counts as. */
+export interface CategoryRef {
+  id: number;
+  name: string;
+  group_id: number;
+  group: string;
+  counts_as: "spending" | "income" | "not_counted";
+}
+
+export type Rhythm = "weekly" | "every_two_weeks" | "twice_monthly" | "monthly" | "every_three_months" | "yearly";
+
 export interface Transaction {
   id: number;
   /** The account it belongs to, one of those `listAccounts` gives. */
   account_id: number;
+  /** The account's name. */
+  account?: string | null;
   posted_on: string;
   description: string;
   merchant: string | null;
-  category: string | null;
+  /** The vendor: the merchant name, or the description without store numbers (Calc 4). */
+  vendor: string;
+  /** The bank's detailed label, or its primary one. */
+  bank_label: string | null;
+  /** The owner's category, or null while it is "To sort" (Calc 5). */
+  category: CategoryRef | null;
+  /** Where the category came from: the owner, a vendor rule, the bank's label, or none. */
+  category_from: "you" | "rule" | "bank" | "none";
+  /** How often it repeats, when it belongs to a recurring item. */
+  repeats: Rhythm | null;
   pending: boolean;
   amount: Amount | null;
 }
+
+/** Which transactions a page holds (requirement 11.21). */
+export type Show = "all" | "to_sort" | "recurring" | "one_time";
 
 export interface TransactionPage {
   /** The chosen account, or null when the page holds every account's transactions. */
   account: AccountName | null;
   /** Newest first. */
   transactions: Transaction[];
+  /** How many there are with this filter. */
   total: number;
+  /** How many are "To sort", whatever the filter. */
+  to_sort: number;
+  show: Show;
   page: number;
   pages: number;
   /** The date of the oldest transaction held, or null when there are none. */
@@ -216,10 +245,10 @@ export function setAccountKind(accountId: number, kind: AccountKind | null): Pro
   return send<void>("PUT", `accounts/${accountId}/kind`, { kind });
 }
 
-/** One account's transactions, or with null every account's together. */
-export function listTransactions(accountId: number | null, page = 1): Promise<TransactionPage> {
+/** One account's transactions, or with null every account's together, narrowed by `show`. */
+export function listTransactions(accountId: number | null, page = 1, show: Show = "all"): Promise<TransactionPage> {
   const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
-  return request<TransactionPage>(`${path}?page=${page}`);
+  return request<TransactionPage>(show === "all" ? `${path}?page=${page}` : `${path}?page=${page}&show=${show}`);
 }
 
 export function listHoldings(): Promise<HoldingsAccount[]> {
@@ -301,4 +330,243 @@ export function renewConnection(connectionId: number): Promise<Connections> {
 /** Start a refresh. It runs in the engine; `listConnections` tells how it is going. */
 export function refreshConnections(): Promise<Connections> {
   return send<Connections>("POST", "connections/refresh");
+}
+
+// -- cash flow (docs/cash-flow.md) ---------------------------------------------
+
+export type CountsAs = CategoryRef["counts_as"];
+export type PeriodId = "MTD" | "3M" | "6M" | "YTD" | "1Y";
+
+/** Amounts by month, oldest first, with their sum. */
+export interface MonthsRow {
+  months: Amount[];
+  total: Amount;
+}
+
+/** A recurring item (Calc 6): a vendor that comes back on a regular rhythm. */
+export interface RecurringItem {
+  vendor: string;
+  direction: "in" | "out";
+  rhythm: Rhythm;
+  category: CategoryRef | null;
+  counts_as: CountsAs;
+  account: string | null;
+  /** The usual amount: the median of its visits. */
+  amount: Amount;
+  /** The amounts vary, so the amount is shown as "about". */
+  approximate: boolean;
+  low: Amount;
+  high: Amount;
+  last_on: string;
+  /** Null when the next date cannot be told. */
+  next_on: string | null;
+  visits: number;
+  /** The usual amount times the visits a year, or null when it is not counted. */
+  a_year: Amount | null;
+  /** The owner marked this vendor recurring. */
+  decided_by_owner: boolean;
+}
+
+export interface Overview {
+  period: PeriodId;
+  starts_on: string;
+  today: string;
+  net_worth: Amount;
+  /** Accounts left out of net worth because their balance is not known. */
+  net_worth_left_out: string[];
+  net_worth_change: Amount;
+  net_worth_by_month: { month: string; net_worth: Amount }[];
+  spent: Amount;
+  income: Amount;
+  saved: Amount;
+  /** The usual amounts are null until there is a whole month of history. */
+  usual_month: Amount | null;
+  /** A usual month's spending, scaled to the period. */
+  usual_period: Amount | null;
+  spent_against_usual: Amount | null;
+  /** How many whole months the usual month rests on. */
+  usual_rests_on: number;
+  groups: { id: number; name: string; spent: Amount; usual: Amount | null }[];
+  to_sort_spent: Amount;
+  latest: Transaction[];
+  /** For the month to date only. */
+  coming_up?: RecurringItem[];
+  still_to_come?: Amount;
+  income_to_come?: Amount;
+  left_at_month_end?: Amount;
+  /** For the longer periods only. */
+  by_month?: { month: string; spent: Amount }[];
+}
+
+export interface YearGridCategory extends MonthsRow {
+  id: number;
+  name: string;
+  /** Null until there is a whole month of history. */
+  usual: Amount | null;
+}
+
+export interface YearGrid {
+  /** The 12 months shown, oldest first, as YYYY-MM. */
+  months: string[];
+  /** The month still under way. */
+  so_far: string;
+  groups: (YearGridCategory & { categories: YearGridCategory[] })[];
+  to_sort: MonthsRow;
+  total: MonthsRow;
+  usual_rests_on: number;
+}
+
+export interface CalendarMonth {
+  month: string;
+  today: string;
+  days: { on: string; spent: Amount }[];
+  total: Amount;
+  before: string | null;
+  after: string | null;
+  history_begins_on: string | null;
+}
+
+export interface ByCategory {
+  name: string;
+  group_id: number;
+  /** Null when a whole group is shown. */
+  category_id: number | null;
+  counts_as: CountsAs;
+  months: string[];
+  spent: MonthsRow;
+  /** Null until there is a whole month of history. */
+  usual: Amount | null;
+  usual_rests_on: number;
+  /** A group's categories; empty for a single category. */
+  categories: { id: number; name: string; months: Amount[]; total: Amount }[];
+  transactions: Transaction[];
+}
+
+export interface Income {
+  months: string[];
+  sources: ({ source: string } & MonthsRow)[];
+  total: MonthsRow;
+  /** Null when nothing has come in. */
+  latest_month: string | null;
+  deposits: Transaction[];
+}
+
+export interface Recurring {
+  in_a_month: Amount;
+  out_a_month: Amount;
+  groups: { rhythm: Rhythm; items: RecurringItem[] }[];
+  /** Vendors that look recurring and wait for the owner's word. */
+  to_sort: RecurringItem[];
+}
+
+export interface CategoryGroup {
+  id: number;
+  name: string;
+  counts_as: CountsAs;
+  categories: { id: number; name: string }[];
+}
+
+export interface VendorRule {
+  id: number;
+  vendor: string;
+  category: CategoryRef | null;
+  transactions: number;
+  set_on: string;
+}
+
+export interface BankLabel {
+  label: string;
+  /** The category the label goes to, or null for To sort. */
+  category: CategoryRef | null;
+  /** Matched at this exact label, rather than through its main label. */
+  own_match: boolean;
+  transactions: number;
+}
+
+export interface Categories {
+  groups: CategoryGroup[];
+  vendor_rules: VendorRule[];
+  bank_labels: BankLabel[];
+}
+
+export function getOverview(period: PeriodId): Promise<Overview> {
+  return request<Overview>(`overview?period=${period.toLowerCase()}`);
+}
+
+export function getYearGrid(): Promise<YearGrid> {
+  return request<YearGrid>("cash-flow/year-grid");
+}
+
+/** A month's spending by day; with no month, the month of today. */
+export function getCalendar(month?: string): Promise<CalendarMonth> {
+  return request<CalendarMonth>(month ? `cash-flow/calendar?month=${month}` : "cash-flow/calendar");
+}
+
+export function getByCategory(choice: { kind: "group" | "category"; id: number }): Promise<ByCategory> {
+  return request<ByCategory>(`cash-flow/by-category?${choice.kind}=${choice.id}`);
+}
+
+export function getIncome(): Promise<Income> {
+  return request<Income>("cash-flow/income");
+}
+
+export function getRecurring(): Promise<Recurring> {
+  return request<Recurring>("cash-flow/recurring");
+}
+
+/** Mark a vendor recurring or one-time; with null, forget the mark. */
+export function markVendor(vendor: string, decision: "recurring" | "one_time" | null): Promise<void> {
+  return send<void>("PUT", "recurring/vendors", { vendor, decision });
+}
+
+export function getCategories(): Promise<Categories> {
+  return request<Categories>("categories");
+}
+
+/** How many other transactions an "every time" rule for this one's vendor would change. */
+export function ruleReach(transactionId: number, categoryId: number): Promise<number> {
+  return request<{ others: number }>(`categories/transactions/${transactionId}/reach?category=${categoryId}`).then(
+    (body) => body.others,
+  );
+}
+
+/** Set a transaction's category, once or every time for its vendor. With null, clear the change. */
+export function setTransactionCategory(
+  transactionId: number,
+  categoryId: number | null,
+  everyTime: boolean,
+): Promise<void> {
+  return send<void>("PUT", `categories/transactions/${transactionId}`, {
+    category_id: categoryId,
+    every_time: everyTime,
+  });
+}
+
+export function addGroup(name: string, countsAs: CountsAs): Promise<number> {
+  return send<{ id: number }>("POST", "categories/groups", { name, counts_as: countsAs }).then((body) => body.id);
+}
+
+/** Rename a group, change what it counts as, or move it to a new place (1 is first). */
+export function changeGroup(
+  groupId: number,
+  change: { name?: string; counts_as?: CountsAs; position?: number },
+): Promise<void> {
+  return send<void>("PUT", `categories/groups/${groupId}`, change);
+}
+
+export function addCategory(groupId: number, name: string): Promise<number> {
+  return send<{ id: number }>("POST", "categories", { group_id: groupId, name }).then((body) => body.id);
+}
+
+export function renameCategory(categoryId: number, name: string): Promise<void> {
+  return send<void>("PUT", `categories/${categoryId}`, { name });
+}
+
+export function removeVendorRule(ruleId: number): Promise<void> {
+  return send<void>("DELETE", `categories/vendor-rules/${ruleId}`);
+}
+
+/** Send a bank label to a category; with null, to To sort. */
+export function matchBankLabel(label: string, categoryId: number | null): Promise<void> {
+  return send<void>("PUT", `categories/bank-labels/${encodeURIComponent(label)}`, { category_id: categoryId });
 }

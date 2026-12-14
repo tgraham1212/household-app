@@ -23,6 +23,7 @@ code = [
 
 [docs."screen-map.md"]
 code = [
+    "ui/src/menu.ts",
     "ui/src/App.tsx",
     "ui/src/SignedIn.tsx",
     "ui/src/components/AppHeader.tsx",
@@ -43,6 +44,7 @@ code = [
     "engine/household/storage/__init__.py",
     "engine/household/storage/migrations/001_initial.sql",
     "engine/household/storage/migrations/002_connected_accounts.sql",
+    "engine/household/storage/migrations/003_cash_flow.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -161,4 +163,28 @@ code = [
     "tools/window_shortcut.ps1",
     "tools/window_watch.py",
     ".github/workflows/ci.yml",
+]
+
+[docs."cash-flow.md"]
+code = [
+    "engine/household/cashflow/records.py",
+    "engine/household/cashflow/views.py",
+    "engine/household/api/__init__.py",
+    "engine/household/calculations/vendors.py",
+    "engine/household/calculations/categories.py",
+    "engine/household/calculations/recurring.py",
+    "engine/household/calculations/periods.py",
+    "engine/household/calculations/cash_flow.py",
+    "engine/household/calculations/net_worth.py",
+    "engine/household/storage/migrations/003_cash_flow.sql",
+    "ui/src/screens/OverviewScreen.tsx",
+    "ui/src/screens/YearGridScreen.tsx",
+    "ui/src/screens/CalendarScreen.tsx",
+    "ui/src/screens/ByCategoryScreen.tsx",
+    "ui/src/screens/IncomeScreen.tsx",
+    "ui/src/screens/RecurringScreen.tsx",
+    "ui/src/screens/TransactionPanel.tsx",
+    "ui/src/screens/CategoriesScreen.tsx",
+    "ui/src/screens/cashFlowParts.tsx",
+    "ui/src/screens/cashFlowColours.ts",
 ]

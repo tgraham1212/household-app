@@ -31,6 +31,9 @@ export const SwitchedOff: Story = {
 };
 
 /** A quiet action, written as underlined words. */
+/** The shorter button, for a table row or a side panel. */
+export const Compact: Story = { args: { kind: "plain", children: "Recurring", compact: true } };
+
 export const Link: Story = { args: { kind: "link", children: "Forgot the password?" } };
 
 /** Buttons that grow share a row equally. */

@@ -17,12 +17,15 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, StrictStr
+from pydantic import BaseModel, StrictBool, StrictInt, StrictStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from household import APP_NAME, __version__, config, demo
 from household.api import session as session_key
+from household.cashflow import records
+from household.cashflow import views as cash_views
+from household.cashflow.records import CashFlowProblem
 from household.connections import store as connection_store
 from household.connections import views
 from household.connections.linking import Linking
@@ -58,6 +61,7 @@ _CONNECTION_REFUSALS = {
     "no_browser": 409,
     "plaid": 502,  # Plaid refused, or could not be reached
 }
+_CASH_FLOW_REFUSALS = {"invalid": 400, "missing": 404, "exists": 409}
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
 NOT_UNDERSTOOD = "The request was not understood."
@@ -115,6 +119,43 @@ class NewKind(BaseModel):
 class Created(BaseModel):
     name: str
     recovery_key: str
+
+
+class NewGroup(BaseModel):
+    name: StrictStr
+    counts_as: StrictStr
+
+
+class GroupChange(BaseModel):
+    name: StrictStr | None = None
+    counts_as: StrictStr | None = None
+    position: StrictInt | None = None
+
+
+class NewCategory(BaseModel):
+    group_id: StrictInt
+    name: StrictStr
+
+
+class CategoryName(BaseModel):
+    name: StrictStr
+
+
+class TransactionCategory(BaseModel):
+    # A category, or nothing: clear the owner's change to this one transaction.
+    category_id: StrictInt | None
+    every_time: StrictBool = False
+
+
+class LabelMatch(BaseModel):
+    # A category, or nothing: the label waits in "To sort".
+    category_id: StrictInt | None
+
+
+class VendorMark(BaseModel):
+    vendor: StrictStr
+    # recurring, one_time (or one-time), or nothing: forget the owner's mark.
+    decision: StrictStr | None
 
 
 def _built_screen() -> Path | None:
@@ -198,6 +239,10 @@ def create_app(
     @app.exception_handler(ConnectionProblem)
     async def connection_refused(request: Request, error: ConnectionProblem) -> JSONResponse:
         return refusal(_CONNECTION_REFUSALS.get(error.kind, 500), str(error))
+
+    @app.exception_handler(CashFlowProblem)
+    async def cash_flow_refused(request: Request, error: CashFlowProblem) -> JSONResponse:
+        return refusal(_CASH_FLOW_REFUSALS.get(error.kind, 500), str(error))
 
     @app.exception_handler(clipboard.ClipboardError)
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
@@ -286,17 +331,110 @@ def create_app(
     def set_account_kind(account_id: int, body: NewKind) -> None:
         views.set_kind(sign_in.opened(), account_id, body.kind)
 
+    def day_for(profile) -> date:
+        """Today, or for the demo profile its own last day (design Decision 6)."""
+        return demo.today_for(profile.name.lower(), today())
+
     @app.get("/api/accounts/{account_id}/transactions")
-    def list_transactions(account_id: int, page: int = 1) -> dict:
-        return views.transactions(sign_in.opened(), account_id, page)
+    def list_transactions(account_id: int, page: int = 1, show: str = "all") -> dict:
+        profile = sign_in.opened()
+        return cash_views.transactions(profile, account_id, page, show, day_for(profile))
 
     @app.get("/api/transactions")
-    def list_all_transactions(page: int = 1) -> dict:
-        return views.transactions(sign_in.opened(), None, page)
+    def list_all_transactions(page: int = 1, show: str = "all") -> dict:
+        profile = sign_in.opened()
+        return cash_views.transactions(profile, None, page, show, day_for(profile))
 
     @app.get("/api/holdings")
     def list_holdings() -> dict:
         return {"accounts": views.holdings(sign_in.opened())}
+
+    # -- overview and cash flow (docs/cash-flow.md) --------------------------------
+
+    @app.get("/api/overview")
+    def show_overview(period: str = "mtd") -> dict:
+        profile = sign_in.opened()
+        return cash_views.overview(profile, period, day_for(profile))
+
+    @app.get("/api/cash-flow/year-grid")
+    def show_year_grid() -> dict:
+        profile = sign_in.opened()
+        return cash_views.year_grid(profile, day_for(profile))
+
+    @app.get("/api/cash-flow/calendar")
+    def show_calendar(month: str | None = None) -> dict:
+        profile = sign_in.opened()
+        return cash_views.calendar(profile, month, day_for(profile))
+
+    @app.get("/api/cash-flow/by-category")
+    def show_by_category(group: int | None = None, category: int | None = None) -> dict:
+        profile = sign_in.opened()
+        return cash_views.by_category(profile, day_for(profile), group, category)
+
+    @app.get("/api/cash-flow/income")
+    def show_income() -> dict:
+        profile = sign_in.opened()
+        return cash_views.income(profile, day_for(profile))
+
+    @app.get("/api/cash-flow/recurring")
+    def show_recurring() -> dict:
+        profile = sign_in.opened()
+        return cash_views.recurring_view(profile, day_for(profile))
+
+    # -- the owner's categories: local records only (requirement 11.8) --------------
+
+    @app.get("/api/categories")
+    def list_categories() -> dict:
+        profile = sign_in.opened()
+        return cash_views.categories_view(profile, day_for(profile))
+
+    @app.get("/api/categories/transactions/{transaction_id}/reach")
+    def rule_reach(transaction_id: int, category: int) -> dict:
+        moved = records.rule_reach(sign_in.opened(), transaction_id, category)
+        return {"others": moved}
+
+    @app.post("/api/categories/groups", status_code=201)
+    def add_group(body: NewGroup) -> dict:
+        return {"id": records.add_group(sign_in.opened(), body.name, body.counts_as)}
+
+    @app.put("/api/categories/groups/{group_id}", status_code=204)
+    def change_group(group_id: int, body: GroupChange) -> None:
+        records.change_group(
+            sign_in.opened(),
+            group_id,
+            name=body.name,
+            counts_as=body.counts_as,
+            position=body.position,
+        )
+
+    @app.post("/api/categories", status_code=201)
+    def add_category(body: NewCategory) -> dict:
+        return {"id": records.add_category(sign_in.opened(), body.group_id, body.name)}
+
+    @app.put("/api/categories/{category_id}", status_code=204)
+    def rename_category(category_id: int, body: CategoryName) -> None:
+        records.rename_category(sign_in.opened(), category_id, body.name)
+
+    @app.put("/api/categories/transactions/{transaction_id}", status_code=204)
+    def set_transaction_category(transaction_id: int, body: TransactionCategory) -> None:
+        profile = sign_in.opened()
+        records.set_transaction_category(
+            profile, transaction_id, body.category_id, body.every_time, day_for(profile)
+        )
+
+    @app.delete("/api/categories/vendor-rules/{rule_id}", status_code=204)
+    def remove_vendor_rule(rule_id: int) -> None:
+        records.remove_vendor_rule(sign_in.opened(), rule_id)
+
+    @app.put("/api/categories/bank-labels/{label}", status_code=204)
+    def match_bank_label(label: str, body: LabelMatch) -> None:
+        records.match_label(sign_in.opened(), label, body.category_id)
+
+    @app.put("/api/recurring/vendors", status_code=204)
+    def mark_vendor(body: VendorMark) -> None:
+        profile = sign_in.opened()
+        decision = body.decision.replace("-", "_") if body.decision else None
+        records.mark_vendor(profile, body.vendor, decision, day_for(profile))
 
     # -- connections --------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 // Parts the data views share: kind names, amounts that may be missing, and
 // the tables of transactions and positions.
 
-import type { AccountKind, AccountName, Amount, Position, Transaction } from "../api/client";
+import type { AccountKind, AccountName, Amount, Position, Rhythm, Transaction } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { Money } from "../components/Money";
 import { formatDay } from "../format/dates";
@@ -30,6 +30,47 @@ export function AmountOrNot({ amount }: { amount: Amount | null }) {
   return amount ? <Money minor={amount.minor} currency={amount.currency} /> : <NotGiven />;
 }
 
+/** How often a recurring item comes, in words (requirement 11.21). */
+/** How often something repeats, in words: "every week". */
+export const RHYTHM_WORDS: Record<Rhythm, string> = {
+  weekly: "every week",
+  every_two_weeks: "every two weeks",
+  twice_monthly: "twice a month",
+  monthly: "every month",
+  every_three_months: "every three months",
+  yearly: "every year",
+};
+
+// The bank's primary labels; a detailed label starts with one of them.
+const PRIMARY_LABELS = [
+  "BANK_FEES",
+  "ENTERTAINMENT",
+  "FOOD_AND_DRINK",
+  "GENERAL_MERCHANDISE",
+  "GENERAL_SERVICES",
+  "GOVERNMENT_AND_NON_PROFIT",
+  "HOME_IMPROVEMENT",
+  "INCOME",
+  "LOAN_PAYMENTS",
+  "MEDICAL",
+  "PERSONAL_CARE",
+  "RENT_AND_UTILITIES",
+  "TRANSFER_IN",
+  "TRANSFER_OUT",
+  "TRANSPORTATION",
+  "TRAVEL",
+  "OTHER",
+];
+
+const words = (label: string) => label.toLowerCase().replace(/_/g, " ");
+
+/** A bank label in plain words: `FOOD_AND_DRINK_GROCERIES` is "Food and drink, groceries". */
+export function bankLabelWords(label: string): string {
+  const primary = PRIMARY_LABELS.find((candidate) => label.startsWith(`${candidate}_`));
+  const text = primary ? `${words(primary)}, ${words(label.slice(primary.length + 1))}` : words(label);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** An account's name with the last digits of its number, as the institution shows them. */
 export function accountTitle(account: Pick<AccountName, "name" | "mask">): string {
   return account.mask ? `${account.name} …${account.mask}` : account.name;
@@ -46,23 +87,45 @@ export function sumOf(amounts: (Amount | null)[]): Amount | null {
 
 /**
  * Transactions, newest first. Given the accounts, each row also names its account,
- * as the Register does for all accounts together.
+ * as the Register does for all accounts together. The Register also asks for the
+ * Repeats column, marks what is still to sort, and lets a row be chosen by its
+ * description.
  */
 export function TransactionsTable({
   caption,
   transactions,
   accounts,
+  repeats = false,
+  markToSort = false,
+  chosenId,
+  onChoose,
 }: {
   caption: string;
   transactions: Transaction[];
   accounts?: Pick<AccountName, "id" | "name" | "mask">[];
+  /** Show how often each recurring transaction repeats. */
+  repeats?: boolean;
+  /** Show "To sort" in the accent colour, as something to do. */
+  markToSort?: boolean;
+  /** The chosen transaction, marked as the selected row. */
+  chosenId?: number | null;
+  /** Called with a transaction's id when its row is clicked, or its description chosen from the keyboard. */
+  onChoose?: (transactionId: number) => void;
 }) {
   const named = new Map(accounts?.map((account) => [account.id, accountTitle(account)]));
+  const describe = (row: Transaction) => (
+    <>
+      {row.description}
+      {row.pending && <span className={styles.quiet}> pending</span>}
+    </>
+  );
   return (
     <DataTable
       caption={caption}
       rows={transactions}
       rowKey={(row) => String(row.id)}
+      selectedKey={chosenId == null ? undefined : String(chosenId)}
+      onRowClick={onChoose ? (row) => onChoose(row.id) : undefined}
       columns={[
         { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
         ...(accounts ? [{ id: "account", header: "Account", cell: (row: Transaction) => named.get(row.account_id) ?? <NotGiven /> }] : []),
@@ -70,14 +133,31 @@ export function TransactionsTable({
           id: "description",
           header: "Description",
           rowHeader: true,
-          cell: (row) => (
-            <>
-              {row.description}
-              {row.pending && <span className={styles.quiet}> pending</span>}
-            </>
-          ),
+          cell: (row) =>
+            onChoose ? (
+              <button type="button" className={styles.pick} onClick={() => onChoose(row.id)}>
+                {describe(row)}
+              </button>
+            ) : (
+              describe(row)
+            ),
         },
-        { id: "category", header: "Category", cell: (row) => row.category ?? <NotGiven text="none" /> },
+        {
+          id: "category",
+          header: "Category",
+          cell: (row) =>
+            row.category?.name ??
+            (markToSort ? <span className={styles.toSort}>To sort</span> : <NotGiven text="to sort" />),
+        },
+        ...(repeats
+          ? [
+              {
+                id: "repeats",
+                header: "Repeats",
+                cell: (row: Transaction) => (row.repeats ? <NotGiven text={RHYTHM_WORDS[row.repeats]} /> : ""),
+              },
+            ]
+          : []),
         { id: "amount", header: "Amount", align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
       ]}
     />

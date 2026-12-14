@@ -5,7 +5,7 @@
 import { composeStories, setProjectAnnotations } from "@storybook/react-vite";
 import { cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import * as preview from "../.storybook/preview";
 
@@ -19,20 +19,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("every catalogue entry draws without error", () => {
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  const drawn: string[] = [];
+// One test for each entry, so each has its own time limit and a broken one is named.
+const entries = Object.entries(modules).flatMap(([path, module]) =>
+  Object.entries(composeStories(module) as Record<string, ComponentType>).map(
+    ([name, Story]) => [`${path}: ${name}`, Story] as const,
+  ),
+);
 
-  for (const [path, module] of Object.entries(modules)) {
-    const stories = composeStories(module) as Record<string, ComponentType>;
-    for (const [name, Story] of Object.entries(stories)) {
-      const { container } = render(<Story />);
-      expect(container.innerHTML, `${path}: ${name} drew nothing`).not.toBe("");
-      cleanup();
-      drawn.push(`${path}: ${name}`);
-    }
-  }
+describe("every catalogue entry draws without error", () => {
+  test("the style guide has entries", () => {
+    expect(entries.length).toBeGreaterThan(0);
+  });
 
-  expect(errors.mock.calls, "an entry reported an error while drawing").toEqual([]);
-  expect(drawn.length).toBeGreaterThan(0);
+  test.each(entries)("%s", (_name, Story) => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { container } = render(<Story />);
+
+    expect(container.innerHTML, "drew nothing").not.toBe("");
+    expect(errors.mock.calls, "reported an error while drawing").toEqual([]);
+  });
 });

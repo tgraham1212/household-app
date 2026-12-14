@@ -1,0 +1,51 @@
+/* The Year grid: a wide table that scrolls in its own box when the window is narrow. */
+
+.scroll {
+  overflow-x: auto;
+}
+
+/* A group's name opens it: plain text that is still a button. */
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.open:hover {
+  color: var(--color-accent);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-quiet);
+}
+
+/* A category sits under its group, set in past the group's arrow. */
+.category {
+  display: inline-block;
+  padding-left: var(--space-6);
+  color: var(--color-text-quiet);
+}
+
+.toSort {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.gap {
+  display: inline-block;
+  width: var(--space-5);
+}
+
+.other {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}

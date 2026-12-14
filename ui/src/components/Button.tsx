@@ -13,6 +13,8 @@ export interface ButtonProps {
   disabled?: boolean;
   /** Take an equal share of the row, beside other growing buttons. */
   grow?: boolean;
+  /** The shorter button, for a table row or a side panel. */
+  compact?: boolean;
   onClick?: () => void;
 }
 
@@ -22,9 +24,10 @@ export function Button({
   type = "button",
   disabled = false,
   grow = false,
+  compact = false,
   onClick,
 }: ButtonProps) {
-  const classes = [styles[kind], grow ? styles.grow : ""].filter(Boolean).join(" ");
+  const classes = [styles[kind], grow ? styles.grow : "", compact ? styles.compact : ""].filter(Boolean).join(" ");
   return (
     <button type={type} className={classes} disabled={disabled} onClick={onClick}>
       {children}

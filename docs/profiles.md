@@ -70,18 +70,23 @@ The demo profile is invented data, down to the names of its institutions and sec
 |---|---|---|---|
 | Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
 | Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
-| Rewards Card | credit card | Summit Card Services | Subscriptions, groceries, dining, fuel and shopping, paid in full each month; statement details |
+| Rewards Card | credit card | Summit Card Services | Subscriptions on fixed days of the month, groceries, a weekly market, dining, fuel and shopping, paid in full each month; this month's payment is still to come; statement details |
 | Retirement Account | investment | Northfield Investments | 5 positions (4 funds and a money market fund), a purchase of each fund every month and a dividend every third month |
 | Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
 
-Every transaction has a category. Every account has a balance record on the 20th of each of
-the 18 months, and the investment account has its positions for each of those days too, so
-there is history to show. The demo has no connection to Plaid or anything else, and it can
+Every transaction has a bank label. The shops have detailed labels (hardware, books,
+pharmacy, sporting goods), Fit Club is labelled a gym, and one superstore has a label with no
+starting match, so the demo always has transactions in "To sort". The weekly market is on a
+rhythm but varies in amount, so it waits under Recurring › To sort. Every account has a
+balance record on the 20th of each of the 18 months (on the last day for the last month), and
+the investment account has its positions for each of those days too, so there is history
+to show. The demo has no connection to Plaid or anything else, and it can
 take none (`docs/connected-accounts.md`).
 
 It is produced by a generator from a seed number, and the same seed always produces exactly
-the same data, so tests and screenshots stay stable. Its last transaction is dated 30
-November 2026 regardless of when it is built.
+the same data, so tests and screenshots stay stable. It holds nothing after 13 December 2026,
+regardless of when it is built. While the demo is open, the app takes 13 December 2026 as
+today, so its current month always has spending so far and bills still to come.
 
 Its password is `household-demo`. The password is published on purpose: the sign-in screen
 shows it when `demo` is chosen, and `uv run household demo` prints it. Because anyone may
@@ -113,12 +118,16 @@ that needs new tables adds the next numbered file; existing files are never edit
 |---|---|---|
 | 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
 | 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
+| 3 | `003_cash_flow.sql` | Adds `category_groups`, `categories`, `vendor_rules`, `label_matches` and `vendor_repeats`, with the 16 starting groups, their 77 categories and the starting bank-label matches. `transactions` gains `owner_category_id`, the owner's own category for it. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
 the new one takes its name. Every account and transaction of a layout 1 profile is kept
 (`tests/test_layout.py`). What each table holds is described in
 `docs/connected-accounts.md`.
+
+Layout 3 only adds tables and one empty column, so every row is kept as it was. What its
+tables hold is described in `docs/cash-flow.md`.
 
 ## How amounts are stored
 

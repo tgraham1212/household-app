@@ -5,11 +5,21 @@ from datetime import date
 
 import pytest
 from household import demo
+from household.calculations import categories, recurring
+from household.calculations.recurring import Visit
+from household.cashflow import records
 from household.protection import WrongSecret, format
 
 TABLES = (
-    "accounts", "transactions", "balances", "securities", "positions", "investment_activity",
-    "card_details", "loan_details", "connections",
+    "accounts",
+    "transactions",
+    "balances",
+    "securities",
+    "positions",
+    "investment_activity",
+    "card_details",
+    "loan_details",
+    "connections",
 )
 
 
@@ -92,15 +102,63 @@ def test_demo_has_accounts_and_history(store):
 
 
 def test_demo_card_is_paid_in_full(store):
-    """Card spending and card payments cancel out, so the generator's sums are exact."""
+    """Card spending and card payments cancel out in every month before the current one, so
+    the generator's sums are exact; this month's payment is still to come."""
     demo.build(store)
     profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
     with profile.read() as connection:
-        balance = connection.execute(
-            "SELECT SUM(amount_minor) FROM transactions WHERE account_id = 3"
+        before, this_month = connection.execute(
+            "SELECT SUM(CASE WHEN posted_on < '2026-12-01' THEN amount_minor ELSE 0 END),"
+            " SUM(CASE WHEN posted_on >= '2026-12-01' THEN amount_minor ELSE 0 END)"
+            " FROM transactions WHERE account_id = 3"
+        ).fetchone()
+        owed = connection.execute(
+            "SELECT current_minor FROM balances WHERE account_id = 3 ORDER BY on_date DESC"
         ).fetchone()[0]
     profile.close()
-    assert balance == 0
+    assert before == 0
+    assert this_month < 0 and owed == -this_month
+
+
+def test_demo_shows_cash_flow(store):
+    """The demo has data for each cash flow view on its last day, which the engine takes as
+    today for the demo alone (design Decision 6)."""
+    assert demo.LAST_DAY == date(2026, 12, 13)
+    assert demo.today_for("demo", date(2027, 5, 1)) == demo.LAST_DAY
+    assert demo.today_for("home", date(2027, 5, 1)) == date(2027, 5, 1)
+
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    with profile.read() as connection:
+        choices = records.read_choices(connection)
+        rows = connection.execute("SELECT * FROM transactions WHERE NOT pending").fetchall()
+    profile.close()
+    assert "2026-12-10" <= max(row["posted_on"] for row in rows) <= "2026-12-13"
+
+    sorted_rows = [(row, categories.sort(row, choices)) for row in rows]
+    visits = [
+        Visit(row["id"], found.vendor, date.fromisoformat(row["posted_on"]), row["amount_minor"])
+        for row, found in sorted_rows
+    ]
+    found = recurring.find(visits, {}, demo.LAST_DAY)
+    rhythms = {item.rhythm for item in found.recurring}
+    assert {"monthly", "twice_monthly"} <= rhythms
+    assert "Saturday Farmers Market" in [item.vendor for item in found.to_sort]
+    # Fit Club is a gym, on a fixed day: recurring every month.
+    (gym,) = [item for item in found.recurring if item.vendor == "Fit Club"]
+    assert gym.rhythm == "monthly" and gym.amount_minor == 3900
+    gym_row = next(found for row, found in sorted_rows if row["description"] == "Fit Club")
+    assert gym_row.category.name == "Gym"
+    # Shops have their own labels; the superstore waits in "To sort".
+    shops = {row["description"]: found for row, found in sorted_rows}
+    assert shops["Pine & Oak Hardware"].category.name == "Maintenance & repairs"
+    assert shops["Lantern Books"].category.name == "Books"
+    assert shops["Northside Pharmacy"].category.name == "Pharmacy"
+    assert shops["Trail Outfitters"].category.name == "Sports"
+    assert shops["Bigbox Superstore"].category is None
+    # Bills still to come this month after the last day.
+    coming = [item for item in found.recurring if item.next_on.month == 12]
+    assert any(item.next_on > demo.LAST_DAY for item in coming)
 
 
 def test_demo_opens_with_the_published_password(store, credentials):

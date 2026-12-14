@@ -1,0 +1,586 @@
+"""What the Overview, Cash flow and Settings › Categories views are given (docs/cash-flow.md).
+
+Each view reads the open profile once and hands the rows to the calculations in
+`household.calculations` (Calcs 4 to 9). Nothing here changes the profile. Amounts leave as
+whole minor units with a currency, or as nothing when there is no figure.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+from fractions import Fraction
+
+from household.calculations import cash_flow, categories, net_worth, periods, recurring
+from household.calculations.categories import Category, Choices
+from household.calculations.vendors import vendor_key
+from household.cashflow.records import CashFlowProblem, read_choices
+from household.connections.views import money
+from household.protection.opened import OpenProfile
+
+CURRENCY = "USD"
+GRID_MONTHS = 12
+LATEST = 10  # transactions on the Overview
+SHOW = ("all", "to_sort", "recurring", "one_time")
+PAGE = 100
+_FROM = {
+    categories.OWNER: "you",
+    categories.VENDOR_RULE: "rule",
+    categories.BANK_LABEL: "bank",
+    categories.TO_SORT: "none",
+}
+
+
+def _money(minor: int | None) -> dict | None:
+    return money(minor, CURRENCY)
+
+
+@dataclass
+class _Profile:
+    """Everything a view needs, read once."""
+
+    choices: Choices
+    rows: list  # every transaction, as read
+    entries: list[cash_flow.Entry]
+    sorted_by_id: dict[int, categories.Sorted]
+    accounts: dict[int, dict]
+    balances: list
+    decisions: dict[str, str]
+    history_from: date | None
+
+
+def _read(profile: OpenProfile) -> _Profile:
+    with profile.read() as connection:
+        choices = read_choices(connection)
+        rows = connection.execute(
+            "SELECT * FROM transactions ORDER BY posted_on DESC, id DESC"
+        ).fetchall()
+        accounts = {
+            row["id"]: dict(row)
+            for row in connection.execute("SELECT id, name, kind, currency FROM accounts")
+        }
+        balances = connection.execute(
+            "SELECT account_id, on_date, current_minor FROM balances"
+        ).fetchall()
+        decisions = dict(connection.execute("SELECT vendor_key, decision FROM vendor_repeats"))
+    begins = min((row["posted_on"] for row in rows), default=None)
+    return _Profile(
+        choices=choices,
+        rows=rows,
+        entries=cash_flow.entries(rows, choices),
+        sorted_by_id={row["id"]: categories.sort(row, choices) for row in rows},
+        accounts=accounts,
+        balances=balances,
+        decisions=decisions,
+        history_from=date.fromisoformat(begins) if begins else None,
+    )
+
+
+def _visits(held: _Profile) -> list[recurring.Visit]:
+    """Posted transactions with an amount, for Calc 6."""
+    return [
+        recurring.Visit(
+            row["id"],
+            held.sorted_by_id[row["id"]].vendor,
+            date.fromisoformat(row["posted_on"]),
+            row["amount_minor"],
+        )
+        for row in held.rows
+        if not row["pending"] and row["amount_minor"] is not None
+    ]
+
+
+def _category(category: Category | None) -> dict | None:
+    if category is None:
+        return None
+    return {
+        "id": category.id,
+        "name": category.name,
+        "group_id": category.group_id,
+        "group": category.group,
+        "counts_as": category.counts_as,
+    }
+
+
+def _spending_groups(choices: Choices) -> list[tuple[int, str, list[Category]]]:
+    """The spending groups in the owner's order, each with its categories in order."""
+    groups: dict[int, tuple[int, str, list[Category]]] = {}
+    for category in choices.categories.values():
+        if category.counts_as == "spending":
+            groups.setdefault(category.group_id, (category.group_position, category.group, []))
+            groups[category.group_id][2].append(category)
+    found = []
+    for group_id, (_, name, members) in sorted(groups.items(), key=lambda g: g[1][0]):
+        found.append((group_id, name, sorted(members, key=lambda c: c.position)))
+    return found
+
+
+def _months(today: date, count: int = GRID_MONTHS) -> list[date]:
+    return [periods.month_start(today, back) for back in range(count - 1, -1, -1)]
+
+
+def _month_key(month: date) -> str:
+    return month.strftime("%Y-%m")
+
+
+def _row_of(months: list[date], amounts: dict[date, int]) -> dict:
+    return {
+        "months": [_money(amounts.get(month, 0)) for month in months],
+        "total": _money(sum(amounts.get(month, 0) for month in months)),
+    }
+
+
+def _usual(held: _Profile, today: date) -> tuple[dict[int | None, int], int]:
+    return cash_flow.usual_months(held.entries, held.history_from, today)
+
+
+def _sum_usual(usual: dict[int | None, int], members: list[Category]) -> int | None:
+    found = [usual.get(c.id, 0) for c in members]
+    return sum(found) if usual else None
+
+
+def _transaction(held: _Profile, row, repeats: dict[int, str]) -> dict:
+    sorted_ = held.sorted_by_id[row["id"]]
+    account = held.accounts.get(row["account_id"], {})
+    return {
+        "id": row["id"],
+        "account_id": row["account_id"],
+        "account": account.get("name"),
+        "posted_on": row["posted_on"],
+        "description": row["description"],
+        "merchant": row["merchant"],
+        "vendor": sorted_.vendor,
+        "bank_label": sorted_.bank_label,
+        "category": _category(sorted_.category),
+        "category_from": _FROM[sorted_.source],
+        "repeats": repeats.get(row["id"]),
+        "pending": bool(row["pending"]),
+        "amount": money(row["amount_minor"], row["currency"]),
+    }
+
+
+def _repeats(held: _Profile, today: date) -> dict[int, str]:
+    """The rhythm of each transaction that belongs to a recurring item, ended ones too."""
+    found = recurring.find(_visits(held), held.decisions, today, keep_ended=True)
+    return {tid: item.rhythm for item in found.recurring for tid in item.transaction_ids}
+
+
+# -- the register ------------------------------------------------------------------------
+
+
+def transactions(
+    profile: OpenProfile, account_id: int | None, page: int, show: str, today: date
+) -> dict:
+    """One page of transactions, newest first, with each one's category and whether it
+    repeats, filtered by `show` (requirement 11.21)."""
+    if show not in SHOW:
+        raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
+    held = _read(profile)
+    account = None
+    if account_id is not None:
+        if account_id not in held.accounts:
+            raise CashFlowProblem("missing", "There is no such account.")
+        account = held.accounts[account_id]
+    mine = [row for row in held.rows if account_id is None or row["account_id"] == account_id]
+    repeats = _repeats(held, today)
+    to_sort = [row for row in mine if held.sorted_by_id[row["id"]].category is None]
+    chosen = {
+        "all": mine,
+        "to_sort": to_sort,
+        "recurring": [row for row in mine if row["id"] in repeats],
+        "one_time": [row for row in mine if row["id"] not in repeats],
+    }[show]
+    pages = max(1, -(-len(chosen) // PAGE))
+    page = min(max(1, page), pages)
+    listed = chosen[(page - 1) * PAGE : page * PAGE]
+    return {
+        "account": account,
+        "transactions": [_transaction(held, row, repeats) for row in listed],
+        "total": len(chosen),
+        "to_sort": len(to_sort),
+        "page": page,
+        "pages": pages,
+        "show": show,
+        "history_begins_on": min((row["posted_on"] for row in mine), default=None),
+    }
+
+
+# -- year grid, calendar, by category, income --------------------------------------------
+
+
+def year_grid(profile: OpenProfile, today: date) -> dict:
+    """Spending of each spending group and its categories in each of 12 months
+    (requirement 11.15)."""
+    held = _read(profile)
+    months = _months(today)
+    by_category = cash_flow.spending_by_category_and_month(held.entries, months)
+    usual, rests_on = _usual(held, today)
+    groups = []
+    for group_id, name, members in _spending_groups(held.choices):
+        group_amounts: dict[date, int] = defaultdict(int)
+        rows = []
+        for category in members:
+            amounts = by_category.get(category.id, {})
+            for month, amount in amounts.items():
+                group_amounts[month] += amount
+            rows.append(
+                {
+                    "id": category.id,
+                    "name": category.name,
+                    "usual": _money(usual.get(category.id, 0) if usual else None),
+                    **_row_of(months, amounts),
+                }
+            )
+        groups.append(
+            {
+                "id": group_id,
+                "name": name,
+                "usual": _money(_sum_usual(usual, members)),
+                **_row_of(months, group_amounts),
+                "categories": rows,
+            }
+        )
+    unsorted = by_category.get(None, {})
+    total = {m: sum(by_category[c].get(m, 0) for c in by_category) for m in months}
+    return {
+        "months": [_month_key(month) for month in months],
+        "so_far": _month_key(months[-1]),
+        "groups": groups,
+        "to_sort": _row_of(months, unsorted),
+        "total": _row_of(months, total),
+        "usual_rests_on": rests_on,
+    }
+
+
+def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
+    """One month's spending on each day (requirement 11.16)."""
+    try:
+        first = date.fromisoformat(f"{month}-01") if month else periods.month_start(today)
+    except ValueError:
+        raise CashFlowProblem("invalid", "A month is written YYYY-MM.") from None
+    held = _read(profile)
+    days = cash_flow.spending_by_day(held.entries, first)
+    before, after = periods.month_start(first, 1), periods.month_start(first, -1)
+    # No stepping past the month of today, nor to a month wholly before the history.
+    begins = held.history_from
+    has_before = begins is None or first > periods.month_start(begins)
+    return {
+        "month": _month_key(first),
+        "today": today.isoformat(),
+        "days": [{"on": on.isoformat(), "spent": _money(amount)} for on, amount in days.items()],
+        "total": _money(sum(days.values())),
+        "before": _month_key(before) if has_before else None,
+        "after": _month_key(after) if after <= today else None,
+        "history_begins_on": held.history_from.isoformat() if held.history_from else None,
+    }
+
+
+def by_category(
+    profile: OpenProfile, today: date, group_id: int | None, category_id: int | None
+) -> dict:
+    """One group's or category's 12 months against its usual month, and its transactions
+    newest first (requirement 11.17)."""
+    held = _read(profile)
+    if (group_id is None) == (category_id is None):
+        raise CashFlowProblem("invalid", "Choose a group or a category.")
+    if category_id is not None:
+        if category_id not in held.choices.categories:
+            raise CashFlowProblem("missing", "There is no such category.")
+        members = [held.choices.categories[category_id]]
+        name = members[0].name
+    else:
+        members = sorted(
+            (c for c in held.choices.categories.values() if c.group_id == group_id),
+            key=lambda c: c.position,
+        )
+        if not members:
+            raise CashFlowProblem("missing", "There is no such group.")
+        name = members[0].group
+    months = _months(today)
+    by_month = cash_flow.spending_by_category_and_month(held.entries, months)
+    usual, rests_on = _usual(held, today)
+    ids = {c.id for c in members}
+    totals: dict[date, int] = defaultdict(int)
+    for category in members:
+        for month, amount in by_month.get(category.id, {}).items():
+            totals[month] += amount
+    start = months[0]
+    listed = [
+        row
+        for row in held.rows
+        if held.sorted_by_id[row["id"]].category
+        and held.sorted_by_id[row["id"]].category.id in ids
+        and row["posted_on"] >= start.isoformat()
+    ]
+    repeats = _repeats(held, today)
+    return {
+        "name": name,
+        "group_id": members[0].group_id,
+        "category_id": category_id,
+        "counts_as": members[0].counts_as,
+        "months": [_month_key(month) for month in months],
+        "spent": _row_of(months, totals),
+        "usual": _money(_sum_usual(usual, members)),
+        "usual_rests_on": rests_on,
+        "categories": [
+            {"id": c.id, "name": c.name, **_row_of(months, by_month.get(c.id, {}))} for c in members
+        ]
+        if category_id is None
+        else [],
+        "transactions": [_transaction(held, row, repeats) for row in listed],
+    }
+
+
+def income(profile: OpenProfile, today: date) -> dict:
+    """Income from each source in each of 12 months, and the latest month's deposits
+    (requirement 11.19)."""
+    held = _read(profile)
+    months = _months(today)
+    sources = cash_flow.income_by_source(held.entries, months)
+    listed = sorted(
+        ({"source": name, **_row_of(months, amounts)} for name, amounts in sources.items()),
+        key=lambda s: (-s["total"]["minor"], s["source"].casefold()),
+    )
+    earned = [e for e in held.entries if e.counts_as == "income" and e.on >= months[0]]
+    latest = max((periods.month_start(e.on) for e in earned), default=None)
+    deposits = [
+        _transaction(held, row, {})
+        for row in held.rows
+        if latest
+        and row["posted_on"] >= latest.isoformat()
+        and any(e.id == row["id"] for e in earned)
+    ]
+    total = {m: sum(s.get(m, 0) for s in sources.values()) for m in months}
+    return {
+        "months": [_month_key(month) for month in months],
+        "sources": listed,
+        "total": _row_of(months, total),
+        "latest_month": _month_key(latest) if latest else None,
+        "deposits": deposits,
+    }
+
+
+# -- recurring ------------------------------------------------------------------------
+
+
+def _item(held: _Profile, item: recurring.Item) -> dict:
+    newest = held.sorted_by_id[item.transaction_ids[-1]]
+    category = newest.category
+    counts = categories.counts_as(newest, -1 if item.direction == "out" else 1)
+    row = next(r for r in held.rows if r["id"] == item.transaction_ids[-1])
+    return {
+        "vendor": item.vendor,
+        "direction": item.direction,
+        "rhythm": item.rhythm,
+        "category": _category(category),
+        "counts_as": counts,
+        "account": held.accounts.get(row["account_id"], {}).get("name"),
+        "amount": _money(item.amount_minor),
+        "approximate": item.approximate,
+        "low": _money(item.low_minor),
+        "high": _money(item.high_minor),
+        "last_on": item.last_on.isoformat(),
+        "next_on": item.next_on.isoformat() if item.next_on else None,
+        "visits": item.visits,
+        "a_year": _money(item.per_year_minor) if counts != "not_counted" else None,
+        "decided_by_owner": item.decided_by_owner,
+    }
+
+
+def _recurring_found(held: _Profile, today: date) -> recurring.Found:
+    return recurring.find(_visits(held), held.decisions, today)
+
+
+def recurring_view(profile: OpenProfile, today: date) -> dict:
+    """Recurring items by rhythm, the recurring money in and out a month, and the vendors to
+    sort (requirement 11.20)."""
+    held = _read(profile)
+    found = _recurring_found(held, today)
+    items = [_item(held, item) for item in found.recurring]
+    a_month = {"in": Fraction(0), "out": Fraction(0)}
+    for item, shown in zip(found.recurring, items, strict=True):
+        if shown["counts_as"] != "not_counted":
+            sign = 1 if (item.direction == "out") == (shown["counts_as"] == "spending") else -1
+            key = "out" if shown["counts_as"] == "spending" else "in"
+            a_month[key] += sign * Fraction(item.per_year_minor, 12)
+    groups = [
+        {"rhythm": rhythm, "items": [i for i in items if i["rhythm"] == rhythm]}
+        for rhythm in recurring.RHYTHMS
+        if any(i["rhythm"] == rhythm for i in items)
+    ]
+    return {
+        "in_a_month": _money(round(a_month["in"])),
+        "out_a_month": _money(round(a_month["out"])),
+        "groups": groups,
+        "to_sort": [_item(held, item) for item in found.to_sort],
+    }
+
+
+# -- the overview -----------------------------------------------------------------------
+
+
+def overview(profile: OpenProfile, period: str, today: date) -> dict:
+    """The chosen period at a glance (requirements 11.23 to 11.27)."""
+    period = period.upper()
+    if period not in periods.PERIODS:
+        raise CashFlowProblem("invalid", f"A period is one of {', '.join(periods.PERIODS)}.")
+    held = _read(profile)
+    start = periods.period_start(period, today)
+    accounts = list(held.accounts.values())
+    worth = net_worth.net_worth(accounts, held.balances, today)
+    before = net_worth.net_worth(accounts, held.balances, start - timedelta(days=1))
+    series = net_worth.month_ends(accounts, held.balances, _months(today), today)
+    spent = cash_flow.spent(held.entries, start, today)
+    earned = cash_flow.earned(held.entries, start, today)
+    usual, rests_on = _usual(held, today)
+
+    groups = []
+    for group_id, name, members in _spending_groups(held.choices):
+        ids = {c.id for c in members}
+        group_spent = sum(
+            e.spent_minor
+            for e in held.entries
+            if e.category and e.category.id in ids and start <= e.on <= today
+        )
+        group_usual = (
+            sum(periods.usual_for_period(usual.get(c.id, 0), period, today) for c in members)
+            if usual
+            else None
+        )
+        groups.append(
+            {
+                "id": group_id,
+                "name": name,
+                "spent": _money(group_spent),
+                "usual": _money(group_usual),
+            }
+        )
+    unsorted = sum(
+        e.spent_minor for e in held.entries if e.category is None and start <= e.on <= today
+    )
+    usual_month_total = sum(usual.values()) if usual else None
+    usual_period = sum(g["usual"]["minor"] for g in groups) if usual else None
+    found = {
+        "period": period,
+        "starts_on": start.isoformat(),
+        "today": today.isoformat(),
+        "net_worth": _money(worth.total_minor),
+        "net_worth_left_out": worth.left_out,
+        "net_worth_change": _money(worth.total_minor - before.total_minor),
+        "net_worth_by_month": [
+            {
+                "month": _month_key(periods.month_start(point.on)),
+                "net_worth": _money(point.total_minor),
+            }
+            for point in series
+        ],
+        "spent": _money(spent),
+        "income": _money(earned),
+        "saved": _money(earned - spent),
+        "usual_month": _money(usual_month_total),
+        "usual_period": _money(usual_period),
+        "spent_against_usual": _money(spent - usual_period if usual_period is not None else None),
+        "usual_rests_on": rests_on,
+        "groups": groups,
+        "to_sort_spent": _money(unsorted),
+        "latest": [_transaction(held, row, {}) for row in held.rows[:LATEST]],
+    }
+    if period == "MTD":
+        recurring_items = _recurring_found(held, today).recurring
+        coming = [
+            cash_flow.Coming(
+                item,
+                categories.counts_as(
+                    held.sorted_by_id[item.transaction_ids[-1]],
+                    -1 if item.direction == "out" else 1,
+                ),
+                held.sorted_by_id[item.transaction_ids[-1]].category,
+            )
+            for item in recurring_items
+        ]
+        ahead = cash_flow.month_ahead(held.entries, coming, today)
+        found["coming_up"] = [
+            {**_item(held, c.item), "next_on": c.item.next_on.isoformat()} for c in ahead.coming
+        ]
+        found["still_to_come"] = _money(ahead.spend_to_come_minor)
+        found["income_to_come"] = _money(ahead.income_to_come_minor)
+        found["left_at_month_end"] = _money(ahead.left_at_month_end_minor)
+    else:
+        months = periods.months_in(start, today)
+        by_month = defaultdict(int)
+        for e in held.entries:
+            if start <= e.on <= today:
+                by_month[periods.month_start(e.on)] += e.spent_minor
+        found["by_month"] = [
+            {"month": _month_key(month), "spent": _money(by_month.get(month, 0))}
+            for month in months
+        ]
+    return found
+
+
+# -- settings › categories ----------------------------------------------------------------
+
+
+def categories_view(profile: OpenProfile, today: date) -> dict:
+    """Groups and categories, vendor rules and the bank labels seen in the last 12 months
+    (requirement 11.9)."""
+    held = _read(profile)
+    with profile.read() as connection:
+        group_rows = connection.execute(
+            "SELECT * FROM category_groups ORDER BY position"
+        ).fetchall()
+        rule_rows = connection.execute(
+            "SELECT * FROM vendor_rules ORDER BY vendor COLLATE NOCASE"
+        ).fetchall()
+    groups = [
+        {
+            "id": group["id"],
+            "name": group["name"],
+            "counts_as": group["counts_as"],
+            "categories": [
+                {"id": c.id, "name": c.name}
+                for c in sorted(
+                    (c for c in held.choices.categories.values() if c.group_id == group["id"]),
+                    key=lambda c: c.position,
+                )
+            ],
+        }
+        for group in group_rows
+    ]
+    by_vendor: dict[str, int] = defaultdict(int)
+    for sorted_ in held.sorted_by_id.values():
+        by_vendor[vendor_key(sorted_.vendor)] += 1
+    rules = [
+        {
+            "id": rule["id"],
+            "vendor": rule["vendor"],
+            "category": _category(held.choices.categories.get(rule["category_id"])),
+            "transactions": by_vendor.get(rule["vendor_key"], 0),
+            "set_on": rule["set_on"],
+        }
+        for rule in rule_rows
+    ]
+    since = (today - timedelta(days=365)).isoformat()
+    seen: dict[str, int] = defaultdict(int)
+    example: dict[str, object] = {}
+    for row in held.rows:
+        label = categories.bank_label(row)
+        if label and row["posted_on"] >= since:
+            seen[label] += 1
+            example.setdefault(label, row)
+    labels = []
+    for label in sorted(seen):
+        # The match that applies to it: its own, or its primary label's (Calc 5).
+        applies, category_id = categories.label_match(example[label], held.choices.label_matches)
+        labels.append(
+            {
+                "label": label,
+                "category": _category(
+                    held.choices.categories.get(category_id) if applies else None
+                ),
+                "own_match": label in held.choices.label_matches,
+                "transactions": seen[label],
+            }
+        )
+    return {"groups": groups, "vendor_rules": rules, "bank_labels": labels}

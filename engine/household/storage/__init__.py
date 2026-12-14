@@ -25,6 +25,11 @@ def migrations() -> list[tuple[int, Path]]:
     return sorted(found)
 
 
+def latest_version() -> int:
+    """The layout this version of the app brings a profile up to."""
+    return migrations()[-1][0]
+
+
 def schema_version(connection: sqlite3.Connection) -> int:
     return connection.execute("PRAGMA user_version").fetchone()[0]
 

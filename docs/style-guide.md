@@ -131,14 +131,14 @@ Each component is four files side by side in `ui/src/components/`: the component
 | Component | What it is | Requirement |
 |---|---|---|
 | `ui/src/components/AppIcon.tsx` | The house on the total line: roof, chimney and door standing on a double rule. The browser-tab icon is the same drawing. | 7.10 |
-| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as tabs standing on a double rule; on the right, the refresh line, the open profile and "read-only", then the gear for Settings and the padlock for Lock; below the rule, the current section's views. Settings is not a tab: while it is open, the gear is filled and Settings' views sit below the rule. With no sections it shows only the top line. | 7.10, 7.11 |
+| `ui/src/components/AppHeader.tsx` | Icon and name; the sections as plain words above a double rule, the current one underlined in the accent colour; on the right, the refresh line, the open profile and "read-only", then the gear for Settings and the padlock for Lock; below the rule, the current section's views, the current one underlined. A section with a single view, such as the Overview, lists no views; the row then holds only its controls. Settings is not a tab: while it is open, the gear is filled and Settings' views sit below the rule. With no sections it shows only the top line. | 7.10, 7.11 |
 | `ui/src/components/HeaderIcons.tsx` | The gear and the padlock, drawn on the app icon's 32-unit grid in the same manner: solid shapes, the roof's round-ended stroke for the shackle and the door's square for the keyhole. The drawings are in `ui/src/tokens/icon.ts`. | 7.10 |
 | `ui/src/components/IconButton.tsx` | A square button drawn with an icon and no words. Its name is read out and shown as a tooltip; the current one is filled like the current tab. | 7.12 |
 | `ui/src/components/RefreshLine.tsx` | When the data was last refreshed, the Refresh button, and a "!" mark with how many connections need attention. While a refresh runs, the button is switched off and the line names the institution being read. Dates and times are written by `ui/src/format/dates.ts`. | 10.16 |
 | `ui/src/components/Panel.tsx` | A titled part of a screen, opened by a rule across its top, with an optional note on the right. | |
 | `ui/src/components/DataTable.tsx` | A table with quiet column headings, banded rows, right-aligned figures, an optional selected row and an optional total row closed by a double rule. Tables stacked as the groups of one list draw their headings once; the others keep them for screen readers. | 7.9 |
 | `ui/src/components/Money.tsx` | An amount of money, in full or in whole units with the exact amount as its tooltip. The text is built by `ui/src/format/money.ts`. | 4.4, 4.5, 7.8 |
-| `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour. | 7.7 |
+| `ui/src/components/Change.tsx` | A percentage change with a sign and an arrow, in the gain or loss colour; for spending, a rise takes the loss colour. | 7.7 |
 | `ui/src/components/Legend.tsx` | Names beside their colours, for charts. | 7.13 |
 | `ui/src/components/MonthStepper.tsx` | Previous and next buttons around a month's name. It reports the button pressed; it holds no data. | 7.12 |
 | `ui/src/components/Plate.tsx` | The centred layout of every screen shown before a profile is open: the icon, the app's name, a double rule, an optional heading, then the screen's content. Three widths: 360, 400 and 480 pixels. | 7.17 |
@@ -148,11 +148,15 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/Checkbox.tsx` | A tick box with its sentence beside it. | 7.18 |
 | `ui/src/components/Notice.tsx` | A message that something was refused: a "!" mark, what happened, and an optional second line such as how long to wait. Screen readers announce it when it appears. | 7.18 |
 | `ui/src/components/KeyGrid.tsx` | A recovery key as 8 groups of 4 characters in a grid 4 wide, closed by a double rule. | 8.7 |
+| `ui/src/components/NotBuilt.tsx` | What a view shows before it is built: the one quiet line "Not built yet." | 7.19 |
+| `ui/src/components/PeriodChoice.tsx` | The Overview's periods as words, MTD 3M 6M YTD 1Y, the chosen one underlined like the current view. Each says its full name to a screen reader. | 11.23 |
+| `ui/src/components/Switch.tsx` | A boxed row of a few buttons choosing one way to show something, such as Table or Charts, or the Register's filters. The chosen one is filled. | 11.17, 11.19, 11.21 |
+| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. | 11.27 |
+| `ui/src/components/CategorySelect.tsx` | One drop-down of the owner's categories: each group a heading with its categories beneath; optionally "All of" each group, and "To sort". It shares its styles with `TextField`. | 11.9 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
-spending, where a rise is the bad direction, the screens that show spending will need the
-colours the other way round; that option is not built yet and belongs to the change that
-adds those screens.
+spending, where a rise is the bad direction, `riseIsLoss` turns the colours the other way
+round; the sign and the arrow still follow the number.
 
 ## Screens
 
@@ -169,18 +173,28 @@ The entries are given invented names and answers and never call the engine.
 | `ui/src/screens/RecoveryKeyScreen.tsx` | The new recovery key, shown once, with Copy, Print and a tick box to confirm it was saved. |
 | `ui/src/screens/ResetPasswordScreen.tsx` | Set a new password with the recovery key or the Windows account. |
 | `ui/src/screens/AccountsScreen.tsx` | Assets, Accounts: every account by kind with its balance and date, the net of them all, and the chosen account's figures beside the list with its latest transactions or its positions. |
-| `ui/src/screens/TransactionsScreen.tsx` | Spending, Register: all accounts' transactions together, each naming its account, or one account's; newest first, 100 to a page, and the day the history begins; the account picker for the views row. |
+| `ui/src/screens/OverviewScreen.tsx` | Overview: the chosen period at a glance. Figures across the top: for the month to date, net worth, spent so far, still to come, usual month, income so far and left at month end; for longer periods, net worth with its change since the period began, spent against usual, usual for the period, income and saved. Below: net worth by month; spending by group against the usual for the period, each group opening By category; Coming up for the month to date, or spending by month against a usual month; and the 10 latest transactions. An account left out of net worth is named under it. |
+| `ui/src/screens/YearGridScreen.tsx` | Cash flow, Year grid: each spending group's spending in each of the 12 months to the current month, marked "so far", with its usual month and 12-month total, a To sort row and an "All spending" total row. A group's name opens it to its categories. Each month is shaded warm over the row's usual month or cool under it. As charts: the groups stacked by month, the first 7 in their colours and the rest as Other, with Other's groups named beneath. |
+| `ui/src/screens/CalendarScreen.tsx` | Cash flow, Calendar: one month in weeks from Sunday, each day's spending, each week's total, the month's total once beside the heading, and the spending added up by day. Days still to come show only their number. The month stepper for the views row is `CalendarStepper`. |
+| `ui/src/screens/ByCategoryScreen.tsx` | Cash flow, By category: figures for the month so far, the usual month and 12 months, then the group's or category's months as a shaded table or a chart, then its transactions. A group is split into its categories with each one's share; a single category is charted against its usual month. The choice of group or category for the views row is `ByCategoryChoice`. |
+| `ui/src/screens/IncomeScreen.tsx` | Cash flow, Income: the latest month's income and the last 12 months as figures; income by source and month as a table with an All income total, or as stacked columns; each source's 12-month total and share; the latest month's deposits. |
+| `ui/src/screens/RecurringScreen.tsx` | Cash flow, Recurring: the recurring money in and out a month and what is left; while any vendors wait, "To sort (n)" with Recurring and One-time for each; then one table for each rhythm (every week to every year), each item with group, category, account, usual amount ("about" when it varies), last and next dates and its amount over a year, or "not counted". |
+| `ui/src/screens/TransactionsScreen.tsx` | Cash flow, Register: all accounts' transactions together, each naming its account, or one account's; newest first, 100 to a page, and the day the history begins. Each row shows its category, "To sort" in the accent colour while none is given, and how often it repeats. Given the owner's categories, the chosen transaction sits in a panel beside the list (`TransactionPanel.tsx`: its category to change once or every time for its vendor, with how many others that changes; its account, what the bank said, its full description and whether it repeats; nothing is saved until Save). The filters (`RegisterFilters`: All, To sort with its count, Recurring, One-time) and the account picker sit in the views row. |
 | `ui/src/screens/HoldingsScreen.tsx` | Investments, Holdings: each investment account's positions and total. |
 | `ui/src/screens/ConnectionsScreen.tsx` | Settings, Connections: each connection, its last refresh and what needs attention; the last refresh's result; adding the logins made earlier; connecting and renewing. |
 | `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, as reported or as the owner sets it. |
+| `ui/src/screens/CategoriesScreen.tsx` | Settings, Categories: the groups in the owner's order, each with what it counts as, its categories, up and down buttons and Change (rename the group, rename a category, add one); a form to add a group; the vendor rules with their counts and Remove; the bank's labels seen in the last 12 months, in plain words, each with its category or To sort. A refused change shows the engine's words beside the form that sent it. |
 | `ui/src/screens/StatusScreen.tsx` | Settings, Status: the version, the open profile and the newest backup copy. |
 
 They share `ui/src/screens/attempt.tsx` (what to show when a password is refused, and the
 countdown until the next try is allowed) and `ui/src/screens/screens.module.css` (the
 spacing of a form on the plate). The first five are drawn on the `Plate` (requirement 7.17);
 what they ask the engine is described in `docs/profile-protection.md`. The data views share
-`ui/src/screens/views.tsx` (kind names, missing figures, the tables of transactions and
-positions) and `ui/src/screens/views.module.css`; they are shown inside the header by
+`ui/src/screens/views.tsx` (kind names, missing figures, how often something repeats, the
+tables of transactions and positions) and `ui/src/screens/views.module.css`; the cash flow views
+also share `ui/src/screens/cashFlowParts.tsx` (month names, Table or Charts, figures shaded
+against a usual month) and `ui/src/screens/cashFlowColours.ts` (the first 7 groups or
+categories in colour, the rest as Other); they are shown inside the header by
 `ui/src/SignedIn.tsx`, which asks the engine for their data. Where each sits is in
 `docs/screen-map.md`.
 
