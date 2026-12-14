@@ -60,3 +60,12 @@ test("offers no whole groups and no To sort unless asked", () => {
   expect(screen.queryByRole("option", { name: /^All of/ })).toBeNull();
   expect(screen.queryByRole("option", { name: "To sort" })).toBeNull();
 });
+
+test("with nothing chosen yet and no To sort, says Choose and cannot go back to it", () => {
+  render(<CategorySelect label="Category" groups={startingGroups} value={null} onChange={() => {}} />);
+
+  expect(screen.queryByRole("option", { name: "To sort" })).toBeNull();
+  const prompt = screen.getByRole("option", { name: "Choose" }) as HTMLOptionElement;
+  expect(prompt.selected).toBe(true);
+  expect(prompt.disabled).toBe(true);
+});

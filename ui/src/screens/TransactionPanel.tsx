@@ -87,7 +87,6 @@ export function TransactionPanel({ transaction, groups, account, onReach, onSave
             setChosen(choice === null ? null : choice.id);
             if (choice === null) setEveryTime(false);
           }}
-          noneLabel="To sort"
           compact
         />
         <Checkbox

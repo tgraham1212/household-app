@@ -22,7 +22,8 @@ export interface CategorySelectProps {
   onChange: (choice: CategoryChoice) => void;
   /** Offer each whole group as a choice too. */
   wholeGroups?: boolean;
-  /** The words for choosing nothing, such as "To sort". With none, nothing cannot be chosen. */
+  /** The words for choosing nothing, such as "To sort". With none, nothing cannot be chosen:
+   * while nothing is chosen the menu says "Choose", and that line cannot be picked. */
   noneLabel?: string;
   /** Hide the label from sight; a screen reader still says it. */
   hideLabel?: boolean;
@@ -66,7 +67,15 @@ export function CategorySelect({
         disabled={disabled}
         autoComplete="off"
       >
-        {(noneLabel !== undefined || value === null) && <option value="">{noneLabel ?? "Choose"}</option>}
+        {noneLabel !== undefined ? (
+          <option value="">{noneLabel}</option>
+        ) : (
+          value === null && (
+            <option value="" disabled>
+              Choose
+            </option>
+          )
+        )}
         {groups.map((group) => (
           <optgroup key={group.id} label={group.name}>
             {wholeGroups && <option value={`group:${group.id}`}>All of {group.name}</option>}

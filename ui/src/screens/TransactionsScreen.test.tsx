@@ -202,6 +202,9 @@ test("changes a category beside the list", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(onSave).toHaveBeenLastCalledWith(7, groceries, true);
 
+  // To sort is where a transaction waits, not a category to choose.
+  expect(within(category).queryByRole("option", { name: "To sort" })).toBeNull();
+
   // Cancelled: nothing is saved and the category is what it was.
   onSave.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
