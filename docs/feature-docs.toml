@@ -46,6 +46,7 @@ code = [
     "engine/household/storage/migrations/001_initial.sql",
     "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/storage/migrations/003_cash_flow.sql",
+    "engine/household/storage/migrations/004_investments.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]

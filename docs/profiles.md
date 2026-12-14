@@ -7,8 +7,10 @@ trying things out.
 
 - **Code:** `engine/household/profiles.py` (list, create, open, set a new password),
   `engine/household/storage/__init__.py` (the profile's database, held in memory),
-  `engine/household/storage/migrations/001_initial.sql` and
-  `engine/household/storage/migrations/002_connected_accounts.sql` (the database layout),
+  `engine/household/storage/migrations/001_initial.sql`,
+  `engine/household/storage/migrations/002_connected_accounts.sql`,
+  `engine/household/storage/migrations/003_cash_flow.sql` and
+  `engine/household/storage/migrations/004_investments.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
 - **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
@@ -119,6 +121,7 @@ that needs new tables adds the next numbered file; existing files are never edit
 | 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
 | 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
 | 3 | `003_cash_flow.sql` | Adds `category_groups`, `categories`, `vendor_rules`, `label_matches` and `vendor_repeats`, with the 16 starting groups, their 77 categories and the starting bank-label matches. `transactions` gains `owner_category_id`, the owner's own category for it. |
+| 4 | `004_investments.sql` | Adds `prices` (one market price per symbol per trading day), `price_reads` (when each symbol was last asked for) and `settings` (the owner's settings, starting with the tax rates 22%, 15% and 5%). `accounts` gains `investment_type`, Retirement or Brokerage as the owner set it. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
@@ -128,6 +131,9 @@ the new one takes its name. Every account and transaction of a layout 1 profile 
 
 Layout 3 only adds tables and one empty column, so every row is kept as it was. What its
 tables hold is described in `docs/cash-flow.md`.
+
+Layout 4 also only adds tables, one empty column and the starting tax rates. What its
+tables hold is described in `docs/investments.md`.
 
 ## How amounts are stored
 

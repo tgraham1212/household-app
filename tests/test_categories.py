@@ -111,7 +111,7 @@ def test_starting_categories(store):
     values = _layout_2_file(store, "older")
     profile = store.open("older", PASSWORD)
     with profile.read() as connection:
-        assert storage.schema_version(connection) == 3
+        assert storage.schema_version(connection) == storage.latest_version()
         assert _groups_and_categories(connection) == STARTING
         row = connection.execute("SELECT * FROM transactions WHERE id = 7").fetchone()
         assert {key: row[key] for key in values} == values

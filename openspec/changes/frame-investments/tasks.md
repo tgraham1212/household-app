@@ -13,8 +13,8 @@
 
 ## 3. Layout 4
 
-- [ ] 3.1 Write `engine/household/storage/migrations/004_investments.sql` (design Decision 3: `prices`, `price_reads`, `settings` with the starting tax rates 22, 15 and 5, and `accounts.investment_type`); extend `tests/test_layout.py` for layout 4, with a layout 3 profile keeping every value and gaining the starting rates; verify `uv run pytest tests/test_layout.py` passes
-- [ ] 3.2 Add layout 4 to "How the database layout changes over time" in `docs/profiles.md` and register `004_investments.sql` there in `docs/feature-docs.toml`; verify the table names the file and its tables and `uv run pytest tests/test_feature_docs.py` passes
+- [x] 3.1 Write `engine/household/storage/migrations/004_investments.sql` (design Decision 3: `prices`, `price_reads`, `settings` with the starting tax rates 22, 15 and 5, and `accounts.investment_type`); extend `tests/test_layout.py` for layout 4, with a layout 3 profile keeping every value and gaining the starting rates; verify `uv run pytest tests/test_layout.py` passes
+- [x] 3.2 Add layout 4 to "How the database layout changes over time" in `docs/profiles.md` and register `004_investments.sql` there in `docs/feature-docs.toml`; verify the table names the file and its tables and `uv run pytest tests/test_feature_docs.py` passes
 
 ## 4. Prices in the refresh
 
