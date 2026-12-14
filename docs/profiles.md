@@ -73,16 +73,32 @@ The demo profile is invented data, down to the names of its institutions and sec
 | Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
 | Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
 | Rewards Card | credit card | Summit Card Services | Subscriptions on fixed days of the month, groceries, a weekly market, dining, fuel and shopping, paid in full each month; this month's payment is still to come; statement details |
-| Retirement Account | investment | Northfield Investments | 5 positions (4 funds and a money market fund), a purchase of each fund every month and a dividend every third month |
+| Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |
 | Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
+| Brokerage Account | investment, reported as `brokerage` | Northfield Investments | 7 positions (`NFTSX`, 5 invented stocks and the money market fund); a deposit each month, 12 buys of 6 stocks and 14 sales |
 
 Every transaction has a bank label. The shops have detailed labels (hardware, books,
 pharmacy, sporting goods), Fit Club is labelled a gym, and one superstore has a label with no
 starting match, so the demo always has transactions in "To sort". The weekly market is on a
 rhythm but varies in amount, so it waits under Recurring › To sort. Every account has a
 balance record on the 20th of each of the 18 months (on the last day for the last month), and
-the investment account has its positions for each of those days too, so there is history
-to show. The demo has no connection to Plaid or anything else, and it can
+the investment accounts have their positions for each of those days too, so there is history
+to show.
+
+The investment accounts are built for the Investments tab (`docs/investments.md`):
+
+- Both held shares before the 18 months began, so each has a "before" lot. `NFTSX` is in
+  both.
+- The 14 Brokerage sales are short and long term, with gains and losses in 2025 and 2026.
+  One sale takes from two lots, and one lot bought in January 2026 turns long term within
+  90 days of the last day.
+- The 25 `NFINX` moved into the Retirement Account keep no cost, as shares moved in from
+  another broker do.
+- Daily prices for the 10 symbols held and for `SPY` cover the 730 days up to the last
+  day, on weekdays: an invented walk from the seed. `GRNS` splits 3 for 1 on 15 April 2026,
+  reported only by the prices, as Tiingo would.
+- Every share and every cent that moves is in the activity, so the values worked back from
+  each month's positions agree exactly with the recorded balances. The demo has no connection to Plaid or anything else, and it can
 take none (`docs/connected-accounts.md`).
 
 It is produced by a generator from a seed number, and the same seed always produces exactly

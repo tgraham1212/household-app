@@ -39,8 +39,8 @@
 
 ## 8. The demo profile
 
-- [ ] 8.1 Extend `engine/household/demo.py` as design Decision 9 says (Brokerage Account with about 14 sales, the existing account reported as `ira`, `NFTSX` in both, a share transfer in, daily invented prices for every symbol and `SPY` with one split, one lot turning long term within 90 days of 2026-12-13); update `tests/test_demo_profile.py`, with a test that the demo has sales in both accounts, both terms, gains and losses in 2025 and 2026, a sale spanning 2 lots, a "before" lot in each account, and no account named by the 12.18 check; verify `uv run pytest tests/test_demo_profile.py` passes and two builds are identical
-- [ ] 8.2 Update "The demo profile" in `docs/profiles.md`; verify the accounts, symbols and counts it states match a built demo profile
+- [x] 8.1 Extend `engine/household/demo.py` as design Decision 9 says (Brokerage Account with about 14 sales, the existing account reported as `ira`, `NFTSX` in both, a share transfer in, daily invented prices for every symbol and `SPY` with one split, one lot turning long term within 90 days of 2026-12-13); update `tests/test_demo_profile.py`, with a test that the demo has sales in both accounts, both terms, gains and losses in 2025 and 2026, a sale spanning 2 lots, a "before" lot in each account, and no account named by the 12.18 check; verify `uv run pytest tests/test_demo_profile.py` passes and two builds are identical
+- [x] 8.2 Update "The demo profile" in `docs/profiles.md`; verify the accounts, symbols and counts it states match a built demo profile
 
 ## 9. The engine's requests
 
