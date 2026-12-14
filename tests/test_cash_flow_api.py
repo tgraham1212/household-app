@@ -112,7 +112,11 @@ def test_cash_flow_views(shown):
     assert len(november["days"]) == 30
     assert sum(_money(d["spent"]) for d in november["days"]) == _money(november["total"])
     assert (november["before"], november["after"]) == ("2026-10", "2026-12")
-    assert shown.get("/api/cash-flow/calendar").json()["month"] == "2026-12"
+    december = shown.get("/api/cash-flow/calendar").json()
+    assert (december["month"], december["after"]) == ("2026-12", None)
+    begins = december["history_begins_on"][:7]
+    first = shown.get("/api/cash-flow/calendar", params={"month": begins}).json()
+    assert first["before"] is None and first["after"] is not None
     assert shown.get("/api/cash-flow/calendar", params={"month": "Nov"}).status_code == 400
 
     by_group = shown.get("/api/cash-flow/by-category", params={"group": food["id"]}).json()

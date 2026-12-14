@@ -261,13 +261,17 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
         raise CashFlowProblem("invalid", "A month is written YYYY-MM.") from None
     held = _read(profile)
     days = cash_flow.spending_by_day(held.entries, first)
+    before, after = periods.month_start(first, 1), periods.month_start(first, -1)
+    # No stepping past the month of today, nor to a month wholly before the history.
+    begins = held.history_from
+    has_before = begins is None or first > periods.month_start(begins)
     return {
         "month": _month_key(first),
         "today": today.isoformat(),
         "days": [{"on": on.isoformat(), "spent": _money(amount)} for on, amount in days.items()],
         "total": _money(sum(days.values())),
-        "before": _month_key(periods.month_start(first, 1)),
-        "after": _month_key(periods.month_start(first, -1)),
+        "before": _month_key(before) if has_before else None,
+        "after": _month_key(after) if after <= today else None,
         "history_begins_on": held.history_from.isoformat() if held.history_from else None,
     }
 
