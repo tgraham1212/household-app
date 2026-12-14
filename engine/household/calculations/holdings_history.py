@@ -76,6 +76,8 @@ class AccountRows:
     cash: dict[str, int] = field(default_factory=dict)
     items: list[Item] = field(default_factory=list)
     balances: dict[str, int] = field(default_factory=dict)
+    # By day of a refresh: the broker's cost basis of each non-cash security, if given.
+    costs: dict[str, dict[int, int | None]] = field(default_factory=dict)
 
 
 @dataclass
@@ -160,18 +162,19 @@ def _days(first: str, last: str) -> list[str]:
     return [(start + timedelta(days=n)).isoformat() for n in range((end - start).days + 1)]
 
 
-def _splits(rows: AccountRows, book: PriceBook, by_day: dict[str, list]) -> dict[str, dict]:
+def tiingo_splits(rows: AccountRows, book: PriceBook) -> dict[str, dict[int, Decimal]]:
     """Tiingo's splits of the securities in this account, on days Plaid reported none."""
+    reported = {
+        (item.on, item.security_id)
+        for item in rows.items
+        if (item.kind or "").lower() == "transfer" and (item.subkind or "").lower() == "split"
+    }
     found: dict[str, dict[int, Decimal]] = {}
     for security in rows.securities.values():
         if security.cash_like or not security.symbol:
             continue
         for on, factor in book.splits.get(security.symbol, {}).items():
-            reported = any(
-                item.security_id == security.id and (item.subkind or "").lower() == "split"
-                for item, _ in by_day.get(on, [])
-            )
-            if not reported:
+            if (on, security.id) not in reported:
                 found.setdefault(on, {})[security.id] = factor
     return found
 
@@ -192,7 +195,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
             dividends[item.on] = dividends.get(item.on, 0) + made.dividend
         if not made.listed:
             unlisted.append(item)
-    splits = _splits(rows, book, by_day)
+    splits = tiingo_splits(rows, book)
 
     def value(held: dict[int, Decimal], cash: int, day: str) -> int | None:
         total = cash
@@ -300,10 +303,12 @@ def load(connection) -> dict[int, AccountRows]:
         )
     }
     for row in connection.execute(
-        "SELECT account_id, security_id, on_date, quantity, price, value_minor FROM positions"
+        "SELECT account_id, security_id, on_date, quantity, price, value_minor,"
+        " cost_basis_minor FROM positions"
     ):
         rows = accounts[row["account_id"]]
         held = rows.positions.setdefault(row["on_date"], {})
+        costs = rows.costs.setdefault(row["on_date"], {})
         if securities[row["security_id"]].cash_like:
             in_cash = row["value_minor"]
             if in_cash is None and row["price"] is not None:
@@ -311,6 +316,7 @@ def load(connection) -> dict[int, AccountRows]:
             rows.cash[row["on_date"]] = rows.cash.get(row["on_date"], 0) + (in_cash or 0)
         else:
             held[row["security_id"]] = Decimal(row["quantity"])
+            costs[row["security_id"]] = row["cost_basis_minor"]
     for row in connection.execute(
         "SELECT id, account_id, security_id, on_date, kind, subkind, quantity, price,"
         " amount_minor FROM investment_activity"

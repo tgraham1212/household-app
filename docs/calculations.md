@@ -532,3 +532,95 @@ start and 262,000.00 at the end, with 24,000.00 put in and 6,000.00 of dividends
   has a value.
 - Returns are exact ratios with 28 significant digits; they are rounded to 0.1 only to be
   shown.
+
+## Calc 13: Lots and trades
+
+**Module:** `engine/household/calculations/lots.py`
+
+**Formula:**
+
+- A lot opens for each buy (cost = the amount paid, fees included), each reinvested
+  dividend (cost = the dividend), and each transfer of shares in (cost not given).
+- A sale is matched to the earliest open lots of the same security in the same account.
+  Each lot matched gives one trade of `shares` with
+  - `cost` = `round_half_even(lot cost × shares / lot shares)`, the lot keeping the rest;
+    the whole lot's cost when the sale takes all of it;
+  - `proceeds` = `round_half_even(sale proceeds × shares / shares sold)`, the last part
+    taking the remainder.
+- The "before" lot of an account and security holds the quantity worked back to the day
+  before the account's earliest activity (Calc 11), dated that earliest day. At the latest
+  refresh its cost = the broker's cost basis − Σ cost of the later lots still open. Each
+  share sold from it earlier takes that cost per share, rounded half to even.
+- `term` = long when the sale day is after the buy day's anniversary (28 February for a buy
+  on 29 February), else short. For a "before" lot: long when sold more than 365 days after
+  its date, else not known, counted as short.
+- `gain` = proceeds − cost; `return` = gain / cost; `time held` = sale day − buy day.
+
+**Data sources:** each account's investment activity, its latest positions with the
+broker's cost basis, and the quantities of Calc 11.
+
+**Description:** An account bought 10 shares for 1,000.00 on 10 January 2025 and 10 for
+1,500.00 on 1 June, and sold 15 for 2,100.00 on 1 February 2026. The sale takes the first
+lot whole (cost 1,000.00, proceeds 1,400.00) and 5 shares of the second (cost 750.00,
+proceeds 700.00); the second lot keeps 5 shares costing 750.00. The second trade gained
+−50.00, a return of −6.7%, held 245 days. An account holding 150 AAPL with a cost basis of
+24,300.00, whose 20 shares bought since 16 December 2024 cost 4,308.00, holds a lot of 130
+shares "before 16 Dec 2024" costing 19,992.00.
+
+Every split cost adds up exactly to the lot's cost, and every split of a sale's proceeds
+adds up exactly to the proceeds: a third of 1,000.00 sold leaves 333.33 on the trade and
+666.67 in the lot.
+
+**Assumptions:**
+
+- Brokers match sales first in, first out when the owner has named no lots; the app does
+  the same. A broker that matched otherwise reports different gains.
+- A split spreads its shares over the open lots in proportion, costs unchanged; a split
+  that Tiingo reports and Plaid does not multiplies the shares of each open lot.
+- Shares moved out of an account leave the earliest lots and make no trade.
+- A "before" lot's cost is not given when the broker gave no cost basis, when a later open
+  lot has no cost, or when the lot was used up before the latest refresh. Its trades then
+  show their cost and gain as not given, and every total leaves them out and says how many
+  (requirement 12.22).
+- A sale of more shares than were held makes a trade of the rest with no cost.
+- A "before" lot's time held is the least it can be: from its date.
+
+## Calc 14: Estimated tax on trades
+
+**Module:** `engine/household/calculations/taxes.py`
+
+**Formula:** for Brokerage trades with a cost, for each year from the first sale through
+this year, oldest first:
+
+1. `short` = Σ short-term gains + short-term loss carried in; `long` likewise. A sale whose
+   term is not known counts as short term.
+2. When one is a gain and the other a loss, the loss is taken off the gain.
+3. With a gain left: `tax` = `short × (income + state) + long × (long term + state)`,
+   rounded half to even to the cent.
+4. With a loss left: up to 3,000.00 is taken off income, short-term loss first;
+   `tax saved` = that amount × (income + state); the rest is carried to the next year,
+   keeping its term.
+
+Long term soon: each open Brokerage lot with a cost and a gain at the latest close, which
+becomes long term within the next 90 days, with `tax now` = gain × (income + state) and
+`tax then` = gain × (long term + state).
+
+**Data sources:** the trades and lots of Calc 13, the latest closes of Calc 10, and the tax
+rates in Settings › Assumptions (income 22%, long term 15%, state 5% to start).
+
+**Description:** At 22%, 15% and 5%, a year with 1,000.00 of short-term and 2,000.00 of
+long-term gains is estimated at 1,000.00 × 27% + 2,000.00 × 20% = 670.00. A short-term loss
+of 500.00 against a long-term gain of 2,000.00 leaves 1,500.00 taxed as long term: 300.00.
+A year that lost 3,500.00 short term saves 3,000.00 × 27% = 810.00 and carries 500.00 into
+the next year, where a 1,000.00 short-term gain is taxed on 500.00: 135.00. Ten MSFT bought
+on 3 February 2026 for 4,100.00 and worth 4,521.00 on 13 December become long term on
+4 February 2027, in 53 days: the 421.00 gain would cost 113.67 in tax sold now and 84.20
+then.
+
+**Assumptions:**
+
+- An estimate to plan with, not a tax return: wash sales, dividends, the tax brackets and
+  the net investment income tax are left out.
+- The rates in Settings now are used for every year.
+- Trades in Retirement accounts are not taxed when sold and are left out.
+- A "before" lot is not listed as long term soon: its shares may already be long term.

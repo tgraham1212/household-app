@@ -199,5 +199,7 @@ code = [
     "engine/household/calculations/prices.py",
     "engine/household/calculations/holdings_history.py",
     "engine/household/calculations/returns.py",
+    "engine/household/calculations/lots.py",
+    "engine/household/calculations/taxes.py",
     "tools/set_tiingo_key.py",
 ]

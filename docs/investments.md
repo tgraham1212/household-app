@@ -12,10 +12,13 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
   `engine/household/calculations/prices.py` (a security's price on a day, Calc 10),
   `engine/household/calculations/holdings_history.py` (past holdings and value, Calc 11),
   `engine/household/calculations/returns.py` (returns and the S&P 500, Calc 12),
+  `engine/household/calculations/lots.py` (lots and trades, Calc 13),
+  `engine/household/calculations/taxes.py` (the tax estimate, Calc 14),
   `tools/set_tiingo_key.py` (adding the Tiingo key)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_market_prices.py`, `tests/test_investment_returns.py`,
+  `tests/test_trades.py`, `tests/test_taxes.py`,
   `tests/test_secrets.py`, `tests/test_connected_api.py`,
   `ui/src/screens/ConnectionsScreen.test.tsx`
 
@@ -144,6 +147,51 @@ than the period is measured from its first value, marked "since" that day.
 The S&P 500's return is that of `SPY` with its dividends reinvested, over the same days.
 An account's return against it is the difference in percentage points. The change in value
 is split into money put in, dividends and price changes, which add up exactly to it.
+
+## Lots and trades
+
+Every share that comes into an account opens a lot: a buy, a reinvested dividend, or shares
+moved in from another broker. A sale is matched to the oldest lots first, as brokers do when
+you have named no lots, and each lot it takes from is one trade, with its cost, proceeds,
+gain, return and days held (Calc 13).
+
+**Shares moved in** keep a cost that Plaid does not give, so their lot's cost is shown as
+not given rather than guessed.
+
+**The "before" lot.** Plaid's activity reaches back 24 months. The shares an account already
+held when its activity begins are one lot, shown as "before" the day of its earliest
+activity. Its cost is the broker's cost basis less the cost of the later lots still open.
+When that cannot be known, because the broker gave no cost basis, a later lot has no cost,
+or the lot was sold in full, its cost is not given.
+
+**Terms.** Shares sold more than a year after they were bought are long term; otherwise
+they are short term. For a "before" lot the buy day is not known: a sale more than 365 days
+after its date is long term, and any earlier one shows its term as not known and is counted
+as short term, the higher and safer estimate.
+
+Trades and lots without a cost are left out of every gain total and of the tax estimate,
+and the view says how many were left out.
+
+## The tax estimate
+
+Trades in a Retirement account are not taxed when sold and show "no tax". For Brokerage
+trades, each year from the first sale is worked out in turn (Calc 14):
+
+1. Short-term gains and losses are added up, and so are long-term ones, with any loss
+   carried in from the year before.
+2. A loss of one term is taken off a gain of the other.
+3. A gain left is taxed at the income rate plus the state rate (short term), or at the
+   long-term rate plus the state rate (long term).
+4. A loss left is taken off income, up to 3,000.00 a year, short-term loss first, and shown
+   as tax saved. The rest is carried to the next year, keeping its term.
+
+The rates are set in Settings › Assumptions: income 22%, long term 15% and state 5% to
+start. The same rates are used for every year. This is an estimate to plan with: wash
+sales, dividends, the tax brackets and the net investment income tax are left out.
+
+**Long term soon** lists each Brokerage lot with a gain that becomes long term within the
+next 90 days, with that day, its gain at the latest price, and the tax on the gain if sold
+today and if sold on that day.
 
 ## Keeping This Document Current
 

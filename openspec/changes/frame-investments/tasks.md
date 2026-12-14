@@ -33,9 +33,9 @@
 
 ## 7. Lots, trades and taxes
 
-- [ ] 7.1 Write `engine/household/calculations/lots.py` (design Decisions 5 and 7); add `tests/test_trades.py::test_first_in_first_out` (12.19), `::test_lots` (both scenarios of 12.20), `::test_before_lot` (both of 12.21), `::test_unknown_cost_is_left_out` (12.22), `::test_long_or_short_term` (both of 12.23), `::test_before_lot_term` (12.24) and `::test_trade_figures` (12.25), and write "Calc 13: Lots and trades", stating that every split cost adds up exactly to the lot's cost; verify `uv run pytest tests/test_trades.py tests/test_calculations_doc.py` passes
-- [ ] 7.2 Write `engine/household/calculations/taxes.py` (design Decision 8); add `tests/test_taxes.py::test_tax_on_trades` (the three scenarios of 12.26), `::test_net_loss` (12.27, and a long-term loss carried forward as long term) and `::test_long_term_soon` (12.28, and a lot with a loss left off the list), and write "Calc 14: Estimated tax on trades"; verify they pass
-- [ ] 7.3 Add the "before" lot, terms and the tax estimate to `docs/investments.md`, citing Calc 13 and 14, and register both modules; verify `uv run pytest tests/test_feature_docs.py` passes
+- [x] 7.1 Write `engine/household/calculations/lots.py` (design Decisions 5 and 7); add `tests/test_trades.py::test_first_in_first_out` (12.19), `::test_lots` (both scenarios of 12.20), `::test_before_lot` (both of 12.21), `::test_unknown_cost_is_left_out` (12.22), `::test_long_or_short_term` (both of 12.23), `::test_before_lot_term` (12.24) and `::test_trade_figures` (12.25), and write "Calc 13: Lots and trades", stating that every split cost adds up exactly to the lot's cost; verify `uv run pytest tests/test_trades.py tests/test_calculations_doc.py` passes
+- [x] 7.2 Write `engine/household/calculations/taxes.py` (design Decision 8); add `tests/test_taxes.py::test_tax_on_trades` (the three scenarios of 12.26), `::test_net_loss` (12.27, and a long-term loss carried forward as long term) and `::test_long_term_soon` (12.28, and a lot with a loss left off the list), and write "Calc 14: Estimated tax on trades"; verify they pass
+- [x] 7.3 Add the "before" lot, terms and the tax estimate to `docs/investments.md`, citing Calc 13 and 14, and register both modules; verify `uv run pytest tests/test_feature_docs.py` passes
 
 ## 8. The demo profile
 
