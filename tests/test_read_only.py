@@ -3,20 +3,34 @@
 import pytest
 from household import net
 from household.allowed_hosts import ALLOWED_HOSTS, ALLOWED_POSTS
-from household.sources.base import DataSource
+from household.sources.base import DataSource, PriceSource
 
 from tools.checks import ENGINE, read_only
 
 
 def test_source_interface_is_fetch_only():
     classes = read_only.source_classes()
-    assert DataSource in classes
+    assert DataSource in classes and PriceSource in classes
+    names = {cls.__name__ for cls in classes}
+    assert {"PlaidSource", "TiingoSource"} <= names, "the sources built on them are found"
     for cls in classes:
         assert read_only.non_fetch_operations(cls) == [], f"{cls.__name__} can do more than fetch"
 
-    operations = [name for name in vars(DataSource) if not name.startswith("_")]
-    assert operations, "the definition lists its operations"
-    assert all(name.startswith("fetch_") for name in operations)
+    for definition in (DataSource, PriceSource):
+        operations = [name for name in vars(definition) if not name.startswith("_")]
+        assert operations, "the definition lists its operations"
+        assert all(name.startswith("fetch_") for name in operations)
+
+
+def test_price_source_check_names_a_non_fetch_operation():
+    class Pushy(PriceSource):
+        def fetch_daily_prices(self, symbol, start, end):
+            return []
+
+        def place_order(self, symbol):
+            return None
+
+    assert read_only.non_fetch_operations(Pushy) == ["place_order"]
 
 
 def test_source_check_names_a_non_fetch_operation():

@@ -396,3 +396,44 @@ the change over time is what the Overview shows.
   day.
 - All figures are in US dollars. An account in another currency is left out and named.
 - A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).
+
+## Calc 10: Market prices
+
+**Module:** `engine/household/calculations/prices.py`, with the reading of Tiingo's answers
+in `engine/household/sources/tiingo.py`
+
+**Formula:**
+
+- Each number Tiingo gives (the close, the adjusted close, the split factor) is kept as its
+  shortest written form, exact text, as in Calc 3: `189.98` stays `189.98`.
+- `price(security, day)` = the latest market close on or before `day`; when the security
+  has no market price on or before `day`, the broker's latest price on or before `day`,
+  from a refresh's positions or from a trade.
+- `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
+  S&P 500, Calc 12).
+
+**Data sources:** Tiingo's end-of-day prices for each symbol held and for `SPY`
+(`docs/investments.md`), and the broker's prices in the positions and investment activity
+Plaid gives (`docs/connected-accounts.md`). The demo profile holds invented prices.
+
+**Description:** Markets close on weekends and holidays, so a Saturday's price is Friday's
+close. With a close of 189.98 on Friday 11 December 2026, 10 shares are worth 1,899.80 on
+Saturday 12 December. A fund that Tiingo does not price, such as a trust fund in a
+retirement plan, is priced by the broker: at 41.2537 on the last refresh before a day,
+100 shares are worth 4,125.37 that day.
+
+The close is the price paid on the day, not adjusted for later splits or dividends. That is
+the right price for a past day's holding, because the quantity held is the quantity on that
+day. The adjusted close counts later splits and dividends as reinvested, which is what a
+fund's own return does, so it is used only for the S&P 500.
+
+**Assumptions:**
+
+- One record is kept per symbol per trading day. Reading a day again replaces its figures
+  with the later ones.
+- A price Tiingo gives without a date or a close is skipped and counted, never guessed.
+  Without an adjusted close, the close stands in for it; without a split factor, 1 does.
+- A day's value rounds to the cent after the price is multiplied by the quantity
+  (Calc 11), so a price with more than two decimal places is used in full.
+- A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`BRK.B` is
+  asked as `BRK-B`).

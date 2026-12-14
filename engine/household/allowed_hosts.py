@@ -11,6 +11,10 @@ ALLOWED_HOSTS: dict[str, str] = {
     "production.plaid.com": (
         "Plaid, the service that reads the owner's accounts at their banks and brokers"
     ),
+    "api.tiingo.com": (
+        "Tiingo, the service that gives end-of-day market prices for the symbols held and "
+        "the S&P 500; it is sent symbols and dates only, with GET requests"
+    ),
 }
 
 _PLAID = "https://production.plaid.com"
@@ -24,9 +28,7 @@ ALLOWED_POSTS: dict[str, str] = {
         "Starts Plaid's linking page for a new connection or a renewal"
     ),
     f"{_PLAID}/link/token/get": "Asks whether the linking page was finished",
-    f"{_PLAID}/item/public_token/exchange": (
-        "Turns a finished link into the login's access token"
-    ),
+    f"{_PLAID}/item/public_token/exchange": ("Turns a finished link into the login's access token"),
     f"{_PLAID}/item/get": "Reads a login's state, products and permission date",
     f"{_PLAID}/accounts/get": "Reads accounts and balances",
     f"{_PLAID}/transactions/sync": "Reads new, changed and withdrawn transactions",

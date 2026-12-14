@@ -19,6 +19,7 @@ code = [
     "engine/household/allowed_hosts.py",
     "engine/household/api/session.py",
     ".github/workflows/ci.yml",
+    "tools/set_tiingo_key.py",
 ]
 
 [docs."screen-map.md"]
@@ -187,4 +188,11 @@ code = [
     "ui/src/screens/CategoriesScreen.tsx",
     "ui/src/screens/cashFlowParts.tsx",
     "ui/src/screens/cashFlowColours.ts",
+]
+
+[docs."investments.md"]
+code = [
+    "engine/household/sources/tiingo.py",
+    "engine/household/calculations/prices.py",
+    "tools/set_tiingo_key.py",
 ]

@@ -1,9 +1,10 @@
-"""The definition every data source follows (requirement 1.1).
+"""The definitions every data source follows (requirement 1.1).
 
 A data source can only fetch. There is no operation here that could change
-an account, so no data source can offer one. A check
-(tests/test_read_only.py) fails if this definition, or any class built on
-it, gains a public operation whose name does not begin with `fetch_`.
+an account, so no data source can offer one. `DataSource` is a place accounts
+are read from; `PriceSource` is a place market prices are read from. A check
+(tests/test_read_only.py) fails if either definition, or any class built on
+one, gains a public operation whose name does not begin with `fetch_`.
 """
 
 from __future__ import annotations
@@ -55,10 +56,6 @@ class DataSource(ABC):
         """Investment positions. Sources without investments return none."""
         return []
 
-    def fetch_prices(self, symbols: list[str], on: date) -> list[dict]:
-        """Prices of securities on a date. Sources without prices return none."""
-        return []
-
     def fetch_transaction_changes(self, bookmark: str | None) -> dict | None:
         """Transactions added, changed and withdrawn since a bookmark, and the next bookmark.
 
@@ -73,3 +70,15 @@ class DataSource(ABC):
     def fetch_liabilities(self) -> list[dict]:
         """Card and loan details. Sources without them return none."""
         return []
+
+
+class PriceSource(ABC):
+    """A place market prices are read from. Like a data source, it can only fetch."""
+
+    @abstractmethod
+    def fetch_daily_prices(self, symbol: str, start: date, end: date) -> list[dict]:
+        """End-of-day prices of one symbol from `start` to `end`, both included.
+
+        Each record is {"on": ISO date, "close", "adj_close", "split_factor"}, the last three
+        as exact decimal text.
+        """

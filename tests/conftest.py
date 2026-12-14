@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 import pytest
 from fastapi.testclient import TestClient
 from household import config, net, secrets
@@ -5,6 +7,9 @@ from household.api import create_app
 from household.profiles import ProfileStore
 from plaid_double import CLIENT_ID, SECRET, PlaidDouble
 from protection_tools import TEST_COST, Clock
+from tiingo_double import HOST as TIINGO_HOST
+from tiingo_double import KEY as TIINGO_KEY
+from tiingo_double import TiingoDouble
 
 
 @pytest.fixture(autouse=True)
@@ -46,6 +51,23 @@ def double(monkeypatch, credentials):
     monkeypatch.setattr(net, "send", stand_in.send)
     credentials["plaid-client-id"] = CLIENT_ID
     credentials["plaid-secret"] = SECRET
+    return stand_in
+
+
+@pytest.fixture
+def tiingo(monkeypatch, credentials, double):
+    """The stand-in for Tiingo beside the one for Plaid, each answering its own host, with
+    the app's Tiingo key in place."""
+    stand_in = TiingoDouble()
+    plaid_send = double.send
+
+    def send(request, timeout):
+        if urlsplit(request.full_url).hostname == TIINGO_HOST:
+            return stand_in.send(request, timeout)
+        return plaid_send(request, timeout)
+
+    monkeypatch.setattr(net, "send", send)
+    credentials["tiingo-key"] = TIINGO_KEY
     return stand_in
 
 
