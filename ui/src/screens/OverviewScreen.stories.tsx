@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { overviewMtd, overviewYear } from "../fixtures/sample";
+import { noHistory, overviewMtd, overviewYear } from "../fixtures/sample";
 import { OverviewScreen } from "./OverviewScreen";
 
 const meta = {
@@ -24,3 +24,6 @@ export const MonthToDate: Story = { name: "month to date" };
 
 /** A longer period: spending in each month against a usual month, in place of Coming up. */
 export const TwelveMonths: Story = { name: "12 months", args: { overview: overviewYear } };
+
+/** A profile whose history begins this month: there is no usual month yet. */
+export const NoHistoryYet: Story = { name: "no history yet", args: { overview: noHistory.overview } };

@@ -24,8 +24,8 @@ export interface ColumnsAgainstUsualProps {
   labels: readonly string[];
   /** One value per period. The last is the latest. */
   values: number[];
-  /** The usual level to compare against. */
-  usual: number;
+  /** The usual level to compare against; null draws no usual line. */
+  usual: number | null;
   /** Turns a value into the short text on the axis and beside the usual line. */
   formatTick: (value: number) => string;
   /** Turns a value into the full text in the pointer box. */
@@ -56,7 +56,7 @@ export function ColumnsAgainstUsual({
 }: ColumnsAgainstUsualProps) {
   const rows = labels.map((label, period) => ({ label, value: values[period] }));
   const latest = rows.length - 1;
-  const ticks = roundTicks(0, Math.max(usual, ...values), 2);
+  const ticks = roundTicks(0, Math.max(usual ?? 0, ...values), 2);
 
   const column = ({ x, y, width: w, height: h, index }: BarShapeProps) => (
     <path d={columnPath(x, y, w, h)} fill={index === latest ? chartTheme.series : chartTheme.muted} />
@@ -91,25 +91,27 @@ export function ColumnsAgainstUsual({
         />
         <Bar dataKey="value" name={title} shape={column} maxBarSize={24} isAnimationActive={false} />
         {/* Drawn after the columns, so the line crosses in front of them. */}
-        <ReferenceLine
-          y={usual}
-          stroke={chartTheme.label}
-          strokeWidth={chartTheme.referenceWidth}
-          strokeDasharray={chartTheme.referenceDash}
-          label={{
-            value: `usual ${formatTick(usual)}`,
-            position: "right",
-            fill: chartTheme.label,
-            fontSize: chartTheme.labelSize,
-          }}
-        />
+        {usual !== null && (
+          <ReferenceLine
+            y={usual}
+            stroke={chartTheme.label}
+            strokeWidth={chartTheme.referenceWidth}
+            strokeDasharray={chartTheme.referenceDash}
+            label={{
+              value: `usual ${formatTick(usual)}`,
+              position: "right",
+              fill: chartTheme.label,
+              fontSize: chartTheme.labelSize,
+            }}
+          />
+        )}
       </BarChart>
       <Legend
         label={`${title}: key`}
         items={[
           { label: labels[latest], color: "accent" },
           { label: "Earlier months", color: "mark-muted" },
-          { label: "Usual month", color: "text-quiet", mark: "dashed" },
+          ...(usual !== null ? [{ label: "Usual month", color: "text-quiet", mark: "dashed" } as const] : []),
         ]}
       />
     </figure>

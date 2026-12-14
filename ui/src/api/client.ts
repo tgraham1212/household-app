@@ -358,7 +358,8 @@ export interface RecurringItem {
   low: Amount;
   high: Amount;
   last_on: string;
-  next_on: string;
+  /** Null when the next date cannot be told. */
+  next_on: string | null;
   visits: number;
   /** The usual amount times the visits a year, or null when it is not counted. */
   a_year: Amount | null;
@@ -378,13 +379,14 @@ export interface Overview {
   spent: Amount;
   income: Amount;
   saved: Amount;
-  usual_month: Amount;
+  /** The usual amounts are null until there is a whole month of history. */
+  usual_month: Amount | null;
   /** A usual month's spending, scaled to the period. */
-  usual_period: Amount;
-  spent_against_usual: Amount;
+  usual_period: Amount | null;
+  spent_against_usual: Amount | null;
   /** How many whole months the usual month rests on. */
   usual_rests_on: number;
-  groups: { id: number; name: string; spent: Amount; usual: Amount }[];
+  groups: { id: number; name: string; spent: Amount; usual: Amount | null }[];
   to_sort_spent: Amount;
   latest: Transaction[];
   /** For the month to date only. */
@@ -399,7 +401,8 @@ export interface Overview {
 export interface YearGridCategory extends MonthsRow {
   id: number;
   name: string;
-  usual: Amount;
+  /** Null until there is a whole month of history. */
+  usual: Amount | null;
 }
 
 export interface YearGrid {
@@ -431,7 +434,8 @@ export interface ByCategory {
   counts_as: CountsAs;
   months: string[];
   spent: MonthsRow;
-  usual: Amount;
+  /** Null until there is a whole month of history. */
+  usual: Amount | null;
   usual_rests_on: number;
   /** A group's categories; empty for a single category. */
   categories: { id: number; name: string; months: Amount[]; total: Amount }[];
@@ -442,7 +446,8 @@ export interface Income {
   months: string[];
   sources: ({ source: string } & MonthsRow)[];
   total: MonthsRow;
-  latest_month: string;
+  /** Null when nothing has come in. */
+  latest_month: string | null;
   deposits: Transaction[];
 }
 

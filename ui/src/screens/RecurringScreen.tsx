@@ -45,7 +45,8 @@ function UsualAmount({ item }: { item: RecurringItem }) {
 }
 
 /** A date; yearly and three-monthly items show the year too. */
-function when(item: RecurringItem, iso: string): string {
+function when(item: RecurringItem, iso: string | null): string {
+  if (iso === null) return "";
   return item.rhythm === "yearly" || item.rhythm === "every_three_months" ? formatDay(iso) : formatShortDay(iso);
 }
 

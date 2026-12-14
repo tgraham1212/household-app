@@ -76,8 +76,8 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
     { label: `${monthShort(data.months[last])} so far`, value: <Money minor={lastMonth.minor} currency={currency} /> },
     {
       label: "Usual month",
-      value: <Money minor={data.usual.minor} currency={currency} />,
-      note: `over ${data.usual_rests_on} months`,
+      value: data.usual ? <Money minor={data.usual.minor} currency={currency} /> : "not yet",
+      note: data.usual ? `over ${data.usual_rests_on} ${data.usual_rests_on === 1 ? "month" : "months"}` : "no whole month of history yet",
     },
     { label: "12 months", value: <Money minor={data.spent.total.minor} currency={currency} /> },
   ];
@@ -122,7 +122,7 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
                     <ShadedWhole amount={data.spent.months[index]} usual={data.usual} soFar={index === soFar} />,
                   ]),
                 ),
-                usual: <Whole amount={data.usual} />,
+                usual: data.usual ? <Whole amount={data.usual} /> : "",
                 total: <Whole amount={data.spent.total} />,
                 share: "100.0%",
               }
@@ -146,7 +146,7 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
       title={data.name}
       labels={labels}
       values={data.spent.months.map((month) => month.minor)}
-      usual={data.usual.minor}
+      usual={data.usual?.minor ?? null}
       width={1040}
       height={300}
       {...moneyFormats(currency)}

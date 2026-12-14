@@ -51,8 +51,10 @@ export interface IncomeScreenProps {
 export function IncomeScreen({ income, show: showAs }: IncomeScreenProps) {
   const currency = income.total.total.currency;
   const whole = (amount: Amount) => <Money minor={amount.minor} currency={amount.currency} whole />;
-  const latest = monthName(income.latest_month, true);
-  const latestIndex = income.months.indexOf(income.latest_month);
+  // With nothing in yet, the latest month shown stands in.
+  const latestMonth = income.latest_month ?? income.months[income.months.length - 1];
+  const latest = monthName(latestMonth, true);
+  const latestIndex = income.months.indexOf(latestMonth);
   const latestTotal = latestIndex >= 0 ? income.total.months[latestIndex] : null;
   const deposits = income.deposits;
   const depositsTotal = deposits.reduce((sum, deposit) => sum + (deposit.amount?.minor ?? 0), 0);

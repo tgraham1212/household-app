@@ -86,13 +86,9 @@ function periodLength(startsOn: string, today: string): string {
   return parts.join(" and ");
 }
 
-/**
- * Spending against its usual, as a signed percentage. For spending a rise is
- * the bad direction, so a rise takes the loss colour and a fall the gain colour.
- */
 /** Spending against its usual: a rise takes the loss colour. */
-function SpendingChange({ spent, usual }: { spent: Amount; usual: Amount }) {
-  if (usual.minor === 0) return null;
+function SpendingChange({ spent, usual }: { spent: Amount; usual: Amount | null }) {
+  if (usual === null || usual.minor === 0) return null;
   return <Change percent={((spent.minor - usual.minor) / usual.minor) * 100} riseIsLoss />;
 }
 
@@ -146,8 +142,11 @@ function figuresFor(overview: Overview): Figure[] {
       },
       {
         label: "Usual month",
-        value: <WholeMoney amount={overview.usual_month} />,
-        note: `median of ${overview.usual_rests_on} ${overview.usual_rests_on === 1 ? "month" : "months"}`,
+        value: overview.usual_month ? <WholeMoney amount={overview.usual_month} /> : "not yet",
+        note:
+          overview.usual_month === null
+            ? "no whole month of history yet"
+            : `median of ${overview.usual_rests_on} ${overview.usual_rests_on === 1 ? "month" : "months"}`,
       },
       {
         label: "Income so far",
@@ -174,16 +173,16 @@ function figuresFor(overview: Overview): Figure[] {
     {
       label: "Spent",
       value: <WholeMoney amount={overview.spent} />,
-      note: (
+      note: overview.usual_period ? (
         <>
           <SpendingChange spent={overview.spent} usual={overview.usual_period} /> against usual
         </>
-      ),
+      ) : undefined,
     },
     {
       label: "Usual for the period",
-      value: <WholeMoney amount={overview.usual_period} />,
-      note: periodLength(startsOn, today),
+      value: overview.usual_period ? <WholeMoney amount={overview.usual_period} /> : "not yet",
+      note: overview.usual_period ? periodLength(startsOn, today) : "no whole month of history yet",
     },
     { label: "Income", value: <WholeMoney amount={overview.income} />, note: periodWords(startsOn, today) },
     {
@@ -265,7 +264,7 @@ function GroupsPanel({ overview, onOpenGroup }: OverviewScreenProps) {
         total={{
           group: "Total",
           spent: <Money {...overview.spent} />,
-          usual: <Money {...overview.usual_period} />,
+          usual: overview.usual_period ? <Money {...overview.usual_period} /> : "",
           change: <SpendingChange spent={overview.spent} usual={overview.usual_period} />,
         }}
       />
@@ -299,7 +298,7 @@ function ComingUpPanel({ items, overview }: { items: RecurringItem[]; overview: 
           rows={items}
           rowKey={(item) => `${item.vendor}-${item.next_on}`}
           columns={[
-            { id: "date", header: "Date", cell: (item) => formatShortDay(item.next_on) },
+            { id: "date", header: "Date", cell: (item) => (item.next_on ? formatShortDay(item.next_on) : "") },
             { id: "what", header: "What", rowHeader: true, cell: (item) => item.vendor },
             {
               id: "amount",
@@ -345,7 +344,7 @@ function ByMonthPanel({ overview }: { overview: Overview }) {
         title="Spending by month"
         labels={labels}
         values={byMonth.map((entry) => entry.spent.minor)}
-        usual={overview.usual_month.minor}
+        usual={overview.usual_month?.minor ?? null}
         formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
         formatValue={(minor) => formatMoney(Math.round(minor), currency)}
         width={560}

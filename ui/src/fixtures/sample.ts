@@ -771,3 +771,85 @@ export const toSortPage: TransactionPage = {
   pages: 1,
   history_begins_on: "2025-06-14",
 };
+
+// -- A profile whose history begins this month (requirement 11.14, "No whole month yet") --
+
+const none = { minor: 0, currency: CURRENCY };
+const noneRow = (months: string[]) => ({ months: months.map(() => none), total: none });
+
+/** What each Cash flow view is given when nothing has been read in yet. */
+export const noHistory: {
+  overview: Overview;
+  overviewYear: Overview;
+  yearGrid: YearGrid;
+  byGroup: ByCategory;
+  income: Income;
+  recurring: Recurring;
+  calendar: CalendarMonth;
+} = {
+  overview: {
+    ...overviewMtd,
+    net_worth: none,
+    net_worth_change: none,
+    net_worth_by_month: overviewMtd.net_worth_by_month.map((point) => ({ ...point, net_worth: none })),
+    spent: none,
+    income: none,
+    saved: none,
+    usual_month: null,
+    usual_period: null,
+    spent_against_usual: null,
+    usual_rests_on: 0,
+    groups: overviewMtd.groups.map((group) => ({ ...group, spent: none, usual: null })),
+    to_sort_spent: none,
+    latest: [],
+    coming_up: [],
+    still_to_come: none,
+    income_to_come: none,
+    left_at_month_end: none,
+  },
+  overviewYear: {
+    ...overviewYear,
+    net_worth: none,
+    net_worth_change: none,
+    spent: none,
+    income: none,
+    saved: none,
+    usual_month: null,
+    usual_period: null,
+    spent_against_usual: null,
+    usual_rests_on: 0,
+    groups: overviewYear.groups.map((group) => ({ ...group, spent: none, usual: null })),
+    to_sort_spent: none,
+    latest: [],
+    by_month: overviewYear.by_month!.map((month) => ({ ...month, spent: none })),
+  },
+  yearGrid: {
+    ...yearGrid,
+    groups: yearGrid.groups.map((group) => ({
+      ...group,
+      ...noneRow(yearGrid.months),
+      usual: null,
+      categories: group.categories.map((category) => ({ ...category, ...noneRow(yearGrid.months), usual: null })),
+    })),
+    to_sort: noneRow(yearGrid.months),
+    total: noneRow(yearGrid.months),
+    usual_rests_on: 0,
+  },
+  byGroup: {
+    ...byGroup,
+    spent: noneRow(byGroup.months),
+    usual: null,
+    usual_rests_on: 0,
+    categories: byGroup.categories.map((category) => ({ ...category, ...noneRow(byGroup.months) })),
+    transactions: [],
+  },
+  income: { ...income, sources: [], total: noneRow(income.months), latest_month: null, deposits: [] },
+  recurring: { in_a_month: none, out_a_month: none, groups: [], to_sort: [] },
+  calendar: {
+    ...calendarMonth,
+    days: calendarMonth.days.map((day) => ({ ...day, spent: none })),
+    total: none,
+    before: null,
+    history_begins_on: null,
+  },
+};
