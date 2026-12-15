@@ -80,8 +80,8 @@ See proposal.md for why. The state this design starts from:
   - The key travels in a header, never in the address, so it cannot land in a log line or
     an error message.
   - Nothing else is sent (12.2).
-  - Plaid writes symbols with a dot, as in `BRK.B`; Tiingo writes them with a dash, as in
-    `BRK-B`.
+  - Plaid writes symbols with a dot, as in `XMPL.B`; Tiingo writes them with a dash, as in
+    `XMPL-B`.
 - **The allow list.** `api.tiingo.com` is added to `allowed_hosts.py` with its reason. No
   POST address is added, so requirement 1.2's list of 9 is unchanged.
 - **What is kept from each day's answer:**

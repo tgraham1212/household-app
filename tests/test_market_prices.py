@@ -183,12 +183,12 @@ def test_prices_are_read_for_held_symbols(store, home, double, tiingo):
 def test_only_symbols_and_dates_are_sent(store, home, double, tiingo):
     # The source alone: the exact address, with a dot in a symbol written as a dash.
     tiingo.known("AAPL", 180)
-    tiingo.known("BRK-B", 410)
+    tiingo.known("XMPL-B", 410)
     _source().fetch_daily_prices("AAPL", date(2026, 12, 7), date(2026, 12, 11))
-    _source().fetch_daily_prices("BRK.B", date(2026, 12, 7), date(2026, 12, 11))
+    _source().fetch_daily_prices("XMPL.B", date(2026, 12, 7), date(2026, 12, 11))
     assert [url for url, _ in tiingo.requests] == [
         "https://api.tiingo.com/tiingo/daily/AAPL/prices?startDate=2026-12-07&endDate=2026-12-11",
-        "https://api.tiingo.com/tiingo/daily/BRK-B/prices?startDate=2026-12-07&endDate=2026-12-11",
+        "https://api.tiingo.com/tiingo/daily/XMPL-B/prices?startDate=2026-12-07&endDate=2026-12-11",
     ]
 
     # Every request of a refresh: no account name, quantity or amount; the key in a header.

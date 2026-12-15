@@ -35,7 +35,7 @@ def stored_key() -> str | None:
 
 
 def tiingo_symbol(symbol: str) -> str:
-    """Tiingo's way of writing a symbol: a class of share takes a dash (BRK.B becomes BRK-B)."""
+    """Tiingo's way of writing a symbol: a class of share takes a dash (XMPL.B becomes XMPL-B)."""
     return symbol.strip().upper().replace(".", "-").replace("/", "-")
 
 

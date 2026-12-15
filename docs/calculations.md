@@ -453,8 +453,8 @@ fund's own return does, so it is used only for the S&P 500.
   Without an adjusted close, the close stands in for it; without a split factor, 1 does.
 - A day's value rounds to the cent after the price is multiplied by the quantity
   (Calc 11), so a price with more than two decimal places is used in full.
-- A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`BRK.B` is
-  asked as `BRK-B`).
+- A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`XMPL.B` is
+  asked as `XMPL-B`).
 - A broker's price is dated as the broker dates it, or by the day of the refresh when it
   gives no date. The close is the official end-of-day figure, so it wins a tie. Where the
   two sources meet, a chart can step by a few cents.
