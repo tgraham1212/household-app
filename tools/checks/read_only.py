@@ -64,14 +64,16 @@ def non_fetch_operations(cls: type) -> list[str]:
 
 
 def source_classes() -> list[type]:
-    """The data source and price source definitions and every engine class built on them."""
+    """The source definitions (accounts, prices, home values, home value index) and every
+    engine class built on them."""
     import household.sources as package
-    from household.sources.base import DataSource, PriceSource
+    from household.sources.base import DataSource, HomeValueSource, IndexSource, PriceSource
 
     for module in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         importlib.import_module(module.name)
 
-    found, queue = [DataSource, PriceSource], [DataSource, PriceSource]
+    definitions = [DataSource, PriceSource, HomeValueSource, IndexSource]
+    found, queue = list(definitions), list(definitions)
     while queue:
         for child in queue.pop().__subclasses__():
             if child not in found:

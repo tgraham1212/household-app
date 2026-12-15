@@ -7,6 +7,9 @@ from household.api import create_app
 from household.profiles import ProfileStore
 from plaid_double import CLIENT_ID, SECRET, PlaidDouble
 from protection_tools import TEST_COST, Clock
+from rentcast_double import HOST as RENTCAST_HOST
+from rentcast_double import KEY as RENTCAST_KEY
+from rentcast_double import RentCastDouble
 from tiingo_double import HOST as TIINGO_HOST
 from tiingo_double import KEY as TIINGO_KEY
 from tiingo_double import TiingoDouble
@@ -69,6 +72,23 @@ def tiingo(monkeypatch, credentials, double):
 
     monkeypatch.setattr(net, "send", send)
     credentials["tiingo-key"] = TIINGO_KEY
+    return stand_in
+
+
+@pytest.fixture
+def rentcast(monkeypatch, credentials, tiingo):
+    """The stand-in for RentCast beside those for Plaid and Tiingo, each answering its own
+    host, with the app's RentCast key in place."""
+    stand_in = RentCastDouble()
+    others = net.send
+
+    def send(request, timeout):
+        if urlsplit(request.full_url).hostname == RENTCAST_HOST:
+            return stand_in.send(request, timeout)
+        return others(request, timeout)
+
+    monkeypatch.setattr(net, "send", send)
+    credentials["rentcast-key"] = RENTCAST_KEY
     return stand_in
 
 

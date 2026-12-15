@@ -205,7 +205,7 @@ code = [
 
 [docs."assets.md"]
 code = [
-    "engine/household/allowed_hosts.py",
+    "engine/household/sources/rentcast.py",
 ]
 
 [docs."investments.md"]
