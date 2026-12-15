@@ -730,3 +730,52 @@ for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000
 - Values are in dollars of their day; no inflation is taken out.
 - A property with no index held is held at today's value in the past, and named.
 - A property with neither an estimate nor an own value has no value, and is named.
+
+## Calc 17: Net worth over time
+
+**Module:** `engine/household/calculations/net_worth_history.py`
+
+**Formula:**
+
+- **A bank, other or credit card account at the end of a past day D:** take its first
+  balance recorded on or after D, then `balance(D) = recorded − Σ amount` for an account
+  that holds money, or `owed(D) = recorded + Σ amount` for a card, over the posted
+  transactions after D and on or before the recorded day (money out is negative).
+- **Before its earliest transaction:** the account is held at its worked-back balance at the
+  end of that transaction's day.
+- **An investment account:** its value in the rebuilt history (Calc 11); on a day with none,
+  its recorded balance on or before the day, or its earliest recorded balance before that.
+- **A loan:** worked back from its first balance recorded on or after D, one payment at a
+  time (Calc 15); with its principal and interest not known, held at that balance.
+- **A property:** its value at the month end (Calc 16).
+- **Net worth:** bank and other accounts + investments + properties − cards − loans.
+- **What moved it, from one month end to the next:** markets = the investments' change − the
+  money put in over the month (Calc 11); home values = the change of each property valued at
+  both month ends; saved = the change in net worth − markets − home values.
+
+After its last recorded day, every account keeps its last recorded balance, as in Calc 9.
+
+**Data sources:** the accounts, their recorded balances, posted transactions and loan
+details (`accounts`, `balances`, `transactions`, `loan_details`); the investment accounts'
+rebuilt histories (Calc 11); and the properties (Calc 16). Nothing worked out here is
+stored.
+
+**Description:** Checking held 2,000.00 on 2026-12-13, after a payment of 50.00 on
+2026-12-10 and a deposit of 1,000.00 on 2026-12-12, so it held 2,000.00 + 50.00 − 1,000.00
+= 1,050.00 at the end of November. In a month in which net worth rose 6,405.00, the
+investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: markets is
+3,505.00, home values 1,000.00 and saved 1,900.00.
+
+**Assumptions:**
+
+- Pending transactions are left out, since a recorded balance counts only posted ones. A
+  card whose balance already includes a pending charge is off by that charge for the days
+  until it posts.
+- A transaction the institution no longer reports, or one it changed after the fact, makes
+  every earlier day off by that amount.
+- An account held at its earliest balance, or a property held at today's value, is named
+  with the day its figures are worked out from.
+- A property's first month counts in saved, with whatever paid for it; so does a loan's
+  first month.
+- Interest and dividends left in a bank account count in saved; in an investment account,
+  in markets.

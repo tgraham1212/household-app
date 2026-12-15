@@ -212,6 +212,7 @@ code = [
     "engine/household/storage/migrations/005_real_estate.sql",
     "engine/household/calculations/loans.py",
     "engine/household/calculations/home_values.py",
+    "engine/household/calculations/net_worth_history.py",
 ]
 
 [docs."investments.md"]
