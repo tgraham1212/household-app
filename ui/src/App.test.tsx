@@ -450,11 +450,17 @@ test("lists every section and view, and unbuilt views say so", async () => {
   expect(screen.getByText("Not built yet.")).toBeTruthy();
   await openSettings("Categories");
   const settingsViews = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
-  expect(settingsViews.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Assumptions", "Status"]);
+  expect(settingsViews.map((view) => view.textContent)).toEqual([
+    "Connections",
+    "Categories",
+    "Account kinds",
+    "Real estate",
+    "Assumptions",
+    "Status",
+  ]);
 
   // A view not built yet shows those words and nothing else.
-  fireEvent.click(within(nav).getByRole("link", { name: "Assets" }));
-  fireEvent.click(screen.getByRole("link", { name: "Net worth" }));
+  fireEvent.click(within(nav).getByRole("link", { name: "Projections" }));
   const main = screen.getByRole("main");
   expect(main.textContent).toBe("Not built yet.");
 });
