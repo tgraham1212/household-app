@@ -77,6 +77,20 @@ The demo profile is invented data, down to the names of its institutions and sec
 | Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |
 | Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
 | Brokerage Account | investment, reported as `brokerage` | Northfield Investments | 7 positions (`NFTSX`, 5 invented stocks and the money market fund); a deposit each month, 12 buys of 6 stocks and 14 sales |
+| Store Card | credit card | Pine Credit | 186.40 owed at every month's record, with no transactions; its own due date (8 January) and statement details, so Debts lists two cards |
+
+It also holds two homes, in Settings › Real estate (`docs/assets.md`), in the invented ZIP
+code `00000` of the invented city Exampleton, state `ZZ`:
+
+| Property | Use | Value | Loan |
+|---|---|---|---|
+| Home | primary residence, bought May 2018 | RentCast's estimate of 431,500.00 from 1 December 2026, 12 days before the last day, so a refresh would not ask again | Home Loan |
+| Cabin | second home, bought March 2026 | Its own value of 245,000.00; RentCast estimates of 232,000.00 (June 2026) and 238,000.00 (November 2026) beside it | None |
+
+The ZIP code's home value index runs monthly from November 2014 to November 2026, 145
+months: an invented walk from the seed, rising 8% a year to 2016, about 4 1/2% after, and
+falling in 2023, so its 10-year stretches differ. The demo has never sent a request to
+RentCast, so its count on Settings › Status stays as it is.
 
 Every transaction has a bank label. The shops have detailed labels (hardware, books,
 pharmacy, sporting goods), Fit Club is labelled a gym, and one superstore has a label with no
