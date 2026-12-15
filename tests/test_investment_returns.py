@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from household.calculations import holdings_history as hh
-from household.calculations import returns
+from household.calculations import prices, returns
 from household.calculations.prices import PriceBook, Series
 from household.connections import views
 from household.connections.refresh import refresh
@@ -253,6 +253,107 @@ def test_rebuilt_value_is_checked():
     assert hh.rebuild(
         _rows({"2026-12-20": {AAPL: 480}}, [odd]), book, "2026-11-01", "2026-12-20"
     ).unlisted == [odd]
+
+
+# -- requirements 12.44 to 12.46: the broker's prices --------------------------------
+
+
+def _with_rows(profile, securities, positions=(), activity=()):
+    """An investment account holding invented rows; returns the security ids by name."""
+    with profile.change() as db:
+        account = db.execute(
+            "INSERT INTO accounts (name, kind, currency)"
+            " VALUES ('Invented IRA', 'investment', 'USD')"
+        ).lastrowid
+        ids = {
+            name: db.execute(
+                "INSERT INTO securities (source_id, ticker, name, kind, cash_like)"
+                " VALUES (?, ?, ?, ?, 0)",
+                (f"src-{name}", ticker, name, kind),
+            ).lastrowid
+            for name, ticker, kind in securities
+        }
+        for name, on, quantity, price, value in positions:
+            db.execute(
+                "INSERT INTO positions (account_id, security_id, on_date, quantity, price,"
+                " price_on, value_minor, currency) VALUES (?, ?, ?, ?, ?, ?, ?, 'USD')",
+                (account, ids[name], on, quantity, price, on, value),
+            )
+        for number, (name, on, kind, subkind, quantity, price, amount) in enumerate(activity):
+            db.execute(
+                "INSERT INTO investment_activity (account_id, security_id, source_id, on_date,"
+                " kind, subkind, quantity, price, amount_minor, currency)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD')",
+                (account, ids[name], f"item-{number}", on, kind, subkind, quantity, price, amount),
+            )
+    return ids
+
+
+def test_broker_prices_come_from_trades(home):
+    ids = _with_rows(
+        home,
+        [("Invented Trust Fund", None, "mutual fund"), ("Invented Note", None, "fixed income")],
+        positions=[
+            ("Invented Trust Fund", "2026-11-20", "100", "41.25", 412500),
+            ("Invented Note", "2026-11-20", "10000", "98.40", 984000),
+        ],
+        activity=[
+            # A dividend of 0.25 a share and a bond's interest: not prices.
+            ("Invented Trust Fund", "2026-11-30", "cash", "dividend", "0", "0.25", 2500),
+            ("Invented Note", "2026-11-30", "cash", "interest", "0", "0.98", 9800),
+            # A buy is a price.
+            ("Invented Trust Fund", "2026-12-02", "buy", "buy", "10", "42.00", -42000),
+        ],
+    )
+    with home.read() as db:
+        book = prices.load(db)
+    fund, note = ids["Invented Trust Fund"], ids["Invented Note"]
+    assert book.close(fund, None, "2026-12-01") == Decimal("41.25")
+    assert hh.worth(Decimal(100), book.close(fund, None, "2026-12-01")) == 412500
+    assert book.close(fund, None, "2026-12-03") == Decimal("42.00")
+    assert book.close(note, None, "2026-12-01") == Decimal("0.9840")
+
+
+def test_price_per_unit(home):
+    # The broker's value over quantity times price, to a power of 10.
+    assert prices.unit_of(Decimal(10000), Decimal("98.40"), 984000, "USD") == Decimal("0.01")
+    assert prices.unit_of(Decimal(10), Decimal("190.10"), 190100, "USD") == 1
+    assert prices.unit_of(Decimal(10000), Decimal("98.40"), 1003680, "USD") == Decimal("0.01")
+    assert prices.unit_of(Decimal(0), Decimal("98.40"), 0, "USD") is None
+
+    # A bond of 10,000 face value, priced at 98.40 and valued at 9,840.00 by the broker.
+    ids = _with_rows(
+        home,
+        [("Invented Note", None, "fixed income"), ("Invented Share", "AAPL", "equity")],
+        positions=[
+            ("Invented Note", "2026-12-13", "10000", "98.40", 984000),
+            ("Invented Share", "2026-12-13", "10", "190.10", 190100),
+        ],
+        activity=[("Invented Note", "2026-09-14", "buy", "buy", "10000", "98.00", -980000)],
+    )
+    with home.read() as db:
+        book = prices.load(db)
+    note, share = ids["Invented Note"], ids["Invented Share"]
+    assert hh.worth(Decimal(10000), book.close(note, None, "2026-12-13")) == 984000
+    assert hh.worth(Decimal(10000), book.close(note, None, "2026-09-15")) == 980000
+    assert book.close(share, "AAPL", "2026-12-13") == Decimal("190.10")
+
+    # With no value from any refresh: 0.01 for a bond, 1 for anything else.
+    bare = _book(broker={NFBND: {"2026-12-13": "98.40"}}, bonds={NFBND})
+    assert bare.unit(NFBND) == Decimal("0.01") and bare.unit(AAPL) == 1
+
+
+def test_holding_far_from_the_broker_is_named():
+    # The app values 10,000 of a bond at 98.40 each, 984,000.00; the broker at 9,840.00.
+    rows = _rows({"2026-12-13": {NFBND: 10000, AAPL: 10}})
+    rows.broker_values = {"2026-12-13": {NFBND: 984000, AAPL: 191200}}
+    book = _book(closes={"AAPL": {"2026-12-13": "190.05"}}, broker={NFBND: {"2026-12-13": "98.40"}})
+    history = hh.rebuild(rows, book, "2026-12-01", "2026-12-13")
+    # AAPL at the day's close, 1,900.50, against the broker's 1,912.00 earlier that day:
+    # within 10%, so only the bond is named.
+    assert history.far_holdings == [
+        {"day": "2026-12-13", "security_id": NFBND, "rebuilt": 98400000, "broker": 984000}
+    ]
 
 
 # -- requirement 12.12 ------------------------------------------------------------

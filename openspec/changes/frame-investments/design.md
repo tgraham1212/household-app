@@ -432,6 +432,30 @@ All requests need an open profile and refuse in the existing form.
   the round 5 to 7 choices.
 - **`docs/local-api.md`** and **`docs/style-guide.md`** list the new requests and parts.
 
+### 13. The broker's prices: which entries, and per unit held (12.44 to 12.46)
+
+Found on the owner's profile on 2026-12-14 (issue #28): a retirement account holding two
+bonds showed 3.7 times its balance.
+
+- **Which entries.** Prices are read from positions, and from activity of the kinds buy,
+  sell and transfer, leaving out splits. The "price" of a dividend or interest entry is
+  the payment per share, and it had become the price of a fund or bond with no market
+  price.
+- **Per unit held.** `PriceBook.unit(security)` is the broker's value over quantity
+  times price on the latest refresh that gives all three, rounded to the nearest power of
+  10 (0.01 for a bond quoted per 100 of face value, 1 for a share), or 0.01 for a
+  `fixed income` security and 1 for anything else when no refresh gives a value. Every
+  broker price is multiplied by it when it is loaded, so every quantity times price in the
+  app (past values, holdings, lots, the tax estimate) is right without a change of its
+  own. A bond's price is then shown per 1 of face value.
+- **The check.** On each refresh day the rebuilt history values each held security at
+  the app's price and compares it with the broker's value. More than 10% apart names the
+  holding (12.46). The limit is wide because the broker's price can be from earlier in the
+  day than the close: on the owner's profile every share was within 5%, and the bonds
+  were 100 times apart.
+- *Why not a fixed 0.01 for bonds alone:* the broker's own figures say which unit it uses,
+  and a bond fund priced per share would be wrong at 0.01.
+
 ## Risks / Trade-offs
 
 - **[A fund Tiingo does not price]** This happens with a 401(k) trust fund or a share class

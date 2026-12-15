@@ -407,8 +407,13 @@ in `engine/household/sources/tiingo.py`
 - Each number Tiingo gives (the close, the adjusted close, the split factor) is kept as its
   shortest written form, exact text, as in Calc 3: `189.98` stays `189.98`.
 - `price(security, day)` = the newest price dated on or before `day`, from either source:
-  the market close, or the broker's price from a refresh's positions or from a trade. When
-  both are dated the same day, the market close.
+  the market close, or the broker's price from a refresh's positions or from a buy, a sale
+  or a share transfer. When both are dated the same day, the market close. The price on a
+  dividend or interest entry is the payment per share, and is never a price.
+- `unit(security)` = the broker's value ÷ (quantity × price) on the latest refresh that
+  gives all three, rounded to the nearest power of 10; with no such refresh, 0.01 for a
+  bond and 1 for anything else. Every broker price is multiplied by it, so each price is
+  the price of one unit held.
 - A bond (a security of the kind `fixed income`) with no price on or before `day` takes
   the broker's first price for it. No other holding does: with no price, it has no value.
 - `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
@@ -428,6 +433,12 @@ and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1
 1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
 held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
 at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025.
+
+Brokers quote a bond per 100 of its face value. A bond of 10,000 face value priced at 98.40
+is valued by the broker at 9,840.00, so its unit is 9,840.00 ÷ (10,000 × 98.40) = 0.01 and
+its price per unit held is 0.9840: worth 9,840.00. Bought at 98.00, it was worth 9,800.00
+that day. A share priced at 190.10, 10 of which the broker values at 1,901.00, has a unit
+of 1.
 
 The close is the price paid on the day, not adjusted for later splits or dividends. That is
 the right price for a past day's holding, because the quantity held is the quantity on that
@@ -471,6 +482,9 @@ fund's own return does, so it is used only for the S&P 500.
 - The check: on each day with a recorded balance and a later refresh, the value worked
   back from that later refresh is compared with the balance. A difference of more than 1%
   of the balance names the account, the day and both figures.
+- The holding check: on each day with recorded positions, each holding's quantity ×
+  `price(security, day)` is compared with the broker's value for it. A difference of more
+  than 10% of the broker's value names the account, the holding, the day and both figures.
 
 **Data sources:** the positions of each refresh, the investment activity and the balances
 Plaid gives (`docs/connected-accounts.md`), and the prices of Calc 10.
@@ -485,7 +499,9 @@ account that sold its last 40 NFBND on 2 October 2025 held 40 on 1 October and n
 The working back starts again from every refresh, whose positions are taken as they are. An
 item missing from Plaid's activity therefore makes only the days between two refreshes
 wrong, and the check says so: rebuilt 48,000.00 against a balance of 50,000.00 is 4% apart,
-and the account is named.
+and the account is named. The holding check catches a wrong price instead: a bond valued at
+984,000.00 by the app and 9,840.00 by the broker is named at once. Its limit is 10% because
+the broker's price can be from earlier in the day than the close.
 
 **Assumptions:**
 

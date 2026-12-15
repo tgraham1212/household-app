@@ -480,6 +480,22 @@ def performance(profile: OpenProfile, today: date, period: str = "2Y", accounts:
                     "balance": _money(mismatch["balance"]),
                 }
             )
+        # Each holding far from the broker's value, once, on its latest refresh day (12.46).
+        latest: dict[int, dict] = {}
+        for far in history.far_holdings:
+            if far["security_id"] not in latest or far["day"] > latest[far["security_id"]]["day"]:
+                latest[far["security_id"]] = far
+        for far in sorted(latest.values(), key=lambda one: (one["day"], one["security_id"])):
+            security = held.securities[far["security_id"]]
+            checks.append(
+                {
+                    "account": _account(held, account_id),
+                    "holding": security["symbol"] or security["name"] or "A holding",
+                    "day": far["day"],
+                    "rebuilt": _money(far["rebuilt"]),
+                    "broker": _money(far["broker"]),
+                }
+            )
         if history.unlisted:
             checks.append(
                 {"account": _account(held, account_id), "unlisted": len(history.unlisted)}

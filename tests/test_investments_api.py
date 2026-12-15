@@ -174,6 +174,36 @@ def test_performance(shown):
         assert shown.get("/api/investments/performance", params=params).status_code == 400
 
 
+def test_performance_names_a_holding_far_from_the_broker(app, store, double, tiingo):
+    # The broker's value of one Brokerage holding on the last refresh is halved (12.46).
+    demo.build(store)
+    last = demo.LAST_DAY.isoformat()
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    with profile.change() as db:
+        security, ticker, value = db.execute(
+            "SELECT positions.security_id, securities.ticker, positions.value_minor"
+            " FROM positions JOIN securities ON securities.id = positions.security_id"
+            " WHERE positions.account_id = ? AND positions.on_date = ?"
+            " AND securities.cash_like = 0 ORDER BY positions.security_id LIMIT 1",
+            (demo.BROKERAGE, last),
+        ).fetchone()
+        db.execute(
+            "UPDATE positions SET value_minor = ?"
+            " WHERE account_id = ? AND security_id = ? AND on_date = ?",
+            (value // 2, demo.BROKERAGE, security, last),
+        )
+    profile.close()
+    client = enter(app)
+    assert sign_in(client, demo.DEMO_NAME, demo.DEMO_PASSWORD).status_code == 200
+
+    checks = client.get("/api/investments/performance").json()["checks"]
+    assert [(c["account"]["id"], c["holding"], c["day"]) for c in checks] == [
+        (demo.BROKERAGE, ticker, last)
+    ]
+    assert _minor(checks[0]["broker"]) == value // 2
+    assert _minor(checks[0]["rebuilt"]) > value * 9 // 10
+
+
 def test_trades(shown):
     answer = shown.get("/api/investments/trades").json()
     assert (answer["accounts"], answer["term"], answer["sold"]) == ("all", "any", "last-2-years")

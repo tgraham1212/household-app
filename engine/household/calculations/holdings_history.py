@@ -29,6 +29,8 @@ DIVIDENDS = {
     "short-term capital gain",
 }
 MISMATCH = Decimal("0.01")  # a rebuilt value more than 1% from the balance is named (12.18)
+# A holding more than 10% from the broker's value on a refresh day is named (12.46).
+HOLDING_LIMIT = Decimal("0.10")
 CENT = Decimal("0.01")
 
 
@@ -78,6 +80,8 @@ class AccountRows:
     balances: dict[str, int] = field(default_factory=dict)
     # By day of a refresh: the broker's cost basis of each non-cash security, if given.
     costs: dict[str, dict[int, int | None]] = field(default_factory=dict)
+    # By day of a refresh: the broker's value of each non-cash security, if given.
+    broker_values: dict[str, dict[int, int | None]] = field(default_factory=dict)
 
 
 @dataclass
@@ -93,6 +97,8 @@ class History:
     dividends: dict[str, int]
     mismatches: list[dict]  # days where the rebuilt value is far from the balance (12.18)
     unlisted: list[Item]  # items of a kind the table does not list
+    # Holdings far from the broker's value on a refresh day (12.46).
+    far_holdings: list[dict] = field(default_factory=list)
 
     def index(self, day: str) -> int | None:
         """The place of `day`, or of the latest day before it; None before the first."""
@@ -150,7 +156,9 @@ def effect(item: Item, security: Security | None, book: PriceBook) -> Effect:
         if sub == "split":
             return Effect(shares=quantity)
         shares = item.quantity or Decimal(0)
-        price = book.close(security.id, security.symbol, item.on) or item.price
+        price = book.close(security.id, security.symbol, item.on)
+        if price is None and item.price is not None:
+            price = item.price * book.unit(security.id)  # per unit held (12.45)
         return Effect(shares=shares, put_in=worth(shares, price) if price is not None else 0)
     # A cancel, or a kind the table does not list: applied as given, and named (12.18).
     shares = Decimal(0) if in_cash else (item.quantity or Decimal(0))
@@ -213,6 +221,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
     cash_by_day = [0] * len(days)
     values: list[int | None] = [None] * len(days)
     mismatches = []
+    far_holdings: list[dict] = []
     recorded = sorted(rows.positions)
     if not recorded or not days:
         return History(
@@ -249,6 +258,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
             if day != latest and day in rows.balances:
                 _check(rows, mismatches, day, value(held, cash, day))
             held, cash = dict(rows.positions[day]), rows.cash.get(day, 0)
+            _check_holdings(rows, book, far_holdings, day, held)
         elif day in rows.balances:
             _check(rows, mismatches, day, value(held, cash, day))
         if day in place:
@@ -276,6 +286,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         dividends,
         mismatches,
         unlisted,
+        far_holdings,
     )
 
 
@@ -286,6 +297,24 @@ def _check(rows: AccountRows, mismatches: list, day: str, rebuilt: int | None) -
         return
     if abs(Decimal(rebuilt - balance)) > abs(Decimal(balance)) * MISMATCH:
         mismatches.append({"day": day, "rebuilt": rebuilt, "balance": balance})
+
+
+def _check_holdings(
+    rows: AccountRows, book: PriceBook, far: list, day: str, held: dict[int, Decimal]
+) -> None:
+    """Name each holding whose value at the app's price is more than 10% from the
+    broker's value for it on a refresh day (12.46)."""
+    for security_id, quantity in held.items():
+        broker = rows.broker_values.get(day, {}).get(security_id)
+        if broker is None or quantity == 0:
+            continue
+        security = rows.securities[security_id]
+        price = book.close(security_id, security.symbol, day)
+        if price is None:
+            continue
+        mine = worth(quantity, price)
+        if abs(Decimal(mine - broker)) > abs(Decimal(broker)) * HOLDING_LIMIT:
+            far.append({"day": day, "security_id": security_id, "rebuilt": mine, "broker": broker})
 
 
 def load(connection) -> dict[int, AccountRows]:
@@ -317,6 +346,8 @@ def load(connection) -> dict[int, AccountRows]:
         else:
             held[row["security_id"]] = Decimal(row["quantity"])
             costs[row["security_id"]] = row["cost_basis_minor"]
+            values = rows.broker_values.setdefault(row["on_date"], {})
+            values[row["security_id"]] = row["value_minor"]
     for row in connection.execute(
         "SELECT id, account_id, security_id, on_date, kind, subkind, quantity, price,"
         " amount_minor FROM investment_activity"

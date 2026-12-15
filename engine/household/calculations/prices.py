@@ -5,13 +5,23 @@ close (Tiingo, or the demo's invented prices) or the broker's own price, from a
 refresh's positions or from a trade. When both are dated the same day, the
 market close is used. A bond with no price on or before a day takes the broker's
 first price for it. Prices are exact decimals, never floating point.
+
+The broker's prices come from positions and from buys, sells and share transfers only
+(12.44): the price on a dividend or interest entry is the payment per share. Each is
+turned into a price per unit held (12.45), since brokers quote a bond per 100 of its face
+value: the unit is the broker's value over quantity times price, to a power of 10.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
+
+from household.money import minor_digits
+
+# A bond quoted per 100 of its face value, when no refresh says otherwise (12.45).
+BOND_UNIT = Decimal("0.01")
 
 
 @dataclass
@@ -59,6 +69,15 @@ class PriceBook:
     splits: dict[str, dict[str, Decimal]] = field(default_factory=dict)
     broker: dict[int, Series] = field(default_factory=dict)
     bonds: set[int] = field(default_factory=set)
+    # By security id: what a broker price is multiplied by to give a price per unit held.
+    units: dict[int, Decimal] = field(default_factory=dict)
+
+    def unit(self, security_id: int) -> Decimal:
+        """A broker price times this is the price of one unit held (12.45)."""
+        found = self.units.get(security_id)
+        if found is not None:
+            return found
+        return BOND_UNIT if security_id in self.bonds else Decimal(1)
 
     def close(self, security_id: int, symbol: str | None, day: str) -> Decimal | None:
         """The newest price on or before a day, the market's on a tie (12.10)."""
@@ -104,16 +123,41 @@ def load(connection) -> PriceBook:
         " UNION ALL"
         " SELECT security_id, on_date, price FROM investment_activity"
         " WHERE security_id IS NOT NULL AND price IS NOT NULL AND CAST(price AS REAL) > 0"
+        " AND (lower(kind) IN ('buy', 'sell')"
+        " OR (lower(kind) = 'transfer' AND lower(COALESCE(subkind, '')) <> 'split'))"
     ):
         broker.setdefault(security_id, {})[on] = Decimal(price)
     bonds = {
         row[0]
         for row in connection.execute("SELECT id FROM securities WHERE kind = 'fixed income'")
     }
-    return PriceBook(
+    units: dict[int, Decimal] = {}
+    for security_id, quantity, price, value, currency in connection.execute(
+        "SELECT security_id, quantity, price, value_minor, currency FROM positions"
+        " WHERE price IS NOT NULL AND value_minor IS NOT NULL ORDER BY on_date"
+    ):
+        found = unit_of(Decimal(quantity), Decimal(price), value, currency or "USD")
+        if found is not None:
+            units[security_id] = found  # the latest refresh that gives one wins
+    book = PriceBook(
         closes={symbol: Series.of(days) for symbol, days in closes.items()},
         adjusted={symbol: Series.of(days) for symbol, days in adjusted.items()},
         splits=splits,
-        broker={security: Series.of(days) for security, days in broker.items()},
         bonds=bonds,
+        units=units,
     )
+    book.broker = {
+        security: Series.of({on: price * book.unit(security) for on, price in days.items()})
+        for security, days in broker.items()
+    }
+    return book
+
+
+def unit_of(quantity: Decimal, price: Decimal, value_minor: int, currency: str) -> Decimal | None:
+    """The broker's value over quantity times price, to the nearest power of 10 (12.45);
+    None when the figures cannot say."""
+    product = quantity * price
+    if product == 0 or value_minor == 0:
+        return None
+    ratio = abs(Decimal(value_minor).scaleb(-minor_digits(currency)) / product)
+    return Decimal(1).scaleb(int(ratio.log10().to_integral_value(ROUND_HALF_EVEN)))

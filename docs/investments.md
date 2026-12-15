@@ -89,6 +89,13 @@ dates it. So Tiingo fills only the days no one priced.
 - **Which price a day uses.** The newest price dated on or before the day, Tiingo's or your
   broker's; when both price the same day, Tiingo's close (Calc 10). A bond held before your
   broker's first price for it takes that first price.
+- **Your broker's prices.** They come from each refresh's positions and from buys, sales
+  and share transfers, never from a dividend or interest entry, whose "price" is the
+  payment per share. Each is turned into a price per unit held: brokers quote a bond per
+  100 of its face value, which the broker's own value shows (Calc 10).
+- **A holding far from your broker's value.** On each refresh day, a holding whose value
+  at the app's price is more than 10% from your broker's value for it is named under the
+  Performance chart (Calc 11).
 - **What is kept.** One record per symbol per trading day, in the `prices` table, with the
   figures exactly as Tiingo gives them; a day read again keeps the later figures. The
   `price_reads` table holds the day each symbol was last asked for and how that went.

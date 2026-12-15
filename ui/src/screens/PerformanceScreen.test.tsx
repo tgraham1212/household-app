@@ -122,7 +122,17 @@ test("splits the change in value on one line", () => {
 
 test("lists each account against the S&P 500", () => {
   // 2 Retirement accounts and 1 Brokerage account.
-  render(<PerformanceScreen performance={{ ...performance, checks: [{ account: brokerage, day: "2026-03-02", rebuilt: usd(4800000), balance: usd(5000000) }] }} />);
+  render(
+    <PerformanceScreen
+      performance={{
+        ...performance,
+        checks: [
+          { account: brokerage, day: "2026-03-02", rebuilt: usd(4800000), balance: usd(5000000) },
+          { account: brokerage, holding: "NFBND", day: "2026-12-13", rebuilt: usd(98400000), broker: usd(984000) },
+        ],
+      }}
+    />,
+  );
 
   const table = screen.getByRole("table", { name: "Each account against the S&P 500" });
   const rows = within(table)
@@ -145,5 +155,7 @@ test("lists each account against the S&P 500", () => {
   const checks = within(screen.getByRole("list", { name: "Checks" })).getAllByRole("listitem");
   expect(checks.map((item) => item.textContent)).toEqual([
     "Brokerage …3306: On 2 Mar 2026 the value worked out from the activity was $48,000 and the balance $50,000, so past values may be wrong.",
+    // A holding far from the broker's value (12.46).
+    "Brokerage …3306: On 13 Dec 2026 NFBND was worth $984,000 at the app's price and $9,840 at the broker's, so its values may be wrong.",
   ]);
 });

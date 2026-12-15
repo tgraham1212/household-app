@@ -380,9 +380,11 @@ export interface AccountPerformance {
   share: number | null;
 }
 
-/** The accounts named by the check of the rebuilt value against the balances (12.18). */
+/** The accounts named by the check of the rebuilt value against the balances (12.18),
+ * and the holdings far from the broker's value (12.46). */
 export type PerformanceCheck =
   | { account: InvestmentAccount; day: string; rebuilt: Amount; balance: Amount }
+  | { account: InvestmentAccount; holding: string; day: string; rebuilt: Amount; broker: Amount }
   | { account: InvestmentAccount; unlisted: number };
 
 export interface Performance {

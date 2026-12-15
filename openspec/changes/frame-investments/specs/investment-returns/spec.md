@@ -158,3 +158,44 @@ The app SHALL name each account whose rebuilt value on a day with a recorded bal
 #### Scenario: Missing activity
 - **WHEN** a recorded balance is 50,000.00 USD and the rebuilt value for that day is 48,000.00 USD
 - **THEN** the account is named with the day and both figures
+
+### Requirement: 12.44 The broker's prices come from positions and trades only
+The app SHALL take the broker's prices from each refresh's positions and from buys, sells and share transfers, and from no other kind of activity.
+
+**Rationale:** The price on a dividend or interest entry is the payment per share, not the security's price.
+**Traces to:** 12, 12.10
+**Verified by:** Test: `tests/test_investment_returns.py::test_broker_prices_come_from_trades`
+
+#### Scenario: A dividend on a fund with no market price
+- **WHEN** a fund with no market price was priced at 41.25 by a refresh on 2026-11-20 and paid a dividend of 0.25 a share on 2026-11-30
+- **THEN** 100 shares of it are worth 4,125.00 USD on 2026-12-01
+
+### Requirement: 12.45 A broker's price is a price per unit held
+The app SHALL turn each broker price into a price per unit held, multiplying it by the broker's value over quantity times price on its latest refresh, rounded to a power of 10, or by 0.01 for a bond and 1 otherwise when no value is given.
+
+**Rationale:** Brokers quote a bond per 100 of its face value.
+**Traces to:** 12, 12.10, 4
+**Verified by:** Test: `tests/test_investment_returns.py::test_price_per_unit`
+
+#### Scenario: A bond quoted per 100
+- **WHEN** an account holds a bond of 10,000 face value, which the broker prices at 98.40 and values at 9,840.00 USD
+- **THEN** the bond is worth 9,840.00 USD on that day, and 9,800.00 USD on a day when the broker's price was 98.00
+
+#### Scenario: A share
+- **WHEN** the broker prices 10 shares at 190.10 and values them at 1,901.00 USD
+- **THEN** the price per unit is 190.10
+
+### Requirement: 12.46 A holding far from the broker's value is named
+The app SHALL name each holding whose value on a refresh day, at the app's price, differs from the broker's value for that day by more than 10%.
+
+**Rationale:** A wrong price or unit shows at once; a day's market move stays well under 10%.
+**Traces to:** 12, 4
+**Verified by:** Test: `tests/test_investment_returns.py::test_holding_far_from_the_broker_is_named`
+
+#### Scenario: A holding valued 100 times too high
+- **WHEN** on 2026-12-13 the app values a holding at 984,000.00 USD and the broker at 9,840.00 USD
+- **THEN** the account and the holding are named with the day and both figures
+
+#### Scenario: A close later in the day
+- **WHEN** the app values a holding at 1,900.50 USD from the day's close and the broker at 1,912.00 USD from earlier that day
+- **THEN** nothing is named
