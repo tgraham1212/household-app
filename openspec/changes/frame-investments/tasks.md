@@ -58,23 +58,30 @@
 - [x] 10.7 Build `AssumptionsScreen` (tax rates only) and add the Retirement or Brokerage select to `AccountKindsScreen`, with stories, rows, `ui/src/screens/AssumptionsScreen.test.tsx::holds the tax rates` (both scenarios of 12.41) and `ui/src/screens/AccountKindsScreen.test.tsx::sets retirement or brokerage` (12.42); verify they pass
 - [x] 10.8 Compare headless-Edge pictures of Holdings (with a row open), Performance and Trades on the demo profile, at full width and at 1,050px, with the mock-ups (round 6 A, round 7); check that no figure wraps and the trade chart fills its column. Run the keyboard check on each new view, and add "Where it shows on the screen" to `docs/investments.md`. Verify the "Keyboard focus ring" row of `docs/inspection-checklist.md` is dated and names the new views, and `uv run pytest tests/test_visual_style.py tests/test_feature_docs.py` passes
 
-## 11. Integration
+## 11. Prices from either source
 
-- [x] 11.1 Extend `tests/test_window_e2e.py` so a real start and sign-in to the demo profile opens Investments › Holdings, Performance and Trades, and assert the start made no outside connection; verify `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1` passes with none skipped
-- [x] 11.2 Run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
-- [ ] 11.3 Confirm the change's boundaries. Verify each by its output:
+- [ ] 11.1 Ask Tiingo only for missing days, as revised design Decision 2 says, in `engine/household/investments/market.py` and the refresh: bonds and loans left out; trading days from `SPY`; each symbol's held days from the rebuilt history; a day covered by a price from either source; one request from the first uncovered day to the last; a symbol not known asked again after 7 days; the order. Replace `tests/test_market_prices.py::test_each_symbol_is_read_once_a_day` with `::test_only_missing_days_are_asked` (the three scenarios of 12.4) and `::test_symbols_are_not_asked_again_soon` (both of 12.43), and extend `::test_prices_are_read_for_held_symbols` to both scenarios of 12.1 as revised; update the prices part of `docs/investments.md` and `docs/connected-accounts.md`; verify the tests and `uv run pytest tests/test_refresh.py` pass with 0 requests to the real Plaid or Tiingo
+- [ ] 11.2 Count Tiingo requests across refreshes in the running engine (at most 45 in any 60 minutes, in memory) and say after what time the rest are read, also after a 429; update `tests/test_market_prices.py::test_requests_are_capped` to the three scenarios of 12.5 and the 429 case of `::test_a_failure_at_tiingo_leaves_the_rest`; verify they pass
+- [ ] 11.3 Value a holding at the newest price from either source, the market's on a tie, in `engine/household/calculations/prices.py`; extend `tests/test_investment_returns.py::test_value_on_a_day` to the four scenarios of 12.10, and update Calc 10 in `docs/calculations.md`; verify `uv run pytest tests/test_investment_returns.py tests/test_investments_api.py tests/test_demo_profile.py tests/test_calculations_doc.py` passes
+
+## 12. Integration
+
+- [x] 12.1 Extend `tests/test_window_e2e.py` so a real start and sign-in to the demo profile opens Investments › Holdings, Performance and Trades, and assert the start made no outside connection; verify `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1` passes with none skipped
+- [ ] 12.2 After section 11, run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
+- [ ] 12.3 Confirm the change's boundaries. Verify each by its output:
   - no file in the change holds a real account name, symbol, amount or quantity from the owner's profile;
   - the test run sent 0 requests to Plaid or Tiingo;
   - the owner's Plaid entries in Credential Manager are as they were;
   - `git status` lists no data file.
-- [ ] 11.4 Demonstrate with the owner on the real profile and the branch's build:
+- [ ] 12.4 Demonstrate with the owner on the real profile and the branch's build:
   - the owner makes a free Tiingo account and adds the key with `tools/set_tiingo_key.py`;
   - the profile upgrades to layout 4 after a safety copy;
   - a refresh reads prices;
-  - the owner opens Holdings (one row opened), Performance and Trades, sets one account's type and one tax rate, and refreshes to see both kept.
+  - the owner opens Holdings (one row opened), Performance and Trades, sets one account's type and one tax rate, and refreshes to see both kept;
+  - with section 11 built, two refreshes an hour apart read every symbol Tiingo knows, and a third refresh the next trading day sends only the requests for missing days.
 
-  Add the row "Investments on real data" to `docs/inspection-checklist.md` with the date and counts only: symbols priced, symbols not known to Tiingo, requests sent, and accounts named by the 12.18 check. Verify the row is present.
-- [ ] 11.5 Run `openspec validate frame-investments --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+  Add the row "Investments on real data" to `docs/inspection-checklist.md` with the date and counts only: symbols priced, symbols not known to Tiingo, requests sent by the third refresh, accounts with values for the full 2 years, and accounts named by the 12.18 check. Verify the row is present.
+- [ ] 12.5 Run `openspec validate frame-investments --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
 
 ## Workflow follow-up
 

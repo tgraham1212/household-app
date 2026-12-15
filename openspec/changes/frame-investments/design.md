@@ -96,9 +96,9 @@ See proposal.md for why. The state this design starts from:
   | Answer | Meaning | What the refresh does |
   |---|---|---|
   | 200 | Prices | Stores them |
-  | 404 | Symbol not known | Names the symbol and reads the rest |
+  | 404 | Symbol not known | Names the symbol, reads the rest, and does not ask for it again for 7 days (12.43) |
   | 401 or 403 | Key refused | Stops reading prices and says the key was refused |
-  | 429 | Over the free tier's limit | Stops reading prices; the rest wait for the next refresh |
+  | 429 | Over the free tier's limit | Stops reading prices; says the rest are read by a refresh after an hour on (12.5) |
   | No answer | Could not reach Tiingo | Keeps the prices held |
 
 - **Alternatives considered:** Twelve Data, Alpha Vantage and Finnhub. These were weighed in
@@ -111,21 +111,61 @@ Prices are read inside the refresh, after every connection has been read and bef
 anything is stored. So the one safety copy and the one save of requirement 9.4 cover prices
 too.
 
+Tiingo fills the days no one priced. Each refresh already brings the broker's price for
+every holding, dated as the broker dates it (`positions.price_on`, else the refresh day),
+and every trade carries one. So once a symbol's history is read, Tiingo is needed only for
+the trading days the owner did not refresh, and for `SPY`, which the broker never prices.
+
 1. **Which symbols.**
    - Every security with a ticker that is not cash-like and whose kind is not
-     `derivative` or `cryptocurrency`.
+     `derivative`, `cryptocurrency`, `fixed income` or `loan`.
    - Taken across the profile's positions and activity, so that sold holdings are
      included.
    - Plus `SPY`.
-2. **Which days.**
-   - A symbol already read today is skipped.
-   - Otherwise it is asked from the day after its last stored price, or from today less
-     730 days when none is held, through today.
-3. **In what order.** Symbols never read come first, then the ones read longest ago.
-4. **How many.** The refresh stops after 45 requests (12.5). The result says how many
-   symbols are left.
-5. **Without a key.** With no `tiingo-key` in Credential Manager no request is sent, and
+2. **Trading days** are the days `SPY` has a price, plus the weekdays after its last
+   price. `SPY` is asked first among symbols already read, so that a new trading day is
+   known before the others are checked. No holiday table is kept.
+3. **Which days, for each symbol.**
+   - Skipped when it was asked for today, or when Tiingo did not know it within the last
+     7 days (12.43).
+   - Never read before: from today less 730 days, through today.
+   - `SPY`: from the day after its last price, through today.
+   - Any other: the trading days in the last 730 days on which the rebuilt history
+     (Decision 5) holds it. A day is covered when a price from either source is dated on
+     it, or after it but before the next trading day. When no day is uncovered, it is not
+     asked for. Otherwise one request asks from the first uncovered day to the last.
+   - A sold symbol whose days are all covered is therefore never asked for again.
+4. **In what order.** Symbols never read come first, then `SPY`, then the rest by their
+   first uncovered day, oldest first.
+5. **How many.** At most 45 requests in any 60 minutes (12.5).
+   - The running app keeps the time of each request sent in the last hour, in memory,
+     across refreshes. It is not stored, so the layout stays at 4.
+   - When the 45 are used, the refresh stops and the result says how many symbols are
+     left and the time after which a refresh reads them: an hour after the oldest
+     request counted.
+   - After a restart the count starts empty. If Tiingo then answers 429, the refresh stops
+     and says an hour on (Decision 1's table).
+6. **Without a key.** With no `tiingo-key` in Credential Manager no request is sent, and
    the result says so (12.6).
+
+How many requests this takes, for the owner's 63 symbols:
+
+| Situation | Requests |
+|---|---|
+| The first read of every symbol | 63, over two refreshes an hour apart, once |
+| A refresh on each trading day | About 1 to 5: `SPY`, and any day a broker did not date |
+| A week without a refresh | About 63, once: one request a symbol, however long the gap |
+
+- **Alternatives considered:**
+  - *Ask for every symbol every day* (the first version of this decision): 63 requests a
+    day did not fit in one hour, and a symbol left over showed the day before's price.
+  - *An automatic refresh while the owner is away*: it would need the profile's key while
+    the profile is locked, which the sign-in design forbids. Missed days cost nothing
+    extra later, so it gains nothing.
+  - *Preloading from a bulk price download*: gigabytes for a few dozen symbols, usually
+    without mutual funds. One Tiingo request already gives a symbol's whole history.
+  - *A paid Tiingo plan or a second price service*: not needed once requests fill only
+    the gaps.
 
 The demo profile has no connections, so a refresh of it sends nothing (12.3). Its prices
 are invented and built with it (Decision 9).
@@ -195,7 +235,7 @@ dates, gives back figures, and has its own Calc section.
 
 | Module | Calc | What it does |
 |---|---|---|
-| `sources/tiingo.py`, `calculations/prices.py` | 10 | Tiingo's numbers to exact text; the latest close on or before a day; the broker's price when there is none (12.7, 12.10) |
+| `sources/tiingo.py`, `calculations/prices.py` | 10 | Tiingo's numbers to exact text; the newest price on or before a day, the market's or the broker's, the market's on a tie (12.7, 12.10); which days are missing (12.4) |
 | `calculations/holdings_history.py` | 11 | Quantities and cash worked back from each recorded day; each day's value; the check against recorded balances (12.9 to 12.11, 12.18) |
 | `calculations/returns.py` | 12 | Money put in; periods; time-weighted return; the S&P 500; points against it; the breakdown (12.12 to 12.17) |
 | `calculations/lots.py` | 13 | Lots, first in first out, the "before" lot, terms, trade figures (12.19 to 12.25) |
@@ -252,7 +292,7 @@ The estimate covers Brokerage trades only. For each year sold, oldest first:
 The rates are the ones in Settings now, used for every year. A sale whose term is "not
 known" counts as short term (12.24).
 
-"Long term soon" uses the latest close. It lists each open Brokerage lot with a gain whose
+"Long term soon" uses the newest price (12.10). It lists each open Brokerage lot with a gain whose
 "long term from" day is within 90 days of today (12.28).
 
 ### 9. The demo profile
@@ -387,8 +427,15 @@ All requests need an open profile and refuse in the existing form.
   - → Only symbols and dates are sent (12.2), over https, and the owner accepted this when
     choosing to include market prices.
 - **[The free tier's limits change]**
-  - → Each symbol is read once a day (12.4), at most 45 times a refresh (12.5).
+  - → Only days no one priced are asked for (12.4), at most 45 in any hour (12.5).
   - → Without prices, the app falls back to the broker's prices.
+- **[The broker's price and the market close differ]** A broker may price a fund at a
+  moment other than the close.
+  - → On a day both have, the market close is used (12.10).
+  - → A chart can show a step of a few cents where the two meet. No total or return
+    changes in a way the owner would notice.
+- **[A broker dates its price loosely]** A price with no date takes the refresh day.
+  - → The day before may then count as uncovered, costing one request for that symbol.
 - **[The "before" lot's term is not known for its first year]**
   - → Counting it as short term gives the higher estimate (12.24).
   - → Its share of the estimate fades as the history grows.
@@ -417,12 +464,16 @@ All requests need an open profile and refuse in the existing form.
   - Until the key is added, refreshes say prices were not read, and values use the broker's
     prices.
 - **The first refresh with the key** reads about 730 days for each symbol, one request
-  each. The owner's profile is expected to need fewer than 45.
+  each. The owner's profile holds 63 symbols, so the first full read takes two refreshes
+  an hour apart. After that only missing days are asked for (Decision 2).
 - **Going back** means restoring the safety copy made before the upgrade, and taking the
   host off the allow list.
 
 ## Open Questions
 
-- Which of the owner's funds Tiingo prices. This is found at the first real refresh and
-  recorded as a count in the inspection checklist. The broker's prices cover any gaps, so
-  the answer changes no design.
+- Which of the owner's funds Tiingo prices. *Answered at the first real refresh,
+  2026-12-14:* 1 symbol was not known to Tiingo. The count goes in the inspection
+  checklist. The broker's prices cover it, so no design changes.
+- Whether Plaid holds investment activity older than what the first refresh stored. Some
+  accounts' activity starts in November 2026. Found by a count-only check on the owner's
+  PC; if Plaid holds more, a separate fix makes the refresh fetch it.

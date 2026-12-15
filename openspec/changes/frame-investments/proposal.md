@@ -24,9 +24,10 @@ This is change 2a of the whole frame. Change 2b will cover Assets and Projection
 
 ## What Changes
 
-- **Daily market prices.** On each refresh the app reads end-of-day prices from Tiingo,
-  a free service, for every held symbol. It also reads an S&P 500 index fund, with its
-  dividends counted, to compare against.
+- **Daily market prices.** The broker's prices from each refresh value today's holdings.
+  The app fills the days a holding has no price with end-of-day prices from Tiingo, a free
+  service, and reads 2 years for a symbol seen for the first time. It also reads an S&P 500
+  index fund, with its dividends counted, to compare against.
   - Only symbols and dates are sent. No account, amount or quantity is sent.
   - This is the app's second outside host. Its key is kept in Windows Credential Manager
     beside Plaid's.
@@ -154,7 +155,7 @@ value service.
   - These are updated: `docs/privacy.md`, `docs/read-only.md`,
     `docs/connected-accounts.md`, `docs/local-api.md`, `docs/screen-map.md`,
     `docs/style-guide.md` and `docs/profiles.md`.
-- **Cost:** none. Tiingo's free tier allows 50 requests an hour and 1,000 a day, and a
-  refresh uses one request for each symbol.
+- **Cost:** none. Tiingo's free tier allows 50 requests an hour and 1,000 a day. A refresh
+  uses one request for each symbol with a missing day, at most 45 in any hour.
 - **Before this can merge:** pull request 12, which archives frame-cash-flow, must merge
   first. This branch is built on it.

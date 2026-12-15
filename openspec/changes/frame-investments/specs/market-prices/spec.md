@@ -1,14 +1,15 @@
 ## Purpose
 
-Reads end-of-day market prices from Tiingo for the symbols the owner holds and for the S&P 500,
-so that past values, returns and the comparison with the market can be worked out.
+Reads end-of-day market prices from Tiingo for the trading days that the broker's own prices
+leave uncovered, and for the S&P 500, so that past values, returns and the comparison with
+the market can be worked out.
 
 ## ADDED Requirements
 
 ### Requirement: 12.1 Daily prices are read for every symbol held
-A refresh SHALL read daily prices from Tiingo for each symbol held in an investment account at any time in the history the profile holds, and for the S&P 500 fund `SPY`, back to 2 years before today.
+A refresh SHALL read 2 years of daily prices from Tiingo for each symbol never read before that was ever held in an investment account, and for `SPY`, and SHALL NOT ask for cash, bonds, loans, options, coins or securities with no symbol.
 
-**Rationale:** Past values need the price of every holding on every day, including holdings sold since.
+**Rationale:** Past values need every holding's price, including holdings sold since.
 **Traces to:** 12, 10
 **Verified by:** Test: `tests/test_market_prices.py::test_prices_are_read_for_held_symbols`
 
@@ -16,9 +17,9 @@ A refresh SHALL read daily prices from Tiingo for each symbol held in an investm
 - **WHEN** on 2026-12-13 a profile that holds `AAPL`, and sold all of `NFBND` in 2025, is refreshed for the first time
 - **THEN** prices are read for `AAPL`, `NFBND` and `SPY`, each from 2024-12-13 to 2026-12-13
 
-#### Scenario: Cash and a security without a symbol
-- **WHEN** an account holds a cash-like security and a security with no symbol
-- **THEN** no price is asked for either of them
+#### Scenario: Cash, a bond and a security without a symbol
+- **WHEN** an account holds a cash-like security, a bond and a security with no symbol
+- **THEN** no price is asked for any of them
 
 ### Requirement: 12.2 Only symbols and dates are sent to Tiingo
 Each request to Tiingo SHALL carry only a symbol, a range of dates and the app's key.
@@ -46,31 +47,58 @@ The app SHALL send requests to Tiingo only while carrying out a refresh that the
 - **WHEN** a refresh is asked for on the demo profile, which holds 0 connections
 - **THEN** 0 requests are sent to Tiingo and the demo's invented prices are unchanged
 
-### Requirement: 12.4 Each symbol is read once a day, for the days not yet held
-A refresh SHALL ask Tiingo for a symbol at most once per day, and only for the days after the last day whose price is held.
+### Requirement: 12.4 A symbol is asked for only to fill days with no price
+A refresh SHALL ask Tiingo for a symbol already read only when a trading day in the last 2 years on which it was held has no price from either source, and then once, from the first such day to the last. Trading days are the days `SPY` has a price, and the weekdays after its last price.
 
-**Rationale:** Tiingo's free tier allows 50 requests an hour; asking again for prices already held wastes them.
-**Traces to:** 12
-**Verified by:** Test: `tests/test_market_prices.py::test_each_symbol_is_read_once_a_day`
+**Rationale:** Each refresh already brings the broker's price for every holding.
+**Traces to:** 12, 12.10
+**Verified by:** Test: `tests/test_market_prices.py::test_only_missing_days_are_asked`
+
+#### Scenario: Covered by the broker
+- **WHEN** the profile was refreshed on each trading day from 2026-12-07 to 2026-12-11, each refresh pricing `AAPL`, `AAPL`'s Tiingo prices end on 2026-12-04, and the profile is refreshed on Saturday 2026-12-12
+- **THEN** `SPY` is asked for and `AAPL` is not
+
+#### Scenario: A gap
+- **WHEN** the profile was not refreshed from 2026-12-01 to 2026-12-10, `AAPL`'s last price from either source is for 2026-11-30, and the profile is refreshed on 2026-12-11
+- **THEN** `AAPL` is asked for once, from 2026-12-01 to 2026-12-11
+
+#### Scenario: Sold and priced to its last day
+- **WHEN** an account sold its last `NFBND` on 2025-10-02 and `NFBND`'s prices are held for every trading day it was held
+- **THEN** `NFBND` is not asked for
+
+### Requirement: 12.43 A symbol is not asked for again too soon
+A refresh SHALL ask Tiingo for a symbol at most once a day, for `SPY` only for the days after its last price, and for a symbol Tiingo did not know not again until 7 days later.
+
+**Rationale:** Tiingo's free tier allows 50 requests an hour.
+**Traces to:** 12, 12.4
+**Verified by:** Test: `tests/test_market_prices.py::test_symbols_are_not_asked_again_soon`
 
 #### Scenario: A second refresh on the same day
 - **WHEN** a profile is refreshed twice on 2026-12-13
 - **THEN** the second refresh sends 0 requests to Tiingo
 
-#### Scenario: The next day
-- **WHEN** the last price held for `AAPL` is for 2026-12-11 and the profile is refreshed on 2026-12-14
-- **THEN** `AAPL` is asked for from 2026-12-12 to 2026-12-14
+#### Scenario: A symbol Tiingo did not know
+- **WHEN** Tiingo answered `NFSCV` with "not found" on 2026-12-10
+- **THEN** refreshes from 2026-12-11 to 2026-12-16 do not ask for `NFSCV`, and a refresh on 2026-12-17 asks for it again
 
-### Requirement: 12.5 A refresh sends at most 45 requests to Tiingo
-A refresh SHALL send at most 45 requests to Tiingo, leaving any symbols beyond that for the next refresh.
+### Requirement: 12.5 At most 45 requests to Tiingo in any hour
+The app SHALL send at most 45 requests to Tiingo in any 60 minutes, counted across refreshes: symbols never read first, then `SPY`, then the oldest missing day. When symbols are left, the result SHALL say after what time a refresh reads them.
 
-**Rationale:** Tiingo's free tier allows 50 requests an hour; 45 leaves room for a second refresh within the hour.
+**Rationale:** Tiingo's free tier allows 50 an hour; a second refresh within the hour must not reach it.
 **Traces to:** 12, 12.4
 **Verified by:** Test: `tests/test_market_prices.py::test_requests_are_capped`
 
 #### Scenario: 60 symbols to read
-- **WHEN** a profile with 60 symbols and no prices yet is refreshed
-- **THEN** 45 symbols are read, the result says 15 are left for the next refresh, and the next refresh reads those 15
+- **WHEN** a profile with 60 symbols and no prices yet is refreshed at 14:00
+- **THEN** 45 symbols are read, the result says 15 are left and are read by a refresh after 15:00, and a refresh at 15:05 reads those 15
+
+#### Scenario: Two refreshes 10 minutes apart
+- **WHEN** a refresh at 14:00 sends 40 requests and a refresh at 14:10 has 12 symbols to ask for
+- **THEN** the second refresh sends 5 requests and says the other 7 are read by a refresh after 15:00
+
+#### Scenario: Tiingo's limit is reached anyway
+- **WHEN** Tiingo answers a request at 14:20 with 429, after the app was restarted within the hour
+- **THEN** no more requests are sent and the result says the rest are read by a refresh after 15:20
 
 ### Requirement: 12.6 A failure at Tiingo leaves the rest of the refresh whole
 When Tiingo refuses a symbol or cannot be reached, or no Tiingo key is held, the refresh SHALL keep the prices already held, store everything else it read, and name what was not read.

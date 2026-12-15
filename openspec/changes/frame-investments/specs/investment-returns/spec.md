@@ -36,9 +36,10 @@ The app SHALL take an account's quantity of a security on a past day from the ne
 - **WHEN** an account sold its last 40 `NFBND` on 2025-10-02 and holds none now
 - **THEN** it held 40 `NFBND` on 2025-10-01 and 0 from 2025-10-02
 
-### Requirement: 12.10 A day's value uses the latest market close
-The app SHALL value a holding on a day at its quantity times the latest market close on or before that day, or, for a security with no market price, the broker's latest price on or before that day, rounded half to even to the nearest cent.
+### Requirement: 12.10 A day's value uses the newest price
+The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, rounded half to even to the nearest cent.
 
+**Rationale:** The broker's price can be newer than the last close held.
 **Traces to:** 12, 12.7, 4
 **Verified by:** Test: `tests/test_investment_returns.py::test_value_on_a_day`
 
@@ -49,6 +50,14 @@ The app SHALL value a holding on a day at its quantity times the latest market c
 #### Scenario: A fund with no market price
 - **WHEN** a fund has no market price and the broker priced it at 41.2537 on the last refresh before the day
 - **THEN** 100 shares of it are worth 4,125.37 USD on that day
+
+#### Scenario: The broker's price is newer
+- **WHEN** an account holds 10 `AAPL`, the latest market close is 189.98 on 2026-12-10, and a refresh priced `AAPL` at 191.20 for 2026-12-11
+- **THEN** the holding is worth 1,912.00 USD on 2026-12-11
+
+#### Scenario: Both price the same day
+- **WHEN** an account holds 10 `AAPL`, the market close for 2026-12-11 is 190.05 and the broker priced it at 190.10 for 2026-12-11
+- **THEN** the holding is worth 1,900.50 USD on 2026-12-11
 
 ### Requirement: 12.11 Cash in an account is worked back from its activity
 The app SHALL take an account's cash on a past day as its cash-like holdings on the nearest later day with recorded positions, less the cash effect of each activity after the past day, up to and including that later day.
