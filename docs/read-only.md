@@ -17,7 +17,7 @@ rule when a new data source is added.
 | Layer | Rule | How it is enforced | Requirement |
 |---|---|---|---|
 | 1. Shape | A data source has fetch operations only: accounts, balances, transactions, holdings, investment activity, card and loan details. A price source (Tiingo) has one: daily prices. | The two shared definitions, `DataSource` and `PriceSource`, have no operation that could change an account. A check fails if either definition, or any source built on one, gains a public operation whose name does not start with `fetch_`. | 1.1 |
-| 2. Requests | Outside services are sent HTTP GET requests, or an HTTP POST to one of nine written addresses, and only on hosts on the allow list. | One module, `engine/household/net.py`, is allowed to contact outside services. It offers `get`, and `post_listed`, which refuses any address that is not on the written list before anything leaves the PC. A check reads the engine's code and fails if any other module imports a networking library, if PUT, PATCH or DELETE is named, or if a POST or a request body appears anywhere but inside `post_listed`. | 1.2, 2.6 |
+| 2. Requests | Outside services are sent HTTP GET requests, or an HTTP POST to one of nine written addresses, and only on hosts on the allow list. | One module, `engine/household/net.py`, is allowed to contact outside services. It offers `get`, `get_lines` (the same GET, read a line at a time, for a long file), and `post_listed`, which refuses any address that is not on the written list before anything leaves the PC. A check reads the engine's code and fails if any other module imports a networking library, if PUT, PATCH or DELETE is named, or if a POST or a request body appears anywhere but inside `post_listed`. | 1.2, 2.6 |
 | 3. Credentials | A credential is accepted only if it grants read access alone. The app never asks for a bank password. | Before a Plaid login is stored, and again at every refresh, the app reads the login's list of products. A login carrying anything beyond transactions, investments and liabilities is refused. | 1.3 |
 
 Layer 3 matters because it holds even if the code were wrong: a read-only token cannot move
@@ -67,8 +67,8 @@ confirms that every request that changes something touches local records only
    accounts) or `PriceSource` (for market prices).
 2. Give it only `fetch_` operations. Helper functions that are not part of what the source
    offers start with an underscore.
-3. If it contacts an outside service, it does so by calling `net.get` (or `net.post_listed`
-   for a service that reads by POST), and its host, and each POST address, is added to
+3. If it contacts an outside service, it does so by calling `net.get` (`net.get_lines` for a
+   long file, or `net.post_listed` for a service that reads by POST), and its host, and each POST address, is added to
    `engine/household/allowed_hosts.py` with the reason.
 4. Run `uv run pytest`. The checks in `tests/test_read_only.py` find the new class by
    themselves and fail if any rule above is broken.

@@ -42,6 +42,7 @@ def no_outside_network(monkeypatch):
         )
 
     monkeypatch.setattr(net, "send", refuse)
+    monkeypatch.setattr(net, "open_stream", refuse)
 
 
 @pytest.fixture

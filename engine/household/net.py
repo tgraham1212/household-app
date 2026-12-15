@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from urllib.parse import urlsplit
 
 from household.allowed_hosts import ALLOWED_HOSTS, ALLOWED_POSTS
@@ -74,6 +75,35 @@ def get(url: str, headers: dict[str, str] | None = None, timeout: float = 30.0) 
     check_url(url)
     request = urllib.request.Request(url, headers=headers or {}, method="GET")  # noqa: S310
     return send(request, timeout)
+
+
+def _open_stream_for_real(request: urllib.request.Request, timeout: float) -> Iterator[bytes]:
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            yield from response
+    except urllib.error.HTTPError as error:
+        raise HttpError(error.code, error.read()) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise Unreachable(str(getattr(error, "reason", error))) from None
+
+
+# A long answer, such as a file of many megabytes, is read a line at a time through this
+# second hook, so it is never held whole. Tests refuse it as they refuse `send`.
+open_stream = _open_stream_for_real
+
+
+def get_lines(
+    url: str, headers: dict[str, str] | None = None, timeout: float = 60.0
+) -> Iterator[str]:
+    """Read from an allowed host a line at a time, each line decoded and without its end."""
+    check_url(url)
+    request = urllib.request.Request(url, headers=headers or {}, method="GET")  # noqa: S310
+
+    def lines() -> Iterator[str]:
+        for raw in open_stream(request, timeout):
+            yield raw.decode("utf-8-sig").rstrip("\r\n")
+
+    return lines()
 
 
 def post_listed(

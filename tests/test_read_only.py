@@ -144,3 +144,28 @@ def test_wrapper_refuses_hosts_off_the_allow_list():
         net.get("https://api.example-bank.test/accounts")
     with pytest.raises(net.NetError, match="https"):
         net.get("http://api.example-bank.test/accounts")
+
+
+def test_lines_are_read_from_allowed_hosts_only(monkeypatch):
+    # Refused before anything is asked: off the allow list, or not https.
+    with pytest.raises(net.NetError, match="allow list"):
+        net.get_lines("https://files.example-bank.test/values.csv")
+    with pytest.raises(net.NetError, match="https"):
+        net.get_lines("http://files.zillowstatic.com/research/public_csvs/values.csv")
+
+    # A test that reads without a stand-in fails: conftest refuses the real hook.
+    with pytest.raises(AssertionError, match="Tests never reach an outside service"):
+        list(net.get_lines("https://files.zillowstatic.com/research/public_csvs/values.csv"))
+
+    # With a stand-in, lines arrive one at a time, decoded and without their ends.
+    asked = []
+
+    def stand_in(request, timeout):
+        asked.append((request.full_url, request.get_method()))
+        yield b"\xef\xbb\xbfRegionName,2026-11-30\r\n"
+        yield b'"00000",101.5\n'
+
+    monkeypatch.setattr(net, "open_stream", stand_in)
+    url = "https://files.zillowstatic.com/research/public_csvs/values.csv"
+    assert list(net.get_lines(url)) == ["RegionName,2026-11-30", '"00000",101.5']
+    assert asked == [(url, "GET")]
