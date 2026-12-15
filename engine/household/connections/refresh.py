@@ -19,6 +19,10 @@ market prices from Tiingo for the days no one priced (investments/market.py,
 requirements 12.1 to 12.6 and 12.43); they are stored in the same save. The
 running app counts Tiingo requests across refreshes (12.5).
 
+Then it asks RentCast for the value of each property due for one (real_estate/reading.py,
+requirements 13.4 to 13.9), counting each request on this PC before it is sent; the
+estimates are stored in the same save.
+
 One refresh runs at a time, in a background worker (`Refresher`).
 """
 
@@ -34,6 +38,7 @@ from household.investments import market
 from household.profiles import ProfileStore
 from household.protection import NotOpen, ProtectionError
 from household.protection.opened import OpenProfile
+from household.real_estate import reading as home_reading
 from household.sources.base import (
     CouldNotReach,
     NeedsSignIn,
@@ -441,10 +446,19 @@ def refresh(
     prices = market.read(known, today, datetime.fromisoformat(now), budget)
     result["prices"] = prices["message"]
 
+    # Home values from RentCast, for the properties due (requirements 13.4 to 13.9).
+    if profile.closed:
+        raise NotOpen(LOCKED)
+    with profile.read() as connection:
+        due = home_reading.due(connection, today)
+    estimates = home_reading.read_estimates(due, profiles, today)
+    result["home_values"] = home_reading.message(estimates)
+
     if profile.closed:
         raise NotOpen(LOCKED)
     with profile.change() as connection:
         written = market.store(connection, prices, today)
+        written += home_reading.store_estimates(connection, estimates["estimates"])
         for row, reading, failed in tried:
             if reading is None:
                 if failed.outcome != "not_here":

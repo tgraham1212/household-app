@@ -1,14 +1,63 @@
 """Requirements 13.1 to 13.9 and 13.17: the properties, their values and RentCast."""
 
+from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from household.calculations import home_values
+from household.connections.refresh import refresh
+from household.profiles import ProfileStore
+from household.real_estate import reading
 from household.sources import rentcast as rentcast_source
 from household.sources.base import CouldNotReach, Refused
+from plaid_double import bank, connected
+from protection_tools import PASSWORD, TEST_COST
 from rentcast_double import KEY
 
 ADDRESS = "12 Example Lane, Springfield, IL 00000"
+DAY = date(2026, 12, 14)
+NOW = "2026-12-14T15:00:00Z"
+
+
+@pytest.fixture
+def home(store):
+    profile, _ = store.create("home", PASSWORD)
+    yield profile
+    profile.close()
+
+
+def _address(street: str) -> str:
+    return f"{street}, Springfield, IL 00000"
+
+
+def _property(profile, name, street, value_source="rentcast", **more) -> int:
+    values = {"name": name, "use": "primary", "street": street, "city": "Springfield",
+              "state": "IL", "zip": "00000", "value_source": value_source, **more}  # fmt: skip
+    with profile.change() as connection:
+        return connection.execute(
+            f"INSERT INTO properties ({', '.join(values)})"  # noqa: S608 - fixed names
+            f" VALUES ({', '.join('?' for _ in values)})",
+            tuple(values.values()),
+        ).lastrowid
+
+
+def _estimate(profile, property_id, on, street, value=40000000) -> None:
+    with profile.change() as connection:
+        connection.execute(
+            "INSERT INTO home_estimates (property_id, on_date, address, value_minor, currency)"
+            " VALUES (?, ?, ?, ?, 'USD')",
+            (property_id, on, _address(street), value),
+        )
+
+
+def _estimates(profile, on) -> list[dict]:
+    with profile.read() as connection:
+        return [
+            dict(row)
+            for row in connection.execute(
+                "SELECT * FROM home_estimates WHERE on_date = ? ORDER BY property_id", (on,)
+            )
+        ]
 
 
 def _source():
@@ -18,7 +67,7 @@ def _source():
 # -- requirement 13.5 -----------------------------------------------------------
 
 
-def test_only_the_address_is_sent(rentcast):
+def test_only_the_address_is_sent(store, home, double, rentcast):
     rentcast.estimate(ADDRESS, 431500, 395000, 468000)
     address = rentcast_source.address_text(" 12 Example Lane", "Springfield", "il", "00000")
     assert address == ADDRESS
@@ -46,11 +95,34 @@ def test_only_the_address_is_sent(rentcast):
     }
     assert second == {"address": [ADDRESS], "suppressLogging": ["true"]}
 
+    # The requests of a refresh.
+    rentcast.requests.clear()
+    connected(home, double, bank())
+    with home.change() as connection:
+        connection.execute(
+            "INSERT INTO accounts (id, name, kind, currency)"
+            " VALUES (90, 'Home Loan', 'loan', 'USD')"
+        )
+    _property(home, "Our House", "12 Example Lane", beds=3, baths="2.5", square_feet=1850,
+              bought_in="2019-06", loan_account_id=90)  # fmt: skip
+    rentcast.estimate(ADDRESS, 431500, 395000, 468000)
+
+    refresh(home, store, DAY, NOW)
+
+    ((url, headers),) = rentcast.requests
+    assert url.startswith("https://api.rentcast.io/v1/avm/value?")
+    assert headers["x-api-key"] == KEY and set(headers) <= {"x-api-key", "accept", "user-agent"}
+    assert set(parse_qs(urlsplit(url).query)) == {
+        "address", "bedrooms", "bathrooms", "squareFootage", "suppressLogging"
+    }  # fmt: skip
+    for private in ("Our House", "Home Loan", "2019", "Everyday"):
+        assert private not in url
+
 
 # -- requirement 13.17 ----------------------------------------------------------
 
 
-def test_estimates_are_kept(rentcast):
+def test_estimates_are_kept(store, home, double, rentcast):
     rentcast.estimate(ADDRESS, 431500, 395000, 468000)
     estimate = _source().fetch_value_estimate(ADDRESS, {})
     assert estimate == {
@@ -64,6 +136,81 @@ def test_estimates_are_kept(rentcast):
     assert _source().fetch_value_estimate("1 Unknown Road, Springfield, IL 00000", {}) is None
     rentcast.empty_answer.add(ADDRESS)
     assert _source().fetch_value_estimate(ADDRESS, {}) is None
+
+    # Kept by a refresh, with the address it was for.
+    rentcast.empty_answer.clear()
+    connected(home, double, bank())
+    house = _property(home, "Our House", "12 Example Lane")
+
+    result = refresh(home, store, DAY, NOW)
+
+    assert result["stored"] is True and result["home_values"] == "1 home value was read."
+    assert _estimates(home, "2026-12-14") == [
+        {"property_id": house, "on_date": "2026-12-14", "address": ADDRESS,
+         "value_minor": 43150000, "low_minor": 39500000, "high_minor": 46800000,
+         "currency": "USD"}
+    ]  # fmt: skip
+
+
+# -- requirement 13.4 -----------------------------------------------------------
+
+
+def test_rentcast_is_asked_monthly(store, home, double, rentcast):
+    connected(home, double, bank())
+    # An estimate 31 days old.
+    house = _property(home, "Our House", "12 Example Lane")
+    _estimate(home, house, "2026-11-13", "12 Example Lane")
+    # An estimate 12 days old.
+    cabin = _property(home, "Cabin", "40 Sample Road")
+    _estimate(home, cabin, "2026-12-02", "40 Sample Road")
+    # A changed address: the estimate from 2026-12-02 is for the old street.
+    lake = _property(home, "Lake House", "7 Shore Drive")
+    _estimate(home, lake, "2026-12-02", "7 Shore Road")
+    # The owner's own value.
+    _property(home, "Studio", "3 Example Court", "own", own_value_minor=20000000)
+    for street in ("12 Example Lane", "40 Sample Road", "7 Shore Drive", "3 Example Court"):
+        rentcast.estimate(_address(street), 300000, 280000, 320000)
+
+    refresh(home, store, DAY, NOW)
+
+    # The oldest estimate first; once each.
+    assert rentcast.addresses_asked() == [_address("12 Example Lane"), _address("7 Shore Drive")]
+    assert [row["property_id"] for row in _estimates(home, "2026-12-14")] == [house, lake]
+    assert reading.month_count(store, DAY) == 2
+
+    # A second refresh that day asks nothing.
+    refresh(home, store, DAY, "2026-12-14T16:00:00Z")
+    assert len(rentcast.requests) == 2
+
+
+# -- requirement 13.6 -----------------------------------------------------------
+
+
+def test_rentcast_requests_are_capped(store, home, double, rentcast, clock):
+    connected(home, double, bank())
+    streets = [f"{number} Example Lane" for number in range(1, 6)]
+    for number, street in enumerate(streets, start=1):
+        _property(home, f"Place {number}", street)
+        rentcast.estimate(_address(street), 300000, 280000, 320000)
+    # Another profile on this PC sent 6 this month; November's count is dropped.
+    store.set_setting(reading.COUNT_SETTING, {"2026-11": 9, "2026-12": 6})
+    day = date(2026, 12, 20)
+
+    # After a restart, the count is read from this PC's settings.
+    restarted = ProfileStore(cost=TEST_COST, clock=clock)
+    result = refresh(home, restarted, day, "2026-12-20T15:00:00Z")
+
+    assert rentcast.addresses_asked() == [_address(street) for street in streets[:4]]
+    assert restarted.setting(reading.COUNT_SETTING) == {"2026-12": 10}
+    assert result["home_values"] == (
+        "4 home values were read. The app's limit of 10 RentCast requests this month is"
+        " reached; Place 5 will be read in January."
+    )
+
+    # The tenth request of the month was sent: nothing more this month, from any profile.
+    again = refresh(home, ProfileStore(cost=TEST_COST, clock=clock), day, "2026-12-20T16:00:00Z")
+    assert len(rentcast.requests) == 4
+    assert "Place 5 will be read in January" in again["home_values"]
 
 
 def test_rentcast_refusals_are_told_apart(rentcast):
