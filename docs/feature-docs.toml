@@ -57,6 +57,7 @@ code = [
     "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/storage/migrations/003_cash_flow.sql",
     "engine/household/storage/migrations/004_investments.sql",
+    "engine/household/storage/migrations/005_real_estate.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -208,6 +209,7 @@ code = [
     "engine/household/sources/rentcast.py",
     "engine/household/sources/zillow.py",
     "tools/set_rentcast_key.py",
+    "engine/household/storage/migrations/005_real_estate.sql",
 ]
 
 [docs."investments.md"]

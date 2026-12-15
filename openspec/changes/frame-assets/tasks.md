@@ -14,8 +14,8 @@
 
 ## 3. Layout 5
 
-- [ ] 3.1 Write `engine/household/storage/migrations/005_real_estate.sql` (design Decision 3: `properties`, `home_estimates`, `home_index`, `zip_metros`); extend `tests/test_layout.py` for layout 5, with a layout 4 profile keeping every value and gaining the empty tables; verify `uv run pytest tests/test_layout.py` passes
-- [ ] 3.2 Add layout 5 to "How the database layout changes over time" in `docs/profiles.md`; start `docs/assets.md` (what it does; Code, Runs, Tests; where the data is stored) and register it and `005_real_estate.sql` in `docs/feature-docs.toml`; verify the table names the file and its tables and `uv run pytest tests/test_feature_docs.py` passes
+- [x] 3.1 Write `engine/household/storage/migrations/005_real_estate.sql` (design Decision 3: `properties`, `home_estimates`, `home_index`, `zip_metros`); extend `tests/test_layout.py` for layout 5, with a layout 4 profile keeping every value and gaining the empty tables; verify `uv run pytest tests/test_layout.py` passes
+- [x] 3.2 Add layout 5 to "How the database layout changes over time" in `docs/profiles.md`; start `docs/assets.md` (what it does; Code, Runs, Tests; where the data is stored) and register it and `005_real_estate.sql` in `docs/feature-docs.toml`; verify the table names the file and its tables and `uv run pytest tests/test_feature_docs.py` passes
 
 ## 4. Loans, home values and net worth over time
 
