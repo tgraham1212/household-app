@@ -3,7 +3,7 @@
   gap: var(--space-5);
 }
 
-.period {
+.word {
   padding: var(--space-1) 2px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -14,11 +14,11 @@
   cursor: pointer;
 }
 
-.period:hover {
+.word:hover {
   color: var(--color-text);
 }
 
-.period[aria-pressed="true"] {
+.word[aria-pressed="true"] {
   border-bottom-color: var(--color-accent);
   color: var(--color-text);
   font-weight: 600;

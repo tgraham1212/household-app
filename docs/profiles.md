@@ -7,8 +7,10 @@ trying things out.
 
 - **Code:** `engine/household/profiles.py` (list, create, open, set a new password),
   `engine/household/storage/__init__.py` (the profile's database, held in memory),
-  `engine/household/storage/migrations/001_initial.sql` and
-  `engine/household/storage/migrations/002_connected_accounts.sql` (the database layout),
+  `engine/household/storage/migrations/001_initial.sql`,
+  `engine/household/storage/migrations/002_connected_accounts.sql`,
+  `engine/household/storage/migrations/003_cash_flow.sql` and
+  `engine/household/storage/migrations/004_investments.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
 - **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
@@ -71,16 +73,32 @@ The demo profile is invented data, down to the names of its institutions and sec
 | Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
 | Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
 | Rewards Card | credit card | Summit Card Services | Subscriptions on fixed days of the month, groceries, a weekly market, dining, fuel and shopping, paid in full each month; this month's payment is still to come; statement details |
-| Retirement Account | investment | Northfield Investments | 5 positions (4 funds and a money market fund), a purchase of each fund every month and a dividend every third month |
+| Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |
 | Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
+| Brokerage Account | investment, reported as `brokerage` | Northfield Investments | 7 positions (`NFTSX`, 5 invented stocks and the money market fund); a deposit each month, 12 buys of 6 stocks and 14 sales |
 
 Every transaction has a bank label. The shops have detailed labels (hardware, books,
 pharmacy, sporting goods), Fit Club is labelled a gym, and one superstore has a label with no
 starting match, so the demo always has transactions in "To sort". The weekly market is on a
 rhythm but varies in amount, so it waits under Recurring › To sort. Every account has a
 balance record on the 20th of each of the 18 months (on the last day for the last month), and
-the investment account has its positions for each of those days too, so there is history
-to show. The demo has no connection to Plaid or anything else, and it can
+the investment accounts have their positions for each of those days too, so there is history
+to show.
+
+The investment accounts are built for the Investments tab (`docs/investments.md`):
+
+- Both held shares before the 18 months began, so each has a "before" lot. `NFTSX` is in
+  both.
+- The 14 Brokerage sales are short and long term, with gains and losses in 2025 and 2026.
+  One sale takes from two lots, and one lot bought in January 2026 turns long term within
+  90 days of the last day.
+- The 25 `NFINX` moved into the Retirement Account keep no cost, as shares moved in from
+  another broker do.
+- Daily prices for the 10 symbols held and for `SPY` cover the 730 days up to the last
+  day, on weekdays: an invented walk from the seed. `GRNS` splits 3 for 1 on 15 April 2026,
+  reported only by the prices, as Tiingo would.
+- Every share and every cent that moves is in the activity, so the values worked back from
+  each month's positions agree exactly with the recorded balances. The demo has no connection to Plaid or anything else, and it can
 take none (`docs/connected-accounts.md`).
 
 It is produced by a generator from a seed number, and the same seed always produces exactly
@@ -119,6 +137,7 @@ that needs new tables adds the next numbered file; existing files are never edit
 | 1 | `001_initial.sql` | `accounts` (checking, savings, credit card) and `transactions` |
 | 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
 | 3 | `003_cash_flow.sql` | Adds `category_groups`, `categories`, `vendor_rules`, `label_matches` and `vendor_repeats`, with the 16 starting groups, their 77 categories and the starting bank-label matches. `transactions` gains `owner_category_id`, the owner's own category for it. |
+| 4 | `004_investments.sql` | Adds `prices` (one market price per symbol per trading day), `price_reads` (when each symbol was last asked for) and `settings` (the owner's settings, starting with the tax rates 22%, 15% and 5%). `accounts` gains `investment_type`, Retirement or Brokerage as the owner set it. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
@@ -128,6 +147,9 @@ the new one takes its name. Every account and transaction of a layout 1 profile 
 
 Layout 3 only adds tables and one empty column, so every row is kept as it was. What its
 tables hold is described in `docs/cash-flow.md`.
+
+Layout 4 also only adds tables, one empty column and the starting tax rates. What its
+tables hold is described in `docs/investments.md`.
 
 ## How amounts are stored
 

@@ -396,3 +396,259 @@ the change over time is what the Overview shows.
   day.
 - All figures are in US dollars. An account in another currency is left out and named.
 - A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).
+
+## Calc 10: Market prices
+
+**Module:** `engine/household/calculations/prices.py`, with the reading of Tiingo's answers
+in `engine/household/sources/tiingo.py`
+
+**Formula:**
+
+- Each number Tiingo gives (the close, the adjusted close, the split factor) is kept as its
+  shortest written form, exact text, as in Calc 3: `189.98` stays `189.98`.
+- `price(security, day)` = the newest price dated on or before `day`, from either source:
+  the market close, or the broker's price from a refresh's positions or from a buy, a sale
+  or a share transfer. When both are dated the same day, the market close. The price on a
+  dividend or interest entry is the payment per share, and is never a price.
+- `unit(security)` = the broker's value ÷ (quantity × price) on the latest refresh that
+  gives all three, rounded to the nearest power of 10; with no such refresh, 0.01 for a
+  bond and 1 for anything else. Every broker price is multiplied by it, so each price is
+  the price of one unit held.
+- A bond (a security of the kind `fixed income`) with no price on or before `day` takes
+  the broker's first price for it. No other holding does: with no price, it has no value.
+- `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
+  S&P 500, Calc 12).
+
+**Data sources:** Tiingo's end-of-day prices for each symbol held and for `SPY`
+(`docs/investments.md`), and the broker's prices in the positions and investment activity
+Plaid gives (`docs/connected-accounts.md`). The demo profile holds invented prices.
+
+**Description:** Markets close on weekends and holidays, so a Saturday's price is Friday's
+close. With a close of 189.98 on Friday 11 December 2026, 10 shares are worth 1,899.80 on
+Saturday 12 December. A fund that Tiingo does not price, such as a trust fund in a
+retirement plan, is priced by the broker: at 41.2537 on the last refresh before a day,
+100 shares are worth 4,125.37 that day. When the last close held is 189.98 on 10 December
+and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1,912.00 on
+11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
+1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
+held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
+at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025.
+
+Brokers quote a bond per 100 of its face value. A bond of 10,000 face value priced at 98.40
+is valued by the broker at 9,840.00, so its unit is 9,840.00 ÷ (10,000 × 98.40) = 0.01 and
+its price per unit held is 0.9840: worth 9,840.00. Bought at 98.00, it was worth 9,800.00
+that day. A share priced at 190.10, 10 of which the broker values at 1,901.00, has a unit
+of 1.
+
+The close is the price paid on the day, not adjusted for later splits or dividends. That is
+the right price for a past day's holding, because the quantity held is the quantity on that
+day. The adjusted close counts later splits and dividends as reinvested, which is what a
+fund's own return does, so it is used only for the S&P 500.
+
+**Assumptions:**
+
+- One record is kept per symbol per trading day. Reading a day again replaces its figures
+  with the later ones.
+- A price Tiingo gives without a date or a close is skipped and counted, never guessed.
+  Without an adjusted close, the close stands in for it; without a split factor, 1 does.
+- A day's value rounds to the cent after the price is multiplied by the quantity
+  (Calc 11), so a price with more than two decimal places is used in full.
+- A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`XMPL.B` is
+  asked as `XMPL-B`).
+- A broker's price is dated as the broker dates it, or by the day of the refresh when it
+  gives no date. The close is the official end-of-day figure, so it wins a tie. Where the
+  two sources meet, a chart can step by a few cents.
+
+## Calc 11: Past holdings and value
+
+**Module:** `engine/household/calculations/holdings_history.py`
+
+**Formula:**
+
+- `effect(item)` = the shares and cash one investment activity item moves, and whether it
+  is money put in or a dividend, by Plaid's type and subtype (the table in
+  `docs/investments.md`). The type decides the direction of shares, not the sign of the
+  quantity.
+- For a past day `d` and the nearest later day `R` with recorded positions:
+  - `quantity(security, d)` = `quantity(security, R)` − the shares that came in after `d`,
+    through `R` + the shares that left in that time;
+  - a split that Tiingo reports for a day after `d`, through `R`, on which Plaid has no
+    split item, divides the quantity before it by its factor;
+  - `cash(d)` = the cash-like holdings on `R` − the cash effect of each item after `d`,
+    through `R`.
+- `value(d)` = `cash(d)` + Σ over the securities held of
+  `round_half_even(quantity × price(security, d), 0.01)` (Calc 10).
+- A day after the last refresh keeps that refresh's holdings, through any later split.
+- The check: on each day with a recorded balance and a later refresh, the value worked
+  back from that later refresh is compared with the balance. A difference of more than 1%
+  of the balance names the account, the day and both figures.
+- The holding check: on each day with recorded positions, each holding's quantity ×
+  `price(security, day)` is compared with the broker's value for it. A difference of more
+  than 10% of the broker's value names the account, the holding, the day and both figures.
+
+**Data sources:** the positions of each refresh, the investment activity and the balances
+Plaid gives (`docs/connected-accounts.md`), and the prices of Calc 10.
+
+**Description:** An account holds 150 AAPL on 13 December 2026, bought 20 on 9 September
+and sold 10 on 1 June. On 1 August it held 150 − 20 = 130; on 1 May, 130 + 10 = 140. An
+account that sold its last 40 NFBND on 2 October 2025 held 40 on 1 October and none from
+2 October. With 1,000.00 in cash on 13 December, a 50.00 dividend on 1 December and
+300.00 paid for shares on 20 November, the cash on 15 November was
+1,000.00 − 50.00 + 300.00 = 1,250.00.
+
+The working back starts again from every refresh, whose positions are taken as they are. An
+item missing from Plaid's activity therefore makes only the days between two refreshes
+wrong, and the check says so: rebuilt 48,000.00 against a balance of 50,000.00 is 4% apart,
+and the account is named. The holding check catches a wrong price instead: a bond valued at
+984,000.00 by the app and 9,840.00 by the broker is named at once. Its limit is 10% because
+the broker's price can be from earlier in the day than the close.
+
+**Assumptions:**
+
+- Buying or selling a cash fund moves money within the account's cash, so it changes no
+  cash held. Its dividends do.
+- A buy with the subtype `contribution` is bought with money from outside the account, as
+  a 401(k) payroll contribution: shares come in, no cash leaves, and the amount is money
+  put in.
+- Shares transferred in or out are put in or taken out at the day's price (Calc 10), else
+  at the price Plaid gives with the item.
+- An item on the day of a refresh is counted as already in that refresh's positions.
+- A holding with no price on or before a day leaves that day without a value; no price is
+  guessed. Returns pass over such a day (Calc 12).
+- A cancel, or a type not in the table, is applied to the quantity and cash as Plaid gives
+  them and named alongside the check.
+
+## Calc 12: Returns
+
+**Module:** `engine/household/calculations/returns.py`
+
+**Formula:**
+
+- Periods run from the close of the start day through today. `3M`, `6M`, `1Y` and `2Y`
+  start on the same day 3, 6, 12 or 24 months back, or that month's last day when it is
+  shorter; `YTD` starts on 31 December of the year before.
+- `put_in(period)` = Σ money put in less taken out, after the start day through the end
+  (Calc 11); `dividends(period)` likewise.
+- `return(period)` = Π over each day `t` of the period
+  `(value(t) − put_in(t)) / value(t − 1)` − 1, from the first day with a value above zero.
+  A group of accounts uses its summed values and money put in.
+- `market(period)` = `adjusted(SPY, end) / adjusted(SPY, start)` − 1 (Calc 10).
+- The chart takes `return` and `market` from the start to each day of the period, the
+  same product and ratio taken through that day.
+- `against` = `(return − market) × 100`, in points, rounded half to even to 0.1, over the
+  same days.
+- The breakdown: `price changes` = `value(end) − value(start) − put_in − dividends`, so
+  that start + put in + dividends + price changes = end exactly; `gain` =
+  `value(end) − value(start) − put_in`.
+
+**Data sources:** each account's days from Calc 11; `SPY`'s adjusted closes from Calc 10.
+
+**Description:** An account worth 10,000.00 at the start, 11,000.00 after day 1 and
+16,500.00 after day 2, with 5,000.00 put in on day 2, returned
+(11,000 / 10,000) × ((16,500 − 5,000) / 11,000) − 1 = 15.0%. Adding the 5,000.00 did not
+raise the return. On 13 December 2026, 2Y starts on 13 December 2024; with `SPY`'s adjusted
+close 400.00 then and 493.60 on Friday 11 December 2026, the S&P 500 returned 23.4%, and
+an account that returned 19.8% is shown at −3.6 points. Accounts worth 200,000.00 at the
+start and 262,000.00 at the end, with 24,000.00 put in and 6,000.00 of dividends, gained
+38,000.00, of which 32,000.00 is price changes.
+
+**Assumptions:**
+
+- An account younger than the period is measured from its first value, and the view says
+  "since" that day. Its S&P 500 comparison uses the same days.
+- A day without a value is passed over; its money put in is counted on the next day that
+  has a value.
+- Returns are exact ratios with 28 significant digits; they are rounded to 0.1 only to be
+  shown.
+
+## Calc 13: Lots and trades
+
+**Module:** `engine/household/calculations/lots.py`
+
+**Formula:**
+
+- A lot opens for each buy (cost = the amount paid, fees included), each reinvested
+  dividend (cost = the dividend), and each transfer of shares in (cost not given).
+- A sale is matched to the earliest open lots of the same security in the same account.
+  Each lot matched gives one trade of `shares` with
+  - `cost` = `round_half_even(lot cost × shares / lot shares)`, the lot keeping the rest;
+    the whole lot's cost when the sale takes all of it;
+  - `proceeds` = `round_half_even(sale proceeds × shares / shares sold)`, the last part
+    taking the remainder.
+- The "before" lot of an account and security holds the quantity worked back to the day
+  before the account's earliest activity (Calc 11), dated that earliest day. At the latest
+  refresh its cost = the broker's cost basis − Σ cost of the later lots still open. Each
+  share sold from it earlier takes that cost per share, rounded half to even.
+- `term` = long when the sale day is after the buy day's anniversary (28 February for a buy
+  on 29 February), else short. For a "before" lot: long when sold more than 365 days after
+  its date, else not known, counted as short.
+- `gain` = proceeds − cost; `return` = gain / cost; `time held` = sale day − buy day.
+
+**Data sources:** each account's investment activity, its latest positions with the
+broker's cost basis, and the quantities of Calc 11.
+
+**Description:** An account bought 10 shares for 1,000.00 on 10 January 2025 and 10 for
+1,500.00 on 1 June, and sold 15 for 2,100.00 on 1 February 2026. The sale takes the first
+lot whole (cost 1,000.00, proceeds 1,400.00) and 5 shares of the second (cost 750.00,
+proceeds 700.00); the second lot keeps 5 shares costing 750.00. The second trade gained
+−50.00, a return of −6.7%, held 245 days. An account holding 150 AAPL with a cost basis of
+24,300.00, whose 20 shares bought since 16 December 2024 cost 4,308.00, holds a lot of 130
+shares "before 16 Dec 2024" costing 19,992.00.
+
+Every split cost adds up exactly to the lot's cost, and every split of a sale's proceeds
+adds up exactly to the proceeds: a third of 1,000.00 sold leaves 333.33 on the trade and
+666.67 in the lot.
+
+**Assumptions:**
+
+- Brokers match sales first in, first out when the owner has named no lots; the app does
+  the same. A broker that matched otherwise reports different gains.
+- A split spreads its shares over the open lots in proportion, costs unchanged; a split
+  that Tiingo reports and Plaid does not multiplies the shares of each open lot.
+- Shares moved out of an account leave the earliest lots and make no trade.
+- A "before" lot's cost is not given when the broker gave no cost basis, when a later open
+  lot has no cost, or when the lot was used up before the latest refresh. Its trades then
+  show their cost and gain as not given, and every total leaves them out and says how many
+  (requirement 12.22).
+- A sale of more shares than were held makes a trade of the rest with no cost.
+- A "before" lot's time held is the least it can be: from its date.
+
+## Calc 14: Estimated tax on trades
+
+**Module:** `engine/household/calculations/taxes.py`
+
+**Formula:** for Brokerage trades with a cost, for each year from the first sale through
+this year, oldest first:
+
+1. `short` = Σ short-term gains + short-term loss carried in; `long` likewise. A sale whose
+   term is not known counts as short term.
+2. When one is a gain and the other a loss, the loss is taken off the gain.
+3. With a gain left: `tax` = `short × (income + state) + long × (long term + state)`,
+   rounded half to even to the cent.
+4. With a loss left: up to 3,000.00 is taken off income, short-term loss first;
+   `tax saved` = that amount × (income + state); the rest is carried to the next year,
+   keeping its term.
+
+Long term soon: each open Brokerage lot with a cost and a gain at the latest close, which
+becomes long term within the next 90 days, with `tax now` = gain × (income + state) and
+`tax then` = gain × (long term + state).
+
+**Data sources:** the trades and lots of Calc 13, the latest closes of Calc 10, and the tax
+rates in Settings › Assumptions (income 22%, long term 15%, state 5% to start).
+
+**Description:** At 22%, 15% and 5%, a year with 1,000.00 of short-term and 2,000.00 of
+long-term gains is estimated at 1,000.00 × 27% + 2,000.00 × 20% = 670.00. A short-term loss
+of 500.00 against a long-term gain of 2,000.00 leaves 1,500.00 taxed as long term: 300.00.
+A year that lost 3,500.00 short term saves 3,000.00 × 27% = 810.00 and carries 500.00 into
+the next year, where a 1,000.00 short-term gain is taxed on 500.00: 135.00. Ten MSFT bought
+on 3 February 2026 for 4,100.00 and worth 4,521.00 on 13 December become long term on
+4 February 2027, in 53 days: the 421.00 gain would cost 113.67 in tax sold now and 84.20
+then.
+
+**Assumptions:**
+
+- An estimate to plan with, not a tax return: wash sales, dividends, the tax brackets and
+  the net investment income tax are left out.
+- The rates in Settings now are used for every year.
+- Trades in Retirement accounts are not taxed when sold and are left out.
+- A "before" lot is not listed as long term soon: its shares may already be long term.

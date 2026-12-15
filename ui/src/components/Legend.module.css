@@ -40,3 +40,10 @@
   width: 16px;
   border-top: 2px dashed currentColor;
 }
+
+.mark[data-mark="dot"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}

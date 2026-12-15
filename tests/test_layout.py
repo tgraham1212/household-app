@@ -1,4 +1,4 @@
-"""The database layout: layout 3 (cash flow), and the steps up from layouts 1 and 2."""
+"""The database layout: layout 4 (investments), and the steps up from layouts 1 to 3."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -23,7 +23,10 @@ LAYOUT_3_TABLES = LAYOUT_2_TABLES | {
     "label_matches",
     "vendor_repeats",
 }
-LATEST = 3
+# Layout 4 adds market prices and the owner's settings (docs/investments.md).
+LAYOUT_4_TABLES = LAYOUT_3_TABLES | {"prices", "price_reads", "settings"}
+LATEST = 4
+STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
     (1, "Everyday Checking", "checking", "USD"),
@@ -65,7 +68,7 @@ def test_a_new_profile_is_made_at_the_latest_layout(store):
     profile, _ = store.create("home", PASSWORD)
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_3_TABLES
+        assert _tables(connection) == LAYOUT_4_TABLES
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     profile.close()
 
@@ -82,7 +85,7 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
 
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_3_TABLES
+        assert _tables(connection) == LAYOUT_4_TABLES
         accounts = connection.execute(
             "SELECT id, name, kind, currency FROM accounts ORDER BY id"
         ).fetchall()
@@ -93,16 +96,21 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
         ).fetchall()
         assert [tuple(row) for row in transactions] == TRANSACTIONS
         # The new columns start empty, and nothing points at a missing row.
-        assert connection.execute(
-            "SELECT COUNT(*) FROM accounts WHERE connection_id IS NOT NULL"
-            " OR kind_set_by_owner != 0"
-        ).fetchone()[0] == 0
+        assert (
+            connection.execute(
+                "SELECT COUNT(*) FROM accounts WHERE connection_id IS NOT NULL"
+                " OR kind_set_by_owner != 0"
+            ).fetchone()[0]
+            == 0
+        )
         pending = connection.execute("SELECT COUNT(*) FROM transactions WHERE pending")
         assert pending.fetchone()[0] == 0
         changed = connection.execute(
             "SELECT COUNT(*) FROM transactions WHERE owner_category_id IS NOT NULL"
         )
         assert changed.fetchone()[0] == 0
+        typed = connection.execute("SELECT COUNT(*) FROM accounts WHERE investment_type")
+        assert typed.fetchone()[0] == 0
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
@@ -117,3 +125,65 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
     again = store.open("older", PASSWORD)
     assert len(backup.copies(store, "older")) == 1
     again.close()
+
+
+def _layout_3_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 3, with an investment account,
+    a position and an activity item."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 3:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executescript(
+        "INSERT INTO accounts (id, name, kind, currency, reported_type, reported_subtype)"
+        " VALUES (1, 'Brokerage', 'investment', 'USD', 'investment', 'brokerage');"
+        "INSERT INTO securities (id, source_id, ticker, name) VALUES (1, 's1', 'EXIDX', 'Index');"
+        "INSERT INTO positions (account_id, security_id, on_date, quantity, price, value_minor)"
+        " VALUES (1, 1, '2026-12-01', '12.5', '200.01', 250013);"
+        "INSERT INTO investment_activity (account_id, security_id, source_id, on_date, kind,"
+        " quantity, price, amount_minor) VALUES (1, 1, 'a1', '2026-11-02', 'buy', '2.5',"
+        " '200', -50000);"
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def test_a_layout_3_profile_gains_prices_and_the_starting_tax_rates(store):
+    _layout_3_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_4_TABLES
+        position = connection.execute(
+            "SELECT quantity, price, value_minor FROM positions"
+        ).fetchone()
+        assert tuple(position) == ("12.5", "200.01", 250013)
+        activity = connection.execute(
+            "SELECT quantity, price, amount_minor FROM investment_activity"
+        ).fetchone()
+        assert tuple(activity) == ("2.5", "200", -50000)
+        account = connection.execute("SELECT investment_type FROM accounts").fetchone()
+        assert account[0] is None, "the type follows the subtype until the owner sets one"
+        rates = dict(connection.execute("SELECT key, value FROM settings").fetchall())
+        assert rates == STARTING_RATES
+        assert connection.execute("SELECT COUNT(*) FROM prices").fetchone()[0] == 0
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A type other than the two is refused.
+    with profile.change() as connection:
+        connection.execute("UPDATE accounts SET investment_type = 'retirement'")
+    try:
+        with profile.change() as connection:
+            connection.execute("UPDATE accounts SET investment_type = 'savings'")
+    except Exception as error:  # noqa: BLE001 - sqlite's own error
+        assert "CHECK" in str(error)
+    else:
+        raise AssertionError("an unknown type was accepted")
+    profile.close()

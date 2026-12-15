@@ -16,7 +16,7 @@ rule when a new data source is added.
 
 | Layer | Rule | How it is enforced | Requirement |
 |---|---|---|---|
-| 1. Shape | A data source has fetch operations only: accounts, balances, transactions, holdings, prices, investment activity, card and loan details. | The shared definition has no operation that could change an account. A check fails if the definition, or any data source built on it, gains a public operation whose name does not start with `fetch_`. | 1.1 |
+| 1. Shape | A data source has fetch operations only: accounts, balances, transactions, holdings, investment activity, card and loan details. A price source (Tiingo) has one: daily prices. | The two shared definitions, `DataSource` and `PriceSource`, have no operation that could change an account. A check fails if either definition, or any source built on one, gains a public operation whose name does not start with `fetch_`. | 1.1 |
 | 2. Requests | Outside services are sent HTTP GET requests, or an HTTP POST to one of nine written addresses, and only on hosts on the allow list. | One module, `engine/household/net.py`, is allowed to contact outside services. It offers `get`, and `post_listed`, which refuses any address that is not on the written list before anything leaves the PC. A check reads the engine's code and fails if any other module imports a networking library, if PUT, PATCH or DELETE is named, or if a POST or a request body appears anywhere but inside `post_listed`. | 1.2, 2.6 |
 | 3. Credentials | A credential is accepted only if it grants read access alone. The app never asks for a bank password. | Before a Plaid login is stored, and again at every refresh, the app reads the login's list of products. A login carrying anything beyond transactions, investments and liabilities is refused. | 1.3 |
 
@@ -44,6 +44,9 @@ the app keeps a written list of the only addresses it may POST to, all on
 
 The first three set up or renew a connection at Plaid. None of the nine reaches an account.
 
+Tiingo, which gives market prices, is read with GET requests only, so it adds nothing to
+this list.
+
 Everything else Plaid offers is left off. A second, "never" list in
 `tools/checks/read_only.py` makes the check fail if one of these is ever added:
 `/item/remove` (removing a login, which on the free plan would use up one of the 10 for
@@ -60,7 +63,8 @@ confirms that every request that changes something touches local records only
 
 ## Adding a data source later
 
-1. Create a module in `engine/household/sources/` with a class built on `DataSource`.
+1. Create a module in `engine/household/sources/` with a class built on `DataSource` (for
+   accounts) or `PriceSource` (for market prices).
 2. Give it only `fetch_` operations. Helper functions that are not part of what the source
    offers start with an underscore.
 3. If it contacts an outside service, it does so by calling `net.get` (or `net.post_listed`

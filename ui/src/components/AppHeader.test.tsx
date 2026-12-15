@@ -145,7 +145,7 @@ test("Settings is a gear beside Lock, not a tab, and shows its own views when op
   );
   expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
   const views = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
-  expect(views.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Status"]);
+  expect(views.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Assumptions", "Status"]);
   const tabsNow = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("link");
   expect(tabsNow.filter((tab) => tab.getAttribute("aria-current") === "page")).toEqual([]);
 });

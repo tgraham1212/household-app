@@ -59,6 +59,7 @@ export function ConnectionsScreen({ state, takenOver = null, onTakeOver, onConne
         <Panel title="Last refresh" note={refresh.result.at ? formatMoment(refresh.result.at) : undefined}>
           <div className={styles.stack}>
             <p role="status">{refresh.result.message}</p>
+            {refresh.result.prices && <p>{refresh.result.prices}</p>}
             {refresh.result.connections.length > 0 && (
               <DataTable
                 caption="What the last refresh read"

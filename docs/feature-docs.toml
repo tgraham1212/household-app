@@ -19,6 +19,17 @@ code = [
     "engine/household/allowed_hosts.py",
     "engine/household/api/session.py",
     ".github/workflows/ci.yml",
+    "tools/set_tiingo_key.py",
+    "ui/src/screens/HoldingsScreen.tsx",
+    "ui/src/screens/PerformanceScreen.tsx",
+    "ui/src/screens/TradesScreen.tsx",
+    "ui/src/screens/AssumptionsScreen.tsx",
+    "ui/src/screens/investmentParts.tsx",
+    "ui/src/charts/ReturnChart.tsx",
+    "ui/src/charts/PriceChart.tsx",
+    "ui/src/charts/TradeDots.tsx",
+    "ui/src/charts/ValueBreakdown.tsx",
+    "ui/src/charts/useSize.ts",
 ]
 
 [docs."screen-map.md"]
@@ -45,6 +56,7 @@ code = [
     "engine/household/storage/migrations/001_initial.sql",
     "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/storage/migrations/003_cash_flow.sql",
+    "engine/household/storage/migrations/004_investments.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -125,6 +137,8 @@ code = [
     "ui/src/components/Checkbox.tsx",
     "ui/src/components/Notice.tsx",
     "ui/src/components/KeyGrid.tsx",
+    "ui/src/components/WordChoice.tsx",
+    "ui/src/components/PeriodChoice.tsx",
     "ui/src/screens/SignInScreen.tsx",
     "ui/src/screens/LockedScreen.tsx",
     "ui/src/screens/NewProfileScreen.tsx",
@@ -187,4 +201,18 @@ code = [
     "ui/src/screens/CategoriesScreen.tsx",
     "ui/src/screens/cashFlowParts.tsx",
     "ui/src/screens/cashFlowColours.ts",
+]
+
+[docs."investments.md"]
+code = [
+    "engine/household/sources/tiingo.py",
+    "engine/household/investments/market.py",
+    "engine/household/investments/accounts.py",
+    "engine/household/investments/views.py",
+    "engine/household/calculations/prices.py",
+    "engine/household/calculations/holdings_history.py",
+    "engine/household/calculations/returns.py",
+    "engine/household/calculations/lots.py",
+    "engine/household/calculations/taxes.py",
+    "tools/set_tiingo_key.py",
 ]

@@ -12,7 +12,7 @@ record the outcome here in the same change.
   - The look: https://claude.ai/artifact/4hkoZLdpqVqXhhtSMyruZh (rounds 1 to 5)
   - Sign-in: https://claude.ai/artifact/V7BW5xCvv1WD1mWaRYfx3K (rounds 1 and 2)
   - Accounts: https://claude.ai/artifact/G9nCKfhAgwM9SnkkQXRUso (rounds 1 to 3)
-  - The frame: https://claude.ai/artifact/VFXvoACL9rKNpVuYQ1u4pa (rounds 1 to 3)
+  - The frame: https://claude.ai/artifact/VFXvoACL9rKNpVuYQ1u4pa (rounds 1 to 7)
 
 ## Placing a new screen
 
@@ -48,9 +48,9 @@ view not built yet opens on "Not built yet." (requirement 7.19). The app opens o
 | Cash flow | Income | Each source of income by month, as a table or charts | Frame, round 2 | Built by frame-cash-flow |
 | Cash flow | Recurring | Recurring items grouped by how often they come; a To sort list while vendors wait | Frame, round 3, 2026-12-13 | Built by frame-cash-flow |
 | Cash flow | Register | Every transaction, newest first, for all accounts or one; filters for To sort, recurring and one-time; a detail panel beside the list to change a category | Look, round 3; accounts, round 2; frame, round 3 (option B), 2026-12-13 | Built by connected-accounts; extended by frame-cash-flow |
-| Investments | Holdings | Each investment account's positions | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
-| Investments | Performance | How the investments have done | Not drawn | Not built yet |
-| Investments | Activity | Buys, sells and dividends | Not drawn | Not built yet |
+| Investments | Holdings | Every holding rolled up across accounts, with value, gain, today's change and the largest holding across the top; filters All, Retirement and Brokerage and a By holding or By account switch; a row opens in place to show the average paid, the gain by term, a 24-month price chart with the buys and the average paid, and the lots by account | Frame, round 6, option A, 2026-12-14 (round 5's option A, with the chart and lots side by side) | Built by frame-investments |
+| Investments | Performance | Value, gain, return, the S&P 500 and dividends for a period and a choice of accounts; each account's return against the S&P 500 as a line chart, with a switch to value; the change in value on one line over a thin bar; each account against the S&P 500 | Frame, round 7, 2026-12-14 (round 6's option A, with an "Against S&P 500" column) | Built by frame-investments |
+| Investments | Trades | Each trade sold, filtered by account type, term and year: the figures across the top, a dot for each trade by days held and return, the estimated taxes, lots soon long term, the trades by group, and the list | Frame, round 7, 2026-12-14 (round 6's option A, tidied) | Built by frame-investments |
 | Assets | Accounts | Every account by kind with its balance; the chosen account's latest transactions or positions beside it | Accounts, round 2 (layout B of round 1), 2026-12-13 | Built by connected-accounts |
 | Assets | Net worth | Net worth over time | Not drawn | Not built yet |
 | Assets | Debts | Cards and loans | Not drawn | Not built yet |
@@ -65,7 +65,8 @@ its own views.
 |---|---|---|---|
 | Connections | Each connected institution, its last refresh and what needs attention; connecting a new one | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
 | Categories | The owner's groups and categories with what each counts as, the vendor rules, and which category each bank label goes to | Frame, rounds 2 and 3, 2026-12-13 | Built by frame-cash-flow |
-| Account kinds | Each account's kind, as the institution reports it or as the owner sets it | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
+| Account kinds | Each account's kind, as the institution reports it or as the owner sets it; an investment account's type, Retirement or Brokerage | Accounts, round 2, 2026-12-13; the type added by frame-investments | Built by connected-accounts; extended by frame-investments |
+| Assumptions | The tax rates for the estimated tax on trades; later the market, income and savings assumptions of the projections | Frame, round 6, 2026-12-14 (the tax rates only) | Tax rates built by frame-investments; the rest waits for change 2b |
 | Status | The app's version, the open profile and the newest backup | Accounts, round 2, 2026-12-13 | Moved here by connected-accounts |
 
 ## Screens without the header
@@ -84,6 +85,8 @@ with the app icon and name above their fields (requirement 7.17).
 | Accounts, round 1: Accounts, Connections and Status as tabs of their own | It added three tabs beside the five already chosen, and put setup in the tabs | 2026-12-13 |
 | Menu B's boxed tabs, and the Overview's Dashboard and Statement views | The frame, round 3, chose plain words with an underline, and one Overview with periods in place of views | 2026-12-13 |
 | Category charts as a view of its own | By category shows charts through its Table and Charts switch | 2026-12-13 |
+| Investments › Activity (frame, round 4) | Money put in and dividends show in Performance; buys and sales in Holdings and Trades | 2026-12-14 |
+| Holdings round 5 B and round 6 B, Performance round 5 and round 6 B, Trades round 5 and round 6 B | The owner chose the options recorded in the table above | 2026-12-14 |
 
 ## Keeping This Document Current
 

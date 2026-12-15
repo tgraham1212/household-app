@@ -16,8 +16,13 @@ import {
   getByCategory,
   getCalendar,
   getCategories,
+  getHolding,
   getIncome,
+  getInvestmentHoldings,
   getOverview,
+  getPerformance,
+  getTaxRates,
+  getTrades,
   getRecurring,
   getYearGrid,
   markVendor,
@@ -34,20 +39,32 @@ import {
   refreshConnections,
   renewConnection,
   setAccountKind,
+  setInvestmentType,
+  setTaxRates,
   takeOverConnections,
   type Account,
+  type AccountChoice,
   type AccountKind,
   type ByCategory,
   type CalendarMonth,
   type Categories,
   type Connections,
+  type Holding,
+  type Holdings,
+  type HoldingsBy,
   type Income,
+  type InvestmentPeriod,
+  type InvestmentType,
+  type Performance,
   type Overview,
   type Recurring,
   type Show,
-  type HoldingsAccount,
+  type SoldChoice,
   type Status,
   type TakenOver,
+  type TaxRates,
+  type TermChoice,
+  type Trades,
   type TransactionPage,
   type YearGrid,
 } from "./api/client";
@@ -59,6 +76,7 @@ import { Notice } from "./components/Notice";
 import { type Period, PeriodChoice } from "./components/PeriodChoice";
 import { RefreshLine } from "./components/RefreshLine";
 import { AccountKindsScreen } from "./screens/AccountKindsScreen";
+import { AssumptionsScreen } from "./screens/AssumptionsScreen";
 import { ByCategoryChoice, ByCategoryScreen, type ByCategoryPick } from "./screens/ByCategoryScreen";
 import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
@@ -69,7 +87,9 @@ import { RecurringScreen } from "./screens/RecurringScreen";
 import { YearGridScreen } from "./screens/YearGridScreen";
 import { AccountsScreen, type AccountDetail } from "./screens/AccountsScreen";
 import { ConnectionsScreen } from "./screens/ConnectionsScreen";
-import { HoldingsScreen } from "./screens/HoldingsScreen";
+import { HoldingsChoice, HoldingsScreen } from "./screens/HoldingsScreen";
+import { PerformanceChoice, PerformanceScreen } from "./screens/PerformanceScreen";
+import { TradesChoice, TradesScreen } from "./screens/TradesScreen";
 import { StatusScreen } from "./screens/StatusScreen";
 import { AccountPicker, RegisterFilters, TransactionsScreen } from "./screens/TransactionsScreen";
 import { FIRST_PLACE, firstView, isBuilt, SECTIONS, SETTINGS } from "./menu";
@@ -117,6 +137,23 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const [calendarAt, setCalendarAt] = useState<string | null>(null);
   const [byPick, setByPick] = useState<ByCategoryPick | null>(null);
   const [takenOver, setTakenOver] = useState<Pick<TakenOver, "taken" | "refused"> | null>(null);
+  // Investments' own choices. Holdings opens on every account, a row a holding,
+  // none opened; Performance on 2 years of every account; Trades on every
+  // account, any term, sold in the last 2 years.
+  const [holdingsAt, setHoldingsAt] = useState<{ accounts: AccountChoice; by: HoldingsBy; openedId: number | null }>({
+    accounts: "all",
+    by: "holding",
+    openedId: null,
+  });
+  const [performanceAt, setPerformanceAt] = useState<{ period: InvestmentPeriod; accounts: string }>({
+    period: "2Y",
+    accounts: "all",
+  });
+  const [tradesAt, setTradesAt] = useState<{ accounts: AccountChoice; term: TermChoice; sold: SoldChoice }>({
+    accounts: "all",
+    term: "any",
+    sold: "last-2-years",
+  });
 
   // A refusal is shown in the engine's own words; anything else means the engine did not answer.
   const failed = useCallback((error: unknown) => {
@@ -164,11 +201,28 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     [registerAt.id, registerAt.page, registerAt.show, asked],
     failed,
   );
-  const holdings = useEngine<HoldingsAccount[]>(
-    shown === "investments/holdings" ? listHoldings : null,
-    [refreshed],
+  const holdings = useEngine<Holdings>(
+    shown === "investments/holdings" ? () => getInvestmentHoldings(holdingsAt.accounts, holdingsAt.by) : null,
+    [holdingsAt.accounts, holdingsAt.by, asked],
     failed,
   );
+  const openedId = holdingsAt.openedId;
+  const opened = useEngine<Holding>(
+    shown === "investments/holdings" && openedId !== null ? () => getHolding(openedId, holdingsAt.accounts) : null,
+    [openedId, holdingsAt.accounts, asked],
+    failed,
+  );
+  const performance = useEngine<Performance>(
+    shown === "investments/performance" ? () => getPerformance(performanceAt.period, performanceAt.accounts) : null,
+    [performanceAt.period, performanceAt.accounts, asked],
+    failed,
+  );
+  const trades = useEngine<Trades>(
+    shown === "investments/trades" ? () => getTrades(tradesAt.accounts, tradesAt.term, tradesAt.sold) : null,
+    [tradesAt.accounts, tradesAt.term, tradesAt.sold, asked],
+    failed,
+  );
+  const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
     [period, asked],
@@ -323,7 +377,18 @@ export function SignedIn({ status, onLock }: SignedInProps) {
       />
     );
   } else if (shown === "investments/holdings" && holdings) {
-    view = <HoldingsScreen accounts={holdings} />;
+    view = (
+      <HoldingsScreen
+        holdings={holdings}
+        openedId={openedId}
+        opened={opened}
+        onOpen={(id) => setHoldingsAt({ ...holdingsAt, openedId: id })}
+      />
+    );
+  } else if (shown === "investments/performance" && performance) {
+    view = <PerformanceScreen performance={performance} />;
+  } else if (shown === "investments/trades" && trades) {
+    view = <TradesScreen trades={trades} />;
   } else if (shown === "settings/connections" && connections) {
     view = (
       <ConnectionsScreen
@@ -348,6 +413,22 @@ export function SignedIn({ status, onLock }: SignedInProps) {
           setProblem(null);
           setAccountKind(id, kind).then(loadAccounts, failed);
         }}
+        onSetType={(id, type: InvestmentType | null) => {
+          setProblem(null);
+          setInvestmentType(id, type).then(() => {
+            void loadAccounts();
+            changed();
+          }, failed);
+        }}
+      />
+    );
+  } else if (shown === "settings/assumptions" && taxRates) {
+    // A refused rate is shown by the screen beside its fields.
+    view = (
+      <AssumptionsScreen
+        rates={taxRates}
+        onSave={(rates) => setTaxRates(rates).then(changed)}
+        onDefaults={() => setTaxRates("defaults").then(changed)}
       />
     );
   } else if (shown === "settings/status") {
@@ -368,6 +449,37 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         <ByCategoryChoice groups={categoryChoices.groups} value={pick} onChange={setByPick} />
         {tableOrCharts}
       </>
+    );
+  } else if (shown === "investments/holdings") {
+    controls = (
+      <HoldingsChoice
+        accounts={holdingsAt.accounts}
+        by={holdingsAt.by}
+        onAccounts={(accounts) => setHoldingsAt({ ...holdingsAt, accounts })}
+        onBy={(by) => setHoldingsAt({ ...holdingsAt, by, openedId: null })}
+      />
+    );
+  } else if (shown === "investments/performance") {
+    controls = (
+      <PerformanceChoice
+        performance={performance}
+        period={performanceAt.period}
+        accounts={performanceAt.accounts}
+        onPeriod={(period) => setPerformanceAt({ ...performanceAt, period })}
+        onAccounts={(accounts) => setPerformanceAt({ ...performanceAt, accounts })}
+      />
+    );
+  } else if (shown === "investments/trades") {
+    controls = (
+      <TradesChoice
+        trades={trades}
+        accounts={tradesAt.accounts}
+        term={tradesAt.term}
+        sold={tradesAt.sold}
+        onAccounts={(accounts) => setTradesAt({ ...tradesAt, accounts })}
+        onTerm={(term) => setTradesAt({ ...tradesAt, term })}
+        onSold={(sold) => setTradesAt({ ...tradesAt, sold })}
+      />
     );
   } else if (shown === "cash-flow/register" && accounts && accounts.length > 0) {
     controls = (

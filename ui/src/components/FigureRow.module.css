@@ -45,3 +45,32 @@
   color: var(--color-text-quiet);
   font-size: var(--text-sm);
 }
+
+/* No wrapping: one column per figure, and nothing inside a figure breaks onto
+   a second line. Below about 1,100px the figures fall onto two lines. */
+.row[data-layout="no-wrap"] {
+  grid-template-columns: repeat(var(--figures), minmax(0, auto));
+  justify-content: space-between;
+  row-gap: var(--space-5);
+}
+
+.row[data-layout="no-wrap"] .label,
+.row[data-layout="no-wrap"] .value,
+.row[data-layout="no-wrap"] .note {
+  white-space: nowrap;
+}
+
+.row[data-layout="no-wrap"] .figure {
+  flex: 1;
+}
+
+@media (max-width: 1100px) {
+  .row[data-layout="no-wrap"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .row[data-layout="no-wrap"] .figure:nth-child(3n + 1) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

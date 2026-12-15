@@ -1,17 +1,38 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { holdings } from "../fixtures/sample";
-import { HoldingsScreen } from "./HoldingsScreen";
+import { holdingOpened, holdingsView, investmentHoldings } from "../fixtures/sample";
+import { HoldingsChoice, HoldingsScreen } from "./HoldingsScreen";
 
 const meta = {
   title: "Screens/Investments, Holdings",
   component: HoldingsScreen,
-  args: { accounts: holdings },
+  args: { holdings: holdingsView, onOpen: () => {} },
+  decorators: [
+    (Story, { args }) => (
+      <div style={{ padding: "var(--space-7)", display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
+        <div style={{ alignSelf: "flex-end" }}>
+          <HoldingsChoice accounts={args.holdings.accounts} by={args.holdings.by} onAccounts={() => {}} onBy={() => {}} />
+        </div>
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof HoldingsScreen>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const TwoAccounts: Story = { name: "two accounts" };
+/** Six holdings rolled up across three accounts. */
+export const RolledUp: Story = { name: "rolled up" };
 
-export const None: Story = { name: "no investment accounts", args: { accounts: [] } };
+/** Apple opened: its gain by term, its price with the buys, and its lots by account. */
+export const Opened: Story = { name: "a holding opened", args: { openedId: 2, opened: holdingOpened } };
+
+/** Brokerage only: every figure covers its holdings alone. */
+export const Brokerage: Story = { name: "brokerage only", args: { holdings: investmentHoldings("brokerage") } };
+
+/** By account: each account's holdings under its name, with its total. */
+export const ByAccount: Story = { name: "by account", args: { holdings: investmentHoldings("all", "account") } };
+
+/** Cash held beside the holdings. */
+export const WithCash: Story = { name: "with cash", args: { holdings: investmentHoldings("all", "holding", 339900) } };

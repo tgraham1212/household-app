@@ -527,12 +527,20 @@ def test_typed_values_are_not_kept(start, data_dir):
     assert _saved_passwords(browser_folder) == 0
 
 
-# -- requirements 10.13, 7.19 and 11.23 -------------------------------------------
+# -- requirements 10.13, 7.19, 11.23 and 12.29 ------------------------------------
+
+
+def _open(page, nav: str, name: str) -> None:
+    """Click a section tab ("Sections") or a view ("Views") by its name."""
+    page.evaluate(
+        f'[...document.querySelectorAll("nav[aria-label={nav}] a")]'
+        f'.find((link) => link.textContent === "{name}").click()'
+    )
 
 
 def test_demo_profile_opens_on_the_overview(start):
     """A real start and sign-in to the demo shows the Overview for the month to date, then
-    its accounts, and nothing leaves this PC."""
+    its accounts and its investments, and nothing leaves this PC."""
     demo.build(ProfileStore())
     shown = [name for _, name, *_ in demo.generate()["accounts"]]
     running = start()
@@ -570,10 +578,7 @@ def test_demo_profile_opens_on_the_overview(start):
         assert pressed == "true", "the month to date is the period chosen"
 
         # Scenario: Accounts of several kinds (requirement 10.13), under Assets.
-        page.evaluate(
-            '[...document.querySelectorAll("nav[aria-label=Sections] a")]'
-            '.find((tab) => tab.textContent === "Assets").click()'
-        )
+        _open(page, "Sections", "Assets")
         page.wait_for(shown[0])
         for name in shown:
             assert page.says(name), f"the accounts view lists {name!r}"
@@ -581,6 +586,21 @@ def test_demo_profile_opens_on_the_overview(start):
             assert page.says(heading), f"the accounts view has the {heading!r} group"
         assert page.has_button("Refresh") is False, "the demo has no connection to refresh"
         assert page.has_button("Lock")
+
+        # Investments has Holdings, Performance and Trades, worked out from the demo's own
+        # activity and prices (requirement 12.29).
+        _open(page, "Sections", "Investments")
+        page.wait_for("rolled up across accounts", seconds=30)
+        for words in ("Largest", "Total"):
+            assert page.says(words), f"Holdings shows {words!r}"
+        _open(page, "Views", "Performance")
+        page.wait_for("S&P 500, for comparison", seconds=30)
+        for words in ("Price changes", "By account"):
+            assert page.says(words), f"Performance shows {words!r}"
+        _open(page, "Views", "Trades")
+        page.wait_for("Trades sold", seconds=30)
+        for words in ("Taxes on trades", "Long term soon", "By group"):
+            assert page.says(words), f"Trades shows {words!r}"
         time.sleep(5)  # a few seconds on the screen, still watched
         page.close()
     finally:

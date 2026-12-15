@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, StrictInt, StrictStr
+from pydantic import BaseModel, StrictBool, StrictFloat, StrictInt, StrictStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
@@ -31,6 +31,9 @@ from household.connections import views
 from household.connections.linking import Linking
 from household.connections.refresh import Refresher
 from household.connections.store import ConnectionProblem
+from household.investments import accounts as investment_accounts
+from household.investments import views as investment_views
+from household.investments.views import InvestmentProblem
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
@@ -62,6 +65,7 @@ _CONNECTION_REFUSALS = {
     "plaid": 502,  # Plaid refused, or could not be reached
 }
 _CASH_FLOW_REFUSALS = {"invalid": 400, "missing": 404, "exists": 409}
+_INVESTMENT_REFUSALS = {"invalid": 400, "missing": 404}
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
 NOT_UNDERSTOOD = "The request was not understood."
@@ -114,6 +118,19 @@ class ProfileList(BaseModel):
 class NewKind(BaseModel):
     # One of the app's kinds of account, or nothing: follow what the institution reports.
     kind: StrictStr | None
+
+
+class NewInvestmentType(BaseModel):
+    # retirement, brokerage, or nothing: follow the account's reported subtype.
+    type: StrictStr | None
+
+
+class NewTaxRates(BaseModel):
+    # Percentages from 0 to 60 with at most 2 decimals, or defaults: true to put them back.
+    income: StrictInt | StrictFloat | StrictStr | None = None
+    long_term: StrictInt | StrictFloat | StrictStr | None = None
+    state: StrictInt | StrictFloat | StrictStr | None = None
+    defaults: StrictBool | None = None
 
 
 class Created(BaseModel):
@@ -244,6 +261,10 @@ def create_app(
     async def cash_flow_refused(request: Request, error: CashFlowProblem) -> JSONResponse:
         return refusal(_CASH_FLOW_REFUSALS.get(error.kind, 500), str(error))
 
+    @app.exception_handler(InvestmentProblem)
+    async def investment_refused(request: Request, error: InvestmentProblem) -> JSONResponse:
+        return refusal(_INVESTMENT_REFUSALS.get(error.kind, 500), str(error))
+
     @app.exception_handler(clipboard.ClipboardError)
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
         return refusal(503, str(error))
@@ -331,6 +352,10 @@ def create_app(
     def set_account_kind(account_id: int, body: NewKind) -> None:
         views.set_kind(sign_in.opened(), account_id, body.kind)
 
+    @app.put("/api/accounts/{account_id}/investment-type", status_code=204)
+    def set_investment_type(account_id: int, body: NewInvestmentType) -> None:
+        investment_accounts.set_type(sign_in.opened(), account_id, body.type)
+
     def day_for(profile) -> date:
         """Today, or for the demo profile its own last day (design Decision 6)."""
         return demo.today_for(profile.name.lower(), today())
@@ -348,6 +373,37 @@ def create_app(
     @app.get("/api/holdings")
     def list_holdings() -> dict:
         return {"accounts": views.holdings(sign_in.opened())}
+
+    # -- investments (docs/investments.md) ------------------------------------------
+
+    @app.get("/api/investments/holdings")
+    def show_holdings(accounts: str = "all", by: str = "holding") -> dict:
+        profile = sign_in.opened()
+        return investment_views.holdings(profile, day_for(profile), accounts, by)
+
+    @app.get("/api/investments/holdings/{security_id}")
+    def show_holding(security_id: int, accounts: str = "all") -> dict:
+        profile = sign_in.opened()
+        return investment_views.holding(profile, day_for(profile), security_id, accounts)
+
+    @app.get("/api/investments/performance")
+    def show_performance(period: str = "2Y", accounts: str = "all") -> dict:
+        profile = sign_in.opened()
+        return investment_views.performance(profile, day_for(profile), period, accounts)
+
+    @app.get("/api/investments/trades")
+    def show_trades(accounts: str = "all", term: str = "any", sold: str = "last-2-years") -> dict:
+        profile = sign_in.opened()
+        return investment_views.trades(profile, day_for(profile), accounts, term, sold)
+
+    @app.get("/api/settings/tax-rates")
+    def show_tax_rates() -> dict:
+        return investment_views.tax_rates(sign_in.opened())
+
+    @app.put("/api/settings/tax-rates")
+    def set_tax_rates(body: NewTaxRates) -> dict:
+        given = body.model_dump(exclude_none=True)
+        return investment_views.set_tax_rates(sign_in.opened(), given)
 
     # -- overview and cash flow (docs/cash-flow.md) --------------------------------
 

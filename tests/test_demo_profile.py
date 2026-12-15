@@ -1,11 +1,13 @@
 """Requirements 3.5 and 8.15: the demo profile is synthetic, repeatable, and opens with a
 published password."""
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from household import demo
-from household.calculations import categories, recurring
+from household.calculations import categories, lots, prices, recurring, taxes
+from household.calculations import holdings_history as hh
 from household.calculations.recurring import Visit
 from household.cashflow import records
 from household.protection import WrongSecret, format
@@ -64,7 +66,7 @@ def test_demo_has_accounts_and_history(store):
     accounts, transactions = held["accounts"], held["transactions"]
     kinds = [row[2] for row in accounts]
     assert len(accounts) >= 5
-    assert kinds.count("investment") == 1 and kinds.count("loan") == 1
+    assert kinds.count("investment") == 2 and kinds.count("loan") == 1
     assert held["connections"] == [], "the demo is connected to nothing"
 
     dates = [row[2] for row in transactions]
@@ -84,20 +86,26 @@ def test_demo_has_accounts_and_history(store):
     owed = [row[2] for row in balances if row[0] == demo.LOAN]
     assert owed == sorted(owed, reverse=True) and owed[0] > owed[-1]
 
-    # The investment account: at least 4 positions on its latest day, which add up to
-    # its balance, and a year of positions behind them.
+    # Each investment account: at least 4 positions on its latest day, which add up to its
+    # balance, and a year of positions behind them.
     positions = held["positions"]
+    assert {row[0] for row in positions} == {demo.INVESTMENT, demo.BROKERAGE}
     latest = max(row[2] for row in positions)
-    today = [row for row in positions if row[2] == latest]
-    assert len(today) >= 4 and {row[0] for row in positions} == {demo.INVESTMENT}
-    assert len(_months(row[2] for row in positions)) >= 12
-    (balance,) = [row for row in balances if row[0] == demo.INVESTMENT and row[1] == latest]
-    assert sum(row[6] for row in today) == balance[2]
-    for _, _, _, quantity, price, _, value, cost, _ in today:
-        assert abs(float(quantity) * float(price) * 100 - value) <= 1
-        assert isinstance(cost, int) and cost > 0
-    assert len(held["securities"]) == len(today)
+    for account in (demo.INVESTMENT, demo.BROKERAGE):
+        own = [row for row in positions if row[0] == account]
+        today = [row for row in own if row[2] == latest]
+        assert len(today) >= 4
+        assert len(_months(row[2] for row in own)) >= 12
+        (balance,) = [row for row in balances if row[0] == account and row[1] == latest]
+        assert sum(row[6] for row in today) == balance[2]
+        for _, _, _, quantity, price, _, value, cost, _ in today:
+            assert abs(float(quantity) * float(price) * 100 - value) <= 1
+            assert isinstance(cost, int) and cost > 0
+    assert len(held["securities"]) == len(demo._SECURITIES)
     assert len(held["investment_activity"]) >= 12 * 4
+    # The investment accounts are reported as a retirement and a brokerage account.
+    reported = [row[-2:] for row in demo.generate()["accounts"] if row[2] == "investment"]
+    assert reported == [("investment", "ira"), ("investment", "brokerage")]
     assert len(held["card_details"]) == 1 and len(held["loan_details"]) == 1
 
 
@@ -169,7 +177,7 @@ def test_demo_opens_with_the_published_password(store, credentials):
 
     profile = store.open("demo", "household-demo")
     with profile.read() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 5
+        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 6
     profile.close()
     with pytest.raises(WrongSecret):
         store.open("demo", "household-demo ")
@@ -189,3 +197,58 @@ def test_demo_opens_with_the_published_password(store, credentials):
     demo.build(store)
     assert sorted(path.name for path in store.folder.iterdir()) == ["demo.household", "old.db"]
     store.open("demo", "household-demo").close()
+
+
+def test_demo_has_trades_for_every_investment_view(store):
+    """Decision 9: sales in both accounts, both terms, gains and losses in 2025 and 2026, a
+    sale spanning two lots, a "before" lot in each account, a lot turning long term within
+    90 days, a split, and past values that agree with every recorded balance."""
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    try:
+        with profile.read() as connection:
+            book = prices.load(connection)
+            accounts = hh.load(connection)
+            symbols = {row[0] for row in connection.execute("SELECT DISTINCT symbol FROM prices")}
+    finally:
+        profile.close()
+    assert set(accounts) == {demo.INVESTMENT, demo.BROKERAGE}
+    held = {ticker for ticker, *_ in demo._SECURITIES if ticker != "NFMMX"}
+    assert symbols == held | {"SPY"}
+    assert book.splits == {"GRNS": {"2026-04-15": 3}}
+    first = (demo.LAST_DAY - timedelta(days=demo.PRICE_DAYS)).isoformat()
+
+    trades, open_lots = [], []
+    for account_id, rows in accounts.items():
+        history = hh.rebuild(rows, book, first, demo.LAST_DAY.isoformat())
+        assert history.mismatches == [], f"account {account_id} agrees with its balances"
+        assert history.unlisted == []
+        assert all(value is not None for value in history.values)
+        taxed = account_id == demo.BROKERAGE
+        matched = lots.match(rows, history, book, taxed=taxed)
+        trades += matched.trades
+        open_lots += matched.lots
+        assert any(lot.before for lot in matched.lots), f"account {account_id} has a before lot"
+
+    assert {trade.taxed for trade in trades} == {True, False}, "sales in both accounts"
+    assert {trade.term for trade in trades} >= {"long", "short", "unknown"}
+    for year in ("2025", "2026"):
+        gains = [trade.gain for trade in trades if trade.sold.startswith(year) and trade.taxed]
+        assert any(gain > 0 for gain in gains) and any(gain < 0 for gain in gains), year
+    sales = {}
+    for trade in trades:
+        sales.setdefault((trade.account_id, trade.security_id, trade.sold), []).append(trade)
+    assert any(len(parts) == 2 for parts in sales.values()), "a sale spans two lots"
+    assert len([key for key in sales if key[0] == demo.BROKERAGE]) == 14
+    assert {trade.security_id for trade in trades if trade.taxed} >= {
+        demo._SECURITY_ID["NFTSX"]
+    } and demo._SECURITY_ID["NFTSX"] in {
+        lot.security_id for lot in open_lots if lot.account_id == demo.INVESTMENT
+    }, "NFTSX is in both accounts"
+
+    rates = taxes.Rates(Decimal(22), Decimal(15), Decimal(5))
+    brokerage = [lot for lot in open_lots if lot.account_id == demo.BROKERAGE]
+    tickers = {number: ticker for ticker, number in demo._SECURITY_ID.items()}
+    soon = taxes.long_term_soon(brokerage, tickers, book, rates, demo.LAST_DAY)
+    assert soon, "a lot turns long term within 90 days"
+    assert any(lot.cost is None for lot in open_lots), "shares moved in keep no cost"

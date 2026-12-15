@@ -14,6 +14,11 @@ connection has been tried. Then:
 - if the profile was closed meanwhile, or Plaid could not be reached at all,
   nothing is written.
 
+After the connections, and before anything is stored, the refresh reads
+market prices from Tiingo for the days no one priced (investments/market.py,
+requirements 12.1 to 12.6 and 12.43); they are stored in the same save. The
+running app counts Tiingo requests across refreshes (12.5).
+
 One refresh runs at a time, in a background worker (`Refresher`).
 """
 
@@ -25,6 +30,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from household.connections import store
 from household.connections.store import ConnectionProblem
+from household.investments import market
 from household.profiles import ProfileStore
 from household.protection import NotOpen, ProtectionError
 from household.protection.opened import OpenProfile
@@ -37,8 +43,9 @@ from household.sources.base import (
 )
 from household.sources.plaid import SIGN_IN_CODES, PlaidSource
 
-FIRST_ACTIVITY_DAYS = 730
-ACTIVITY_OVERLAP_DAYS = 30
+# Every refresh asks for this many days of investment activity: Plaid can add older items
+# after the first refresh (requirement 10.17).
+ACTIVITY_DAYS = 730
 # Refusals of one part (investments, or card and loan details) that leave the rest of the
 # connection readable: the institution does not offer the part, or it is not collected yet.
 _PART_NOT_GIVEN = {
@@ -78,7 +85,7 @@ def _part(read: Callable[[], list[dict]], notes: list[str], name: str) -> list[d
     return None
 
 
-def _read(source: PlaidSource, row: dict, newest_activity: str | None, today: date) -> dict:
+def _read(source: PlaidSource, row: dict, today: date) -> dict:
     login = source.fetch_login()
     extra = store.other_products(login)
     if extra:
@@ -99,10 +106,7 @@ def _read(source: PlaidSource, row: dict, newest_activity: str | None, today: da
     positions = activity = details = None
     if "investment" in kinds:
         positions = _part(source.fetch_holdings, notes, "Positions")
-        if newest_activity is None:
-            start = today - timedelta(days=FIRST_ACTIVITY_DAYS)
-        else:
-            start = date.fromisoformat(newest_activity) - timedelta(days=ACTIVITY_OVERLAP_DAYS)
+        start = today - timedelta(days=ACTIVITY_DAYS)
         activity = _part(
             lambda: source.fetch_investment_activity(start, today), notes, "Investment activity"
         )
@@ -371,6 +375,7 @@ def refresh(
     today: date | None = None,
     now: str | None = None,
     progress: Callable[[str], None] = lambda institution: None,
+    budget: market.Budget | None = None,
 ) -> dict:
     """Read every connection of the open profile and store what was read.
 
@@ -387,15 +392,6 @@ def refresh(
                 " ORDER BY institution, id"
             )
         ]
-        newest = {
-            row["connection_id"]: row["newest"]
-            for row in connection.execute(
-                "SELECT accounts.connection_id, MAX(investment_activity.on_date) AS newest"
-                " FROM investment_activity JOIN accounts"
-                " ON accounts.id = investment_activity.account_id"
-                " GROUP BY accounts.connection_id"
-            )
-        }
     result: dict = {"at": now, "stored": False, "connections": []}
     if not rows:
         result["message"] = "There are no connections to refresh."
@@ -412,7 +408,7 @@ def refresh(
             tried.append((row, None, _Failed("not_here", None, "Not connected on this PC.")))
             continue
         try:
-            reading = _read(PlaidSource(keys, token), row, newest.get(row["id"]), today)
+            reading = _read(PlaidSource(keys, token), row, today)
             tried.append((row, reading, None))
         except _Failed as failed:
             tried.append((row, None, failed))
@@ -435,10 +431,20 @@ def refresh(
         ]
         return result
 
+    # Market prices, for the days no one priced (requirements 12.1 to 12.6 and 12.43).
+    # Nothing is stored until the profile is changed below.
+    readings = [reading for _, reading, _ in tried if reading is not None]
+    with profile.read() as connection:
+        known = market.what_is_known(connection, readings, today)
+    if profile.closed:
+        raise NotOpen(LOCKED)
+    prices = market.read(known, today, datetime.fromisoformat(now), budget)
+    result["prices"] = prices["message"]
+
     if profile.closed:
         raise NotOpen(LOCKED)
     with profile.change() as connection:
-        written = 0
+        written = market.store(connection, prices, today)
         for row, reading, failed in tried:
             if reading is None:
                 if failed.outcome != "not_here":
@@ -507,6 +513,8 @@ class Refresher:
         self._today, self._now, self._run = today, now, run
         self._lock = threading.Lock()
         self._state: dict = {"state": "idle"}
+        # Tiingo requests sent in the last hour, across this app's refreshes (12.5).
+        self._budget = market.Budget()
 
     def state(self) -> dict:
         """idle; running (with the institution in hand); or finished (with the result)."""
@@ -538,6 +546,7 @@ class Refresher:
                 self._today(),
                 self._now(),
                 progress=lambda institution: self._set(state="running", institution=institution),
+                budget=self._budget,
             )
         except NotOpen:
             result = {"stored": False, "connections": [], "message": LOCKED}

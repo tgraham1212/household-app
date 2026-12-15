@@ -101,10 +101,25 @@ def test_refresh_reads_every_connection(store, home, double):
     assert double.paths().count("/investments/holdings/get") == 1
     assert "/liabilities/get" not in double.paths()
 
-    # A later read of activity asks from 30 days before the newest item held.
+
+def test_every_refresh_reads_two_years_of_activity(store, home, double):
+    (login,) = connected(home, double, broker())
+    buy = login.activity[0]
+    login.activity = [
+        dict(buy, investment_transaction_id="k1-recent", date="2026-12-20"),
+        dict(buy, investment_transaction_id="k1-edge", date="2025-01-10"),
+    ]
+    refresh(home, store, DAY, NOW)
+
+    # Plaid adds an older buy after the first refresh; the next refresh reads it.
+    login.activity.append(dict(buy, investment_transaction_id="k1-late", date="2025-06-01"))
     refresh(home, store, NEXT_DAY, LATER)
+
     asked = [body for path, body in double.requests if path == "/investments/transactions/get"]
-    assert (asked[-1]["start_date"], asked[-1]["end_date"]) == ("2026-12-06", "2027-01-11")
+    assert (asked[-1]["start_date"], asked[-1]["end_date"]) == ("2025-01-11", "2027-01-11")
+    # The item dated 2025-01-10 was not asked for again, and is still held.
+    held = _rows(home, "SELECT source_id FROM investment_activity ORDER BY on_date")
+    assert [row["source_id"] for row in held] == ["k1-edge", "k1-late", "k1-recent"]
 
 
 def test_a_card_and_a_mortgage(store, home, double):

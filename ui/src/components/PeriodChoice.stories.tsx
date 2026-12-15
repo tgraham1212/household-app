@@ -5,7 +5,7 @@ import { type Period, PeriodChoice } from "./PeriodChoice";
 
 const meta = {
   title: "Components/PeriodChoice",
-  component: PeriodChoice,
+  component: PeriodChoice<Period>,
   args: { value: "MTD", onChange: () => {} },
   decorators: [
     (Story) => (
@@ -14,7 +14,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof PeriodChoice>;
+} satisfies Meta<typeof PeriodChoice<Period>>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

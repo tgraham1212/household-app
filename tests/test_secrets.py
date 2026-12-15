@@ -21,3 +21,20 @@ def test_secret_round_trip_uses_credential_store(data_dir):
     finally:
         secrets.delete_secret(name)
     assert secrets.get_secret(name) is None
+
+
+def test_tiingo_key_tool_keeps_the_key_in_the_credential_store(credentials, data_dir, tmp_path):
+    from tools import set_tiingo_key
+
+    key = "invented-tiingo-key-for-this-test"
+    said: list[str] = []
+    assert set_tiingo_key.main(ask=lambda prompt: f"  {key}\n", say=said.append) == 0
+    assert credentials == {"tiingo-key": key}
+    assert not any(key in line for line in said), "the key is never shown"
+    assert not data_dir.exists() or not any(data_dir.rglob("*")), "no file holds it"
+
+    # Nothing typed, or a key with a space, changes nothing.
+    assert set_tiingo_key.main(ask=lambda prompt: "  ", say=said.append) == 1
+    assert set_tiingo_key.main(ask=lambda prompt: "two words", say=said.append) == 1
+    assert credentials == {"tiingo-key": key}
+    assert any("replaces it" in line for line in said), "a key already held is mentioned"

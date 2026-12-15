@@ -9,8 +9,8 @@ export interface LegendItem {
   label: string;
   /** The colour token the series is drawn in. */
   color: ColorToken;
-  /** How the series is drawn: a filled shape, a line, a dashed line or a faint band. */
-  mark?: "box" | "line" | "dashed" | "band";
+  /** How the series is drawn: a filled shape, a dot, a line, a dashed line or a faint band. */
+  mark?: "box" | "dot" | "line" | "dashed" | "band";
 }
 
 export interface LegendProps {

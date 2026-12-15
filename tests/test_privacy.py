@@ -65,14 +65,12 @@ def test_creating_a_profile_adds_no_project_files(store):
 @pytest.mark.parametrize("name", DATA_FILE_NAMES)
 def test_data_file_types_are_ignored(name):
     for location in (name, f"engine/{name}", f"docs/deep/folder/{name}"):
-        result = subprocess.run(
-            ["git", "check-ignore", "--quiet", location], cwd=ROOT, check=False
-        )
+        result = subprocess.run(["git", "check-ignore", "--quiet", location], cwd=ROOT, check=False)
         assert result.returncode == 0, f"{location} is not ignored by version control"
 
 
 def test_outbound_hosts_match_allow_list():
-    assert set(ALLOWED_HOSTS) == {"production.plaid.com"}
+    assert set(ALLOWED_HOSTS) == {"production.plaid.com", "api.tiingo.com"}
     assert all(reason.strip() for reason in ALLOWED_HOSTS.values()), "each host has a reason"
     assert read_only.scan_hosts(ENGINE, set(ALLOWED_HOSTS)) == []
 

@@ -1,8 +1,9 @@
 // The Overview's periods as words (requirement 11.23), in the style of the
 // views: the chosen one is underlined in the accent colour. Each button says
-// its full name to a screen reader.
+// its full name to a screen reader. Performance offers its own periods
+// (requirement 12.33) through `periods`.
 
-import styles from "./PeriodChoice.module.css";
+import { WordChoice } from "./WordChoice";
 
 export type Period = "MTD" | "3M" | "6M" | "YTD" | "1Y";
 
@@ -14,26 +15,21 @@ export const PERIODS: readonly { id: Period; name: string }[] = [
   { id: "1Y", name: "12 months" },
 ];
 
-export interface PeriodChoiceProps {
-  value: Period;
-  onChange: (period: Period) => void;
+export interface PeriodChoiceProps<Id extends string = Period> {
+  value: Id;
+  onChange: (period: Id) => void;
+  /** The periods offered; the Overview's when left out. */
+  periods?: readonly { id: Id; name: string }[];
 }
 
-export function PeriodChoice({ value, onChange }: PeriodChoiceProps) {
+export function PeriodChoice<Id extends string = Period>({ value, onChange, periods }: PeriodChoiceProps<Id>) {
+  const offered = periods ?? (PERIODS as unknown as readonly { id: Id; name: string }[]);
   return (
-    <span role="group" aria-label="Period" className={styles.group}>
-      {PERIODS.map(({ id, name }) => (
-        <button
-          key={id}
-          type="button"
-          className={styles.period}
-          aria-pressed={id === value}
-          aria-label={name}
-          onClick={() => onChange(id)}
-        >
-          {id}
-        </button>
-      ))}
-    </span>
+    <WordChoice
+      label="Period"
+      options={offered.map(({ id, name }) => ({ id, word: id, name }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

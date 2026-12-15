@@ -29,8 +29,8 @@ export const VIEWS: readonly MenuView[] = [
   { section: "cash-flow", view: "recurring", label: "Recurring", built: true },
   { section: "cash-flow", view: "register", label: "Register", built: true },
   { section: "investments", view: "holdings", label: "Holdings", built: true },
-  { section: "investments", view: "performance", label: "Performance", built: false },
-  { section: "investments", view: "activity", label: "Activity", built: false },
+  { section: "investments", view: "performance", label: "Performance", built: true },
+  { section: "investments", view: "trades", label: "Trades", built: true },
   { section: "assets", view: "accounts", label: "Accounts", built: true },
   { section: "assets", view: "net-worth", label: "Net worth", built: false },
   { section: "assets", view: "debts", label: "Debts", built: false },
@@ -38,6 +38,7 @@ export const VIEWS: readonly MenuView[] = [
   { section: "settings", view: "connections", label: "Connections", built: true },
   { section: "settings", view: "categories", label: "Categories", built: true },
   { section: "settings", view: "account-kinds", label: "Account kinds", built: true },
+  { section: "settings", view: "assumptions", label: "Assumptions", built: true },
   { section: "settings", view: "status", label: "Status", built: true },
 ];
 

@@ -13,8 +13,13 @@ import {
   calendarMonth,
   categoryChoices,
   connections,
+  holdingOpened,
   holdings,
+  holdingsView,
   income,
+  performance,
+  taxRates,
+  tradesSample,
   overviewMtd,
   RECOVERY_KEY,
   recurring,
@@ -44,6 +49,11 @@ vi.mock("./api/client", async (original) => ({
   getYearGrid: vi.fn(),
   getCalendar: vi.fn(),
   getByCategory: vi.fn(),
+  getInvestmentHoldings: vi.fn(),
+  getHolding: vi.fn(),
+  getPerformance: vi.fn(),
+  getTrades: vi.fn(),
+  getTaxRates: vi.fn(),
 }));
 
 const engine = vi.mocked(client);
@@ -79,6 +89,11 @@ beforeEach(() => {
   engine.getYearGrid.mockResolvedValue(yearGrid);
   engine.getCalendar.mockResolvedValue(calendarMonth);
   engine.getByCategory.mockResolvedValue(byGroup);
+  engine.getInvestmentHoldings.mockResolvedValue(holdingsView);
+  engine.getHolding.mockResolvedValue(holdingOpened);
+  engine.getPerformance.mockResolvedValue(performance);
+  engine.getTrades.mockResolvedValue(tradesSample);
+  engine.getTaxRates.mockResolvedValue(taxRates);
 });
 
 /** Open Settings, then one of its views. */
@@ -429,19 +444,43 @@ test("lists every section and view, and unbuilt views say so", async () => {
   };
   expect(viewsOf("Overview")).toEqual([]);
   expect(viewsOf("Cash flow")).toEqual(["Year grid", "Calendar", "By category", "Income", "Recurring", "Register"]);
-  expect(viewsOf("Investments")).toEqual(["Holdings", "Performance", "Activity"]);
+  expect(viewsOf("Investments")).toEqual(["Holdings", "Performance", "Trades"]);
   expect(viewsOf("Assets")).toEqual(["Accounts", "Net worth", "Debts"]);
   expect(viewsOf("Projections")).toEqual([]);
   expect(screen.getByText("Not built yet.")).toBeTruthy();
   await openSettings("Categories");
   const settingsViews = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
-  expect(settingsViews.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Status"]);
+  expect(settingsViews.map((view) => view.textContent)).toEqual(["Connections", "Categories", "Account kinds", "Assumptions", "Status"]);
 
   // A view not built yet shows those words and nothing else.
-  fireEvent.click(within(nav).getByRole("link", { name: "Investments" }));
-  fireEvent.click(screen.getByRole("link", { name: "Performance" }));
+  fireEvent.click(within(nav).getByRole("link", { name: "Assets" }));
+  fireEvent.click(screen.getByRole("link", { name: "Net worth" }));
   const main = screen.getByRole("main");
   expect(main.textContent).toBe("Not built yet.");
+});
+
+test("investments has holdings, performance and trades", async () => {
+  engine.getStatus.mockResolvedValue(OPEN);
+  render(<App />);
+
+  const nav = await screen.findByRole("navigation", { name: "Sections" });
+  fireEvent.click(within(nav).getByRole("link", { name: "Investments" }));
+  const views = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
+  expect(views.map((view) => view.textContent)).toEqual(["Holdings", "Performance", "Trades"]);
+  expect(views.filter((view) => view.getAttribute("aria-current") === "page").map((view) => view.textContent)).toEqual([
+    "Holdings",
+  ]);
+  expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
+  expect(await screen.findByRole("heading", { name: "Holdings" })).toBeTruthy();
+  expect(engine.getInvestmentHoldings).toHaveBeenCalledWith("all", "holding");
+
+  fireEvent.click(screen.getByRole("link", { name: "Performance" }));
+  expect(await screen.findByRole("heading", { name: "By account" })).toBeTruthy();
+  expect(engine.getPerformance).toHaveBeenCalledWith("2Y", "all");
+
+  fireEvent.click(screen.getByRole("link", { name: "Trades" }));
+  expect(await screen.findByRole("heading", { name: "Trades sold" })).toBeTruthy();
+  expect(engine.getTrades).toHaveBeenCalledWith("all", "any", "last-2-years");
 });
 
 test("each view is reached from the header", async () => {
@@ -466,12 +505,14 @@ test("each view is reached from the header", async () => {
   await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all"));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
-  expect(await screen.findByRole("heading", { name: "Rollover IRA …8842" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Holdings" })).toBeTruthy();
 
   await openSettings("Connections");
   expect(await screen.findByRole("heading", { name: "Connections" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Account kinds" }));
   expect(await screen.findByRole("heading", { name: "Account kinds" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Assumptions" }));
+  expect(await screen.findByRole("heading", { name: "Tax rates" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Status" }));
   expect(await screen.findByText("0.1.0")).toBeTruthy();
 });

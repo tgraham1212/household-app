@@ -149,9 +149,10 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/Notice.tsx` | A message that something was refused: a "!" mark, what happened, and an optional second line such as how long to wait. Screen readers announce it when it appears. | 7.18 |
 | `ui/src/components/KeyGrid.tsx` | A recovery key as 8 groups of 4 characters in a grid 4 wide, closed by a double rule. | 8.7 |
 | `ui/src/components/NotBuilt.tsx` | What a view shows before it is built: the one quiet line "Not built yet." | 7.19 |
-| `ui/src/components/PeriodChoice.tsx` | The Overview's periods as words, MTD 3M 6M YTD 1Y, the chosen one underlined like the current view. Each says its full name to a screen reader. | 11.23 |
+| `ui/src/components/WordChoice.tsx` | A few short words in a row, the chosen one underlined like the current view, each saying its full name to a screen reader. Used for periods, the kind of investment account and the term of a trade. | 11.23, 12.32, 12.37 |
+| `ui/src/components/PeriodChoice.tsx` | Periods as words on a `WordChoice`: the Overview's MTD 3M 6M YTD 1Y, or another list such as Performance's 3M 6M YTD 1Y 2Y. | 11.23, 12.33 |
 | `ui/src/components/Switch.tsx` | A boxed row of a few buttons choosing one way to show something, such as Table or Charts, or the Register's filters. The chosen one is filled. | 11.17, 11.19, 11.21 |
-| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. | 11.27 |
+| `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. With `noWrap`, each figure stays on one line and the figures sit side by side; below about 1,100px they fall onto two lines of three instead of wrapping inside a figure. | 11.27, 12.37 |
 | `ui/src/components/CategorySelect.tsx` | One drop-down of the owner's categories: each group a heading with its categories beneath; optionally "All of" each group, and "To sort". It shares its styles with `TextField`. | 11.9 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
@@ -180,9 +181,12 @@ The entries are given invented names and answers and never call the engine.
 | `ui/src/screens/IncomeScreen.tsx` | Cash flow, Income: the latest month's income and the last 12 months as figures; income by source and month as a table with an All income total, or as stacked columns; each source's 12-month total and share; the latest month's deposits. |
 | `ui/src/screens/RecurringScreen.tsx` | Cash flow, Recurring: the recurring money in and out a month and what is left; while any vendors wait, "To sort (n)" with Recurring and One-time for each; then one table for each rhythm (every week to every year), each item with group, category, account, usual amount ("about" when it varies), last and next dates and its amount over a year, or "not counted". |
 | `ui/src/screens/TransactionsScreen.tsx` | Cash flow, Register: all accounts' transactions together, each naming its account, or one account's; newest first, 100 to a page, and the day the history begins. Each row shows its category, "To sort" in the accent colour while none is given, and how often it repeats. Given the owner's categories, the chosen transaction sits in a panel beside the list (`TransactionPanel.tsx`: its category to change once or every time for its vendor, with how many others that changes; its account, what the bank said, its full description and whether it repeats; nothing is saved until Save). The filters (`RegisterFilters`: All, To sort with its count, Recurring, One-time) and the account picker sit in the views row. |
-| `ui/src/screens/HoldingsScreen.tsx` | Investments, Holdings: each investment account's positions and total. |
+| `ui/src/screens/HoldingsScreen.tsx` | Investments, Holdings: the value, gain, today's change and the largest holding across the top; each holding rolled up across accounts, or grouped by account, with a Cash row and a Total. A holding's symbol opens its row: average paid, its gain by term, 24 months of its price with the buys and the average paid, and its lots by account. The account filter and the By holding / By account switch for the views row are `HoldingsChoice`. |
+| `ui/src/screens/PerformanceScreen.tsx` | Investments, Performance: the period's value, gain, return, the S&P 500 and dividends; each account's return against the S&P 500, or its value; the change in value on one line with a thin bar; any account whose worked-out value is far from its balance; and each account by Retirement and Brokerage against the S&P 500 over 1 and 2 years. The period and account picker are `PerformanceChoice`. |
+| `ui/src/screens/TradesScreen.tsx` | Investments, Trades: the gain from trades, how many had a gain, the average gain and loss, the average time held and the taxable gain; each trade as a dot of time held against return, beside the estimated tax on Brokerage trades by year, the lots that become long term in the next 90 days and the trades by group; then each trade sold with a Total. The account, term and year filters are `TradesChoice`. |
 | `ui/src/screens/ConnectionsScreen.tsx` | Settings, Connections: each connection, its last refresh and what needs attention; the last refresh's result; adding the logins made earlier; connecting and renewing. |
-| `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, as reported or as the owner sets it. |
+| `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, and each investment account's type, Retirement or Brokerage, as reported or as the owner sets it. |
+| `ui/src/screens/AssumptionsScreen.tsx` | Settings, Assumptions: the tax rates for income and short-term gains, long-term gains and the state, each from 0 to 60 to 2 decimal places, with Save and Put back the defaults. A rate out of range is refused beside its field. |
 | `ui/src/screens/CategoriesScreen.tsx` | Settings, Categories: the groups in the owner's order, each with what it counts as, its categories, up and down buttons and Change (rename the group, rename a category, add one); a form to add a group; the vendor rules with their counts and Remove; the bank's labels seen in the last 12 months, in plain words, each with its category or To sort. A refused change shows the engine's words beside the form that sent it. |
 | `ui/src/screens/StatusScreen.tsx` | Settings, Status: the version, the open profile and the newest backup copy. |
 
@@ -194,7 +198,11 @@ what they ask the engine is described in `docs/profile-protection.md`. The data 
 tables of transactions and positions) and `ui/src/screens/views.module.css`; the cash flow views
 also share `ui/src/screens/cashFlowParts.tsx` (month names, Table or Charts, figures shaded
 against a usual month) and `ui/src/screens/cashFlowColours.ts` (the first 7 groups or
-categories in colour, the rest as Other); they are shown inside the header by
+categories in colour, the rest as Other); the investment views share
+`ui/src/screens/investmentParts.tsx` (signed amounts and percentages, whole dollars and
+thousands, time held, account names and the account filter) and
+`ui/src/screens/investments.module.css`, and their charts take the width of their box
+through `ui/src/charts/useSize.ts`. They are shown inside the header by
 `ui/src/SignedIn.tsx`, which asks the engine for their data. Where each sits is in
 `docs/screen-map.md`.
 
@@ -225,6 +233,10 @@ chart takes its colours from the tokens through that file.
 | `ui/src/charts/TrendChart.tsx` | Where is this figure heading? | A line over time. A projection is a dashed line inside a band for its likely range. The value axis does not start at zero, so the direction of travel is visible. |
 | `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. |
 | `ui/src/charts/ColumnsAgainstUsual.tsx` | Is this period out of the ordinary? | One column per period, the latest in the accent colour, against a dashed line at the usual level. |
+| `ui/src/charts/ReturnChart.tsx` | How has each account done against the market? | One line per account in the category colours, in the order of the by-account table, with the S&P 500 as a dashed line in the quiet text colour. Each line is named in the legend and again at its right end with its latest value; names that would touch are moved apart, and the room on the right fits the longest name. Shows returns with a line at zero, or values in dollars. |
+| `ui/src/charts/PriceChart.tsx` | How does what was paid compare with the price? | A holding's close over 24 months in the text colour, a ringed dot (category 2) at each buy, and a dashed accent line at the average price paid, with the latest close written at the line's end. The price axis does not start at zero. |
+| `ui/src/charts/TradeDots.tsx` | Which trades worked, and did holding longer help? | A dot for each trade, placed by days held and return, its area in proportion to the amount paid, coloured by Brokerage (category 2) or Retirement (category 1) and labelled with its symbol to its right, or else its left. Where dots crowd, the larger dot keeps its label and a label with no room is left out; every dot is still named when pointed at. A dashed line at 365 days divides short term from long term. Pointing at a dot names its account, return, days held and gain. |
+| `ui/src/charts/ValueBreakdown.tsx` | Where did the change in value come from? | One line of text, the start plus each part equalling the value now, above a 6px bar whose parts are in proportion, 2px apart. The start is grey; the parts take categories 7, 4 and 5, which pass the palette validator next to it and to each other. A part that took value away is written on the line and has no length on the bar. |
 
 Rules every chart follows:
 
@@ -237,7 +249,8 @@ Rules every chart follows:
 - **Text is never in a series colour.** Labels and figures use the text colours; the mark
   beside them carries the colour.
 - **Fixed size.** Each chart is given a width and a height, so it draws the same in the
-  tests as on the screen.
+  tests as on the screen. A screen that wants a chart to fill its column measures the
+  column and passes the size in.
 
 Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
 screen passes each chart two small functions that turn a value into text: a short one for
@@ -245,11 +258,11 @@ the axis and a full one for the box that follows the pointer.
 
 ### Price charts (candlesticks)
 
-Recharts has no candlestick chart, and none is built here. The plan agreed with the owner:
-add TradingView Lightweight Charts for price charts only, in the `investments-and-trades`
-change, and move to ECharts instead if those screens need more than it offers. Both draw on
-a canvas and cannot read a stylesheet, which is why `tokenHex()` exists. Lightweight Charts
-asks for a TradingView credit; its licence terms are to be confirmed in that change.
+A holding's price is a close line (`PriceChart`), which Recharts draws. Recharts has no
+candlestick chart, and none is built. If one is wanted later, the plan agreed with the owner
+stands: add TradingView Lightweight Charts for candlesticks only, or ECharts if more is
+needed. Both draw on a canvas and cannot read a stylesheet, which is why `tokenHex()` exists.
+Lightweight Charts asks for a TradingView credit; its licence terms would be confirmed then.
 
 ## Keeping This Document Current
 

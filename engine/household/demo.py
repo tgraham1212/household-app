@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import random
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 
+from household.calculations.holdings_history import worth
+from household.calculations.prices import Series
 from household.profiles import ProfileStore
 from household.protection import locks
 
@@ -47,21 +49,77 @@ _SUBSCRIPTIONS = [
 # A market visited every Saturday, for amounts that vary: on a rhythm, but not a bill.
 _MARKET = "Saturday Farmers Market"
 
-CHECKING, SAVINGS, CARD, INVESTMENT, LOAN = 1, 2, 3, 4, 5
+CHECKING, SAVINGS, CARD, INVESTMENT, LOAN, BROKERAGE = 1, 2, 3, 4, 5, 6
 BANK, CARD_ISSUER, BROKER = "Lakeshore Bank", "Summit Card Services", "Northfield Investments"
 # The day of each month on which a balance and the positions are recorded.
 RECORD_DAY = 20
 MORTGAGE_PAYMENT = 161247
 _MORTGAGE_START = 28450000
 _MORTGAGE_RATE = "3.625"  # percent a year
-# ticker, name, kind, cash-like, opening price in cents, cents bought each month
+# Daily prices reach this many days back from the last day, for the two-year views.
+PRICE_DAYS = 730
+# ticker, name, kind, cash-like, price two years before the last day, drift a year,
+# largest daily move in hundredths of a percent. Every one is invented.
 _SECURITIES = [
-    ("NFTSX", "Northfield Total Stock Index", "mutual fund", 0, 11840, 30000),
-    ("NFINX", "Northfield International Index", "mutual fund", 0, 3215, 10000),
-    ("NFBND", "Northfield Bond Index", "mutual fund", 0, 1042, 7500),
-    ("NFSCV", "Northfield Small Cap Value ETF", "etf", 0, 6480, 2500),
-    ("NFMMX", "Northfield Money Market", "cash", 1, 100, 0),
+    ("NFTSX", "Northfield Total Stock Index", "mutual fund", 0, "104.20", "0.12", 80),
+    ("NFINX", "Northfield International Index", "mutual fund", 0, "29.80", "0.07", 85),
+    ("NFBND", "Northfield Bond Index", "mutual fund", 0, "10.31", "0.02", 25),
+    ("NFSCV", "Northfield Small Cap Value ETF", "etf", 0, "58.60", "0.09", 110),
+    ("NFMMX", "Northfield Money Market", "cash", 1, "1", "0", 0),
+    ("HRBR", "Harbor Rail Company", "equity", 0, "42.00", "0.28", 150),
+    ("LNTR", "Lantern Robotics", "equity", 0, "18.50", "0.35", 180),
+    ("MPLF", "Maple Foods", "equity", 0, "61.00", "0.06", 110),
+    ("SMTS", "Summit Solar", "equity", 0, "27.40", "-0.22", 170),
+    ("CLWP", "Clearwater Pharma", "equity", 0, "88.00", "-0.15", 150),
+    ("GRNS", "Granite Software", "equity", 0, "70.00", "0.40", 160),
 ]
+_SECURITY_ID = {ticker: number for number, (ticker, *_) in enumerate(_SECURITIES, start=1)}
+_CASH_FUND = _SECURITY_ID["NFMMX"]
+# The S&P 500 fund: priced, for the comparison, but not held.
+_MARKET_FUND = ("SPY", "470.00", "0.11", 90)
+# An invented 3-for-1 split, which only the prices report, as Tiingo would.
+_SPLIT = ("GRNS", date(2026, 4, 15), Decimal(3))
+# What each account held before the demo's 18 months of activity: shares, and cash.
+_HELD_BEFORE = {
+    INVESTMENT: ({"NFTSX": "160", "NFINX": "420", "NFBND": "1500", "NFSCV": "90"}, 412000),
+    BROKERAGE: ({"NFTSX": "40", "MPLF": "60"}, 2500000),
+}
+# The Retirement Account's buys each month, in cents, paid for by a contribution.
+_MONTHLY = {"NFTSX": 30000, "NFINX": 10000, "NFBND": 7500, "NFSCV": 2500}
+# Trades on set days: (day, account, buy / sell / transfer, ticker, shares).
+_TRADES = [
+    ("2025-07-08", BROKERAGE, "buy", "HRBR", "50"),
+    ("2025-07-08", BROKERAGE, "buy", "SMTS", "120"),
+    ("2025-07-22", BROKERAGE, "buy", "CLWP", "30"),
+    ("2025-08-12", BROKERAGE, "buy", "GRNS", "10"),
+    ("2025-08-12", BROKERAGE, "buy", "LNTR", "150"),
+    ("2025-09-09", BROKERAGE, "buy", "MPLF", "40"),
+    ("2025-09-23", BROKERAGE, "sell", "SMTS", "60"),
+    ("2025-10-14", BROKERAGE, "buy", "HRBR", "30"),
+    ("2025-10-21", INVESTMENT, "sell", "NFBND", "300"),
+    ("2025-10-28", BROKERAGE, "sell", "HRBR", "20"),
+    ("2025-11-10", INVESTMENT, "transfer", "NFINX", "25"),
+    ("2025-11-18", BROKERAGE, "buy", "SMTS", "80"),
+    ("2025-11-25", BROKERAGE, "sell", "CLWP", "15"),
+    ("2025-12-16", BROKERAGE, "sell", "GRNS", "4"),
+    ("2025-12-16", BROKERAGE, "sell", "NFTSX", "10"),
+    ("2026-01-20", BROKERAGE, "buy", "LNTR", "100"),
+    ("2026-02-10", BROKERAGE, "sell", "SMTS", "100"),
+    ("2026-03-10", BROKERAGE, "buy", "CLWP", "25"),
+    ("2026-03-17", INVESTMENT, "sell", "NFSCV", "30"),
+    ("2026-03-24", BROKERAGE, "sell", "MPLF", "20"),
+    ("2026-04-28", BROKERAGE, "sell", "HRBR", "20"),
+    ("2026-05-12", BROKERAGE, "buy", "MPLF", "30"),
+    ("2026-06-16", BROKERAGE, "buy", "NFTSX", "15"),
+    ("2026-07-14", BROKERAGE, "sell", "HRBR", "25"),
+    ("2026-08-11", BROKERAGE, "sell", "CLWP", "15"),
+    ("2026-09-15", BROKERAGE, "sell", "GRNS", "9"),
+    ("2026-09-22", INVESTMENT, "sell", "NFBND", "250"),
+    ("2026-10-13", BROKERAGE, "sell", "LNTR", "75"),
+    ("2026-11-10", BROKERAGE, "sell", "SMTS", "40"),
+    ("2026-12-08", BROKERAGE, "sell", "MPLF", "20"),
+]
+_NAMES = {ticker: name for ticker, name, *_ in _SECURITIES}
 _CATEGORIES = {
     "income": ("INCOME", "INCOME_WAGES"),
     "interest": ("INCOME", "INCOME_INTEREST_EARNED"),
@@ -172,79 +230,231 @@ def _record_days() -> list[date]:
     return [min(first.replace(day=RECORD_DAY), LAST_DAY) for first in _months(LAST_DAY, MONTHS)]
 
 
-def _investments(rng: random.Random) -> tuple[list[dict], list[dict], list[dict]]:
-    """Positions on each record day, the activity behind them, and the account's balances."""
-    prices = [Decimal(opening) / 100 for *_, opening, _ in _SECURITIES]
-    quantities = [Decimal(0)] * len(_SECURITIES)
-    costs = [0] * len(_SECURITIES)
-    # What the account held before the demo's 18 months begin.
-    for index, (*_, opening, monthly) in enumerate(_SECURITIES):
-        opened_with = monthly * 60 if monthly else 412000
-        quantities[index] = (Decimal(opened_with) / opening).quantize(Decimal("0.001"))
-        costs[index] = int(opened_with * Decimal("0.82")) if monthly else opened_with
-    positions, activity, balances = [], [], []
-    for month, on in enumerate(_record_days()):
-        bought_on = on.replace(day=min(16, on.day))
-        for index, (ticker, name, _, cash_like, _, monthly) in enumerate(_SECURITIES):
-            if cash_like:
+def _price_days() -> list[date]:
+    """Every weekday of the two years up to the last day."""
+    first = LAST_DAY - timedelta(days=PRICE_DAYS)
+    every = (first + timedelta(days=n) for n in range(PRICE_DAYS + 1))
+    return [day for day in every if day.weekday() < 5]
+
+
+def _prices(rng: random.Random) -> dict[str, list[tuple[str, Decimal, Decimal, Decimal]]]:
+    """Each symbol's daily (day, close, adjusted close, split factor): an invented walk."""
+    days = _price_days()
+    walks = [(t, opening, drift, swing) for t, _, _, cash, opening, drift, swing in _SECURITIES
+             if not cash] + [_MARKET_FUND]  # fmt: skip
+    found = {}
+    for ticker, opening, drift, swing in walks:
+        price, rows = Decimal(opening), []
+        daily = Decimal(drift) / 252
+        for day in days:
+            if rows:
+                move = daily + Decimal(rng.randint(-swing, swing)) / 10000
+                price = (price * (1 + move)).quantize(Decimal("0.01"))
+            close, adjusted, factor = price, price, Decimal(1)
+            if ticker == _SPLIT[0]:
+                # Before the split a share was worth three of today's.
+                if day < _SPLIT[1]:
+                    close = (price * _SPLIT[2]).quantize(Decimal("0.01"))
+                elif day == _SPLIT[1]:
+                    factor = _SPLIT[2]
+            if ticker == _MARKET_FUND[0]:
+                # Its dividends, reinvested: earlier days are adjusted down a little.
+                years = Decimal((LAST_DAY - day).days) / 365
+                adjusted = (price * (1 - Decimal("0.014") * years)).quantize(Decimal("0.0001"))
+            rows.append((day.isoformat(), close, adjusted, factor))
+        found[ticker] = rows
+    return found
+
+
+def _investments(rng: random.Random) -> dict[str, list]:
+    """The two investment accounts, day by day: activity, the positions and balance on each
+    record day, and the daily prices behind them. Every share and every cent that moves is
+    in the activity, so the past can be worked back exactly (Calc 11)."""
+    prices = _prices(rng)
+    closes = {ticker: Series.of({day: close for day, close, _, _ in rows})
+              for ticker, rows in prices.items()}  # fmt: skip
+    tickers = {number: ticker for ticker, number in _SECURITY_ID.items()}
+
+    def close(ticker: str, day: date) -> Decimal:
+        return closes[ticker].on_or_before(day.isoformat())
+
+    held = {account: {_SECURITY_ID[t]: Decimal(q) for t, q in shares.items()}
+            for account, (shares, _) in _HELD_BEFORE.items()}  # fmt: skip
+    cash = {account: in_cash for account, (_, in_cash) in _HELD_BEFORE.items()}
+    first_day = _price_days()[0]
+    # Open lots, oldest first, as [shares, cost]; what was held before costs 80% of its
+    # value two years back.
+    lots = {
+        (account, security): [[quantity, int(worth(quantity, close(tickers[security], first_day))
+                                               * Decimal("0.8"))]]
+        for account, shares in held.items()
+        for security, quantity in shares.items()
+    }  # fmt: skip
+
+    events: list[tuple] = []  # (day, order, account, kind, ticker, shares or cents)
+    record_days = _record_days()
+    for month, first in enumerate(_months(LAST_DAY, MONTHS)):
+        for day, order, account, kind, ticker, figure in (
+            (first.replace(day=5), 0, BROKERAGE, "deposit", None, 150000),
+            (first.replace(day=16), 0, INVESTMENT, "contribution", None, None),
+            *((first.replace(day=16), 1, INVESTMENT, "monthly", t, c) for t, c in _MONTHLY.items()),
+        ):
+            events.append((day, order, account, kind, ticker, figure))
+        if month % 3 == 2:
+            for ticker in (*_MONTHLY, "MPLF"):
+                account = BROKERAGE if ticker == "MPLF" else INVESTMENT
+                events.append((first.replace(day=18), 2, account, "dividend", ticker, None))
+    for on, account, kind, ticker, shares in _TRADES:
+        events.append((date.fromisoformat(on), 3, account, kind, ticker, Decimal(shares)))
+    events = sorted((event for event in events if event[0] <= LAST_DAY),
+                    key=lambda event: (event[0], event[1], event[2], event[4] or ""))  # fmt: skip
+
+    activity: list[dict] = []
+
+    def record(account, day, kind, subkind, ticker, quantity, price, amount, description):
+        activity.append(
+            {
+                "account": account,
+                "security": _SECURITY_ID[ticker] if ticker else None,
+                "source_id": f"demo-{len(activity) + 1:04d}",
+                "on_date": day.isoformat(),
+                "kind": kind,
+                "subkind": subkind,
+                "quantity": format(quantity, "f") if quantity is not None else None,
+                "price": format(price, "f") if price is not None else None,
+                "amount_minor": amount,
+                "fees_minor": 0,
+                "description": description,
+            }
+        )
+
+    def buy(account, ticker, shares, cost):
+        security = _SECURITY_ID[ticker]
+        held[account][security] = held[account].get(security, Decimal(0)) + shares
+        lots.setdefault((account, security), []).append([shares, cost])
+
+    def sell(account, day, ticker, shares, price):
+        security = _SECURITY_ID[ticker]
+        proceeds = worth(shares, price)
+        held[account][security] -= shares
+        left = shares
+        for lot in lots[(account, security)]:
+            taken = min(left, lot[0])
+            if not taken:
                 continue
-            drift = Decimal(rng.randint(-380, 520)) / 10000
-            prices[index] = (prices[index] * (1 + drift)).quantize(Decimal("0.01"))
-            shares = (Decimal(monthly) / 100 / prices[index]).quantize(Decimal("0.001"))
-            amount = int((shares * prices[index] * 100).to_integral_value())
-            quantities[index] += shares
-            costs[index] += amount
-            activity.append(
-                {
-                    "account": INVESTMENT,
-                    "security": index + 1,
-                    "source_id": f"demo-buy-{month + 1:02d}-{ticker}",
-                    "on_date": bought_on.isoformat(),
-                    "kind": "buy",
-                    "subkind": "buy",
-                    "quantity": format(shares, "f"),
-                    "price": format(prices[index], "f"),
-                    "amount_minor": -amount,
-                    "fees_minor": 0,
-                    "description": f"Bought {name}",
-                }
+            part = (
+                lot[1]
+                if taken == lot[0]
+                else int(
+                    (Decimal(lot[1]) * taken / lot[0]).quantize(
+                        Decimal(1), rounding=ROUND_HALF_EVEN
+                    )
+                )
             )
-            if month % 3 == 2:
-                worth_now = quantities[index] * prices[index]
-                paid = int((worth_now * Decimal("0.45")).to_integral_value())
-                activity.append(
+            lot[0], lot[1], left = lot[0] - taken, lot[1] - part, left - taken
+        lots[(account, security)] = [lot for lot in lots[(account, security)] if lot[0] > 0]
+        cash[account] += proceeds
+        record(account, day, "sell", "sell", ticker, -shares, price, proceeds,
+               f"Sold {_NAMES[ticker]}")  # fmt: skip
+
+    split_pending = [True]
+
+    def split_by(day: date) -> None:
+        """The split takes effect at the start of its day."""
+        if split_pending[0] and day >= _SPLIT[1]:
+            split_pending[0] = False
+            security = _SECURITY_ID[_SPLIT[0]]
+            for owner in held:
+                if security in held[owner]:
+                    held[owner][security] *= _SPLIT[2]
+                    for lot in lots.get((owner, security), []):
+                        lot[0] *= _SPLIT[2]
+
+    positions, balances = [], []
+    pending = list(events)
+    for on in record_days:
+        while pending and pending[0][0] <= on:
+            day, _, account, kind, ticker, figure = pending.pop(0)
+            split_by(day)
+            price = close(ticker, day) if ticker else None
+            if kind == "deposit":
+                cash[account] += figure
+                record(account, day, "cash", "deposit", None, None, None, figure, "Deposit")
+            elif kind == "contribution":
+                total = sum(worth(_shares(c, close(t, day)), close(t, day))
+                            for t, c in _MONTHLY.items())  # fmt: skip
+                cash[account] += total
+                record(account, day, "cash", "contribution", None, None, None, total,
+                       "Contribution")  # fmt: skip
+            elif kind == "monthly" or kind == "buy":
+                shares = _shares(figure, price) if kind == "monthly" else figure
+                cost = worth(shares, price)
+                buy(account, ticker, shares, cost)
+                cash[account] -= cost
+                record(account, day, "buy", "buy", ticker, shares, price, -cost,
+                       f"Bought {_NAMES[ticker]}")  # fmt: skip
+            elif kind == "sell":
+                sell(account, day, ticker, figure, price)
+            elif kind == "transfer":
+                # Moved in from another broker, which knew what they cost.
+                buy(account, ticker, figure, int(worth(figure, price) * Decimal("0.9")))
+                record(account, day, "transfer", "transfer", ticker, figure, price, 0,
+                       f"Transfer in - {_NAMES[ticker]}")  # fmt: skip
+            elif kind == "dividend":
+                security = _SECURITY_ID[ticker]
+                rate = Decimal("0.006") if ticker == "MPLF" else Decimal("0.0045")
+                paid = int(worth(held[account].get(security, Decimal(0)), price) * rate)
+                if not paid:
+                    continue
+                cash[account] += paid
+                record(account, day, "cash", "dividend", ticker, None, None, paid,
+                       f"Dividend - {_NAMES[ticker]}")  # fmt: skip
+        split_by(on)
+        for account in (INVESTMENT, BROKERAGE):
+            total = cash[account]
+            for security, quantity in sorted(held[account].items()):
+                if not quantity:
+                    continue
+                price = close(tickers[security], on)
+                value = worth(quantity, price)
+                total += value
+                positions.append(
                     {
-                        "account": INVESTMENT,
-                        "security": index + 1,
-                        "source_id": f"demo-dividend-{month + 1:02d}-{ticker}",
-                        "on_date": on.replace(day=min(18, on.day)).isoformat(),
-                        "kind": "cash",
-                        "subkind": "dividend",
-                        "quantity": None,
-                        "price": None,
-                        "amount_minor": paid,
-                        "fees_minor": None,
-                        "description": f"Dividend - {name}",
+                        "account": account,
+                        "security": security,
+                        "on_date": on.isoformat(),
+                        "quantity": format(quantity, "f"),
+                        "price": format(price, "f"),
+                        "price_on": on.isoformat(),
+                        "value_minor": value,
+                        "cost_basis_minor": sum(lot[1] for lot in lots[(account, security)]),
                     }
                 )
-        worth = 0
-        for index in range(len(_SECURITIES)):
-            value = int((quantities[index] * prices[index] * 100).to_integral_value())
-            worth += value
             positions.append(
                 {
-                    "account": INVESTMENT,
-                    "security": index + 1,
+                    "account": account,
+                    "security": _CASH_FUND,
                     "on_date": on.isoformat(),
-                    "quantity": format(quantities[index], "f"),
-                    "price": format(prices[index], "f"),
+                    "quantity": format(Decimal(cash[account]) / 100, "f"),
+                    "price": "1",
                     "price_on": on.isoformat(),
-                    "value_minor": value,
-                    "cost_basis_minor": costs[index],
+                    "value_minor": cash[account],
+                    "cost_basis_minor": cash[account],
                 }
             )
-        balances.append((INVESTMENT, on.isoformat(), worth, None, None))
-    return positions, activity, balances
+            balances.append((account, on.isoformat(), total, None, None))
+    price_rows = [
+        (ticker, day, format(close_, "f"), format(adjusted, "f"), format(factor, "f"))
+        for ticker, rows in prices.items()
+        for day, close_, adjusted, factor in rows
+    ]
+    return {"positions": positions, "activity": activity, "balances": balances,
+            "prices": price_rows}  # fmt: skip
+
+
+def _shares(cents: int, price: Decimal) -> Decimal:
+    """The shares a sum buys, to a thousandth."""
+    return (Decimal(cents) / 100 / price).quantize(Decimal("0.001"))
 
 
 def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
@@ -261,7 +471,11 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
         (CARD, "Rewards Card", "credit_card", "USD", CARD_ISSUER, "7702"),
         (INVESTMENT, "Retirement Account", "investment", "USD", BROKER, "0934"),
         (LOAN, "Home Loan", "loan", "USD", BANK, "5561"),
+        (BROKERAGE, "Brokerage Account", "investment", "USD", BROKER, "2217"),
     ]
+    # The investment accounts' types and subtypes, as Plaid would report them.
+    reported = {INVESTMENT: ("investment", "ira"), BROKERAGE: ("investment", "brokerage")}
+    accounts = [(*row, *reported.get(row[0], (None, None))) for row in accounts]
 
     # A balance for each account on the record day of each month. For the card and the
     # loan it is what is owed, as a positive figure (Calc 3).
@@ -286,19 +500,20 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
         ]
 
     # A second generator, so that the investments leave the spending above as it was.
-    positions, activity, invested = _investments(random.Random(seed + 7919))  # noqa: S311
+    invested = _investments(random.Random(seed + 7919))  # noqa: S311
     last = record_days[-1]
     paid = next(row for row in reversed(spending) if row[0] == CARD and row[4] == "card payment")
     return {
         "accounts": accounts,
         "transactions": transactions,
-        "balances": sorted(balances + invested, key=lambda row: (row[1], row[0])),
+        "balances": sorted(balances + invested["balances"], key=lambda row: (row[1], row[0])),
         "securities": [
             (number, f"demo-{ticker}", ticker, name, kind, "USD", cash_like)
-            for number, (ticker, name, kind, cash_like, _, _) in enumerate(_SECURITIES, start=1)
+            for number, (ticker, name, kind, cash_like, *_) in enumerate(_SECURITIES, start=1)
         ],
-        "positions": positions,
-        "investment_activity": activity,
+        "positions": invested["positions"],
+        "investment_activity": invested["activity"],
+        "prices": invested["prices"],
         "card_details": [
             (
                 CARD,
@@ -344,8 +559,8 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
     try:
         with profile.change() as connection:
             connection.executemany(
-                "INSERT INTO accounts (id, name, kind, currency, institution, mask)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO accounts (id, name, kind, currency, institution, mask,"
+                " reported_type, reported_subtype) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 rows["accounts"],
             )
             connection.executemany(
@@ -377,6 +592,11 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
                 " description) VALUES (:account, :security, :source_id, :on_date, :kind,"
                 " :subkind, :quantity, :price, :amount_minor, :fees_minor, 'USD', :description)",
                 rows["investment_activity"],
+            )
+            connection.executemany(
+                "INSERT INTO prices (symbol, on_date, close, adj_close, split_factor)"
+                " VALUES (?, ?, ?, ?, ?)",
+                rows["prices"],
             )
             connection.execute(
                 "INSERT INTO card_details VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

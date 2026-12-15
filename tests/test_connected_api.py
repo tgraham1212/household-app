@@ -21,6 +21,7 @@ NOW = "2027-01-10T15:00:00Z"
 REQUESTS = [
     ("get", "/api/accounts"),
     ("put", "/api/accounts/1/kind"),
+    ("put", "/api/accounts/1/investment-type"),
     ("get", "/api/accounts/1/transactions"),
     ("get", "/api/transactions"),
     ("get", "/api/holdings"),
@@ -71,7 +72,7 @@ def test_every_request_needs_an_open_profile(engine, store, double):
     make_profile(store, "home")
     client = enter(engine)
     for method, path in REQUESTS:
-        body = {"json": {"kind": "savings"}} if method == "put" else {}
+        body = {"json": {"kind": "savings", "type": "brokerage"}} if method == "put" else {}
         answer = getattr(client, method)(path, **body)
         assert answer.status_code == 423, f"{method} {path}"
         assert answer.json()["detail"] == "No profile is open. Sign in first."
@@ -124,6 +125,41 @@ def test_accounts_and_setting_a_kind(home):
     assert home.put("/api/accounts/999/kind", json={"kind": "savings"}).status_code == 404
     assert home.put(f"/api/accounts/{retirement}/kind", json={"kind": 5}).status_code == 400
     assert home.put(f"/api/accounts/{retirement}/kind", json={}).status_code == 400
+
+
+def test_setting_retirement_or_brokerage(home):
+    _refreshed(home)
+    accounts = {a["name"]: a for a in home.get("/api/accounts").json()["accounts"]}
+    taxable, checking = accounts["Brokerage"]["id"], accounts["Everyday Checking"]["id"]
+    assert (
+        accounts["Retirement"]["investment_type"],
+        accounts["Brokerage"]["investment_type"],
+    ) == ("retirement", "brokerage")
+    assert accounts["Everyday Checking"]["investment_type"] is None
+
+    path = f"/api/accounts/{taxable}/investment-type"
+    assert home.put(path, json={"type": "retirement"}).status_code == 204
+    changed = {a["id"]: a for a in home.get("/api/accounts").json()["accounts"]}[taxable]
+    assert (changed["investment_type"], changed["investment_type_set_by_owner"]) == (
+        "retirement",
+        True,
+    )
+    assert home.put(path, json={"type": None}).status_code == 204
+    changed = {a["id"]: a for a in home.get("/api/accounts").json()["accounts"]}[taxable]
+    assert (changed["investment_type"], changed["investment_type_set_by_owner"]) == (
+        "brokerage",
+        False,
+    )
+
+    refused = home.put(path, json={"type": "pension pot"})
+    assert refused.status_code == 400 and "not retirement or brokerage" in refused.json()["detail"]
+    refused = home.put(f"/api/accounts/{checking}/investment-type", json={"type": "retirement"})
+    assert refused.status_code == 400 and "Only an investment account" in refused.json()["detail"]
+    assert (
+        home.put("/api/accounts/999/investment-type", json={"type": "brokerage"}).status_code == 404
+    )
+    assert home.put(path, json={"type": 5}).status_code == 400
+    assert home.put(path, json={}).status_code == 400
 
 
 def test_an_account_without_a_balance(home, double):
