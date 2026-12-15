@@ -191,7 +191,7 @@ The entries are given invented names and answers and never call the engine.
 | `ui/src/screens/AccountKindsScreen.tsx` | Settings, Account kinds: each account's kind, and each investment account's type, Retirement or Brokerage, as reported or as the owner sets it. |
 | `ui/src/screens/AssumptionsScreen.tsx` | Settings, Assumptions: the tax rates for income and short-term gains, long-term gains and the state, each from 0 to 60 to 2 decimal places, with Save and Put back the defaults. A rate out of range is refused beside its field. |
 | `ui/src/screens/CategoriesScreen.tsx` | Settings, Categories: the groups in the owner's order, each with what it counts as, its categories, up and down buttons and Change (rename the group, rename a category, add one); a form to add a group; the vendor rules with their counts and Remove; the bank's labels seen in the last 12 months, in plain words, each with its category or To sort. A refused change shows the engine's words beside the form that sent it. |
-| `ui/src/screens/StatusScreen.tsx` | Settings, Status: the version, the open profile and the newest backup copy. |
+| `ui/src/screens/StatusScreen.tsx` | Settings, Status: the version, the open profile, the newest backup copy, and the requests sent to RentCast from this PC this month beside RentCast's 50 free and the app's stop at 10. |
 
 They share `ui/src/screens/attempt.tsx` (what to show when a password is refused, and the
 countdown until the next try is allowed) and `ui/src/screens/screens.module.css` (the

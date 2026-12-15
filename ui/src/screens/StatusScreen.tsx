@@ -1,5 +1,6 @@
-// Settings, Status: the app's version, the open profile and the newest backup
-// copy (requirement 9.8).
+// Settings, Status: the app's version, the open profile, the newest backup
+// copy (requirement 9.8), and the requests sent to RentCast from this PC this
+// month (requirement 13.7).
 
 import type { BackupStatus, Status } from "../api/client";
 import { Panel } from "../components/Panel";
@@ -27,6 +28,10 @@ export function StatusScreen({ status }: StatusScreenProps) {
         <dd>{status.profile}</dd>
         <dt>Backup</dt>
         <dd>{backupLine(status.backup)}</dd>
+        <dt>RentCast this month</dt>
+        <dd className="figures">
+          {status.rentcast.this_month} of {status.rentcast.free}, the app stops at {status.rentcast.stop_at}
+        </dd>
       </dl>
     </Panel>
   );
