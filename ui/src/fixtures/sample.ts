@@ -22,6 +22,13 @@ import type {
   Trade,
   TradeGroup,
   Trades,
+  Card,
+  Debts,
+  Loan,
+  NetWorth,
+  NetWorthMonth,
+  Properties,
+  Property,
   Connection,
   Connections,
   HoldingsAccount,
@@ -1361,3 +1368,221 @@ export function tradesView(choice: AccountChoice = "all", term: TermChoice = "an
 }
 
 export const tradesSample: Trades = tradesView();
+
+// -- assets and real estate (invented, like the demo profile's) -----------------
+
+/** The last day of a month, as YYYY-MM-DD. `month` counts from 1. */
+function monthEnd(year: number, month: number): string {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, "0")}-${last}`;
+}
+
+/** Net worth's parts at the 25 month ends of 2 years to TODAY, the first being the start. */
+function netWorthParts() {
+  return Array.from({ length: 25 }, (_, step) => {
+    const month = 11 + step; // December 2024 is the start
+    const on = step === 24 ? TODAY : monthEnd(2024 + Math.floor(month / 12), (month % 12) + 1);
+    const wobble = [0, 180000, -240000, 90000, 310000, -120000][step % 6];
+    return {
+      on,
+      bank: 2310000 + 41000 * step,
+      investments: 21800000 + 152000 * step + wobble,
+      home: 41020000 + 88000 * step,
+      cards: 146000 + (step % 3) * 21000,
+      loan: 19260000 - 61000 * step,
+    };
+  });
+}
+
+function netWorthView(): NetWorth {
+  const parts = netWorthParts();
+  const total = (part: (typeof parts)[number]) => part.bank + part.investments + part.home - part.cards - part.loan;
+  const months: NetWorthMonth[] = parts.slice(1).map((part, step) => {
+    const before = parts[step];
+    const change = total(part) - total(before);
+    const markets = part.investments - before.investments - 150000;
+    const homeValues = part.home - before.home;
+    return {
+      on: part.on,
+      change: usd(change),
+      saved: usd(change - markets - homeValues),
+      markets: usd(markets),
+      home_values: usd(homeValues),
+    };
+  });
+  const sum = (pick: (month: NetWorthMonth) => number) => months.reduce((all, month) => all + pick(month), 0);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  const columns = [0, 6, 12, 18, 24].map((at) => parts[at]);
+  const row = (label: string, kind: NetWorth["table"]["rows"][number]["kind"], pick: (part: typeof first) => number) => {
+    const values = columns.map(pick);
+    return { label, kind, values: values.map(usd), change: usd(values[values.length - 1] - values[0]) };
+  };
+  const change = total(last) - total(first);
+  return {
+    period: "2Y",
+    today: TODAY,
+    net_worth: usd(total(last)),
+    change: usd(change),
+    change_percent: Math.round((change * 1000) / total(first)) / 10,
+    saved: usd(sum((month) => month.saved.minor)),
+    markets: usd(sum((month) => month.markets.minor)),
+    home_values: usd(sum((month) => month.home_values.minor)),
+    start: { on: first.on, net_worth: usd(total(first)) },
+    month_ends: parts.slice(1).map((part) => ({ on: part.on, net_worth: usd(total(part)) })),
+    months,
+    table: {
+      on: columns.map((part) => part.on),
+      rows: [
+        row("Bank accounts", "bank", (part) => part.bank),
+        row("Investments", "investments", (part) => part.investments),
+        row("Home", "property", (part) => part.home),
+        row("Credit cards", "cards", (part) => -part.cards),
+        row("Home Mortgage", "loan", (part) => -part.loan),
+      ],
+    },
+    held: [],
+    zillow: true,
+  };
+}
+
+export const netWorthSample: NetWorth = netWorthView();
+
+/** The same 2 years, with a card whose earliest balance is held before 3 March 2025. */
+export const netWorthHeld: NetWorth = {
+  ...netWorthSample,
+  held: [{ name: "Rewards Card", kind: "account", worked_out_from: "2025-03-03" }],
+};
+
+/** A loan's principal and interest for each year to its last payment, in whole cents. */
+function payoffYears(owed: number, ratePercent: number, payment: number, firstYear: number, firstMonth: number) {
+  const r = ratePercent / 1200;
+  const years: Loan["years"] = [];
+  let balance = owed;
+  for (let step = 0; balance > 0; step += 1) {
+    const year = firstYear + Math.floor((firstMonth - 1 + step) / 12);
+    const interest = Math.round(balance * r);
+    const principal = Math.min(balance, payment - interest);
+    balance -= principal;
+    if (years.length === 0 || years[years.length - 1].year !== year) {
+      years.push({ year, principal: usd(0), interest: usd(0) });
+    }
+    const current = years[years.length - 1];
+    current.principal = usd(current.principal.minor + principal);
+    current.interest = usd(current.interest.minor + interest);
+  }
+  return years;
+}
+
+const mortgageYears = payoffYears(18641072, 6.125, 132718, 2027, 1);
+
+export const homeMortgage: Loan = {
+  id: 7,
+  name: "Home Mortgage",
+  property: "Home",
+  owed: usd(18641072),
+  rate: "6.125",
+  principal_and_interest: usd(132718),
+  escrow: usd(41260),
+  payment: usd(173978),
+  next_due_on: "2027-01-01",
+  paid_off: `${mortgageYears[mortgageYears.length - 1].year}-12`,
+  years: mortgageYears,
+};
+
+/** A loan its lender gave no details for: its figures read "–". */
+export const carLoan: Loan = {
+  id: 10,
+  name: "Car Loan",
+  property: null,
+  owed: usd(1284000),
+  rate: null,
+  principal_and_interest: null,
+  escrow: null,
+  payment: null,
+  next_due_on: null,
+  paid_off: null,
+  years: [],
+};
+
+const cards: Card[] = [
+  {
+    id: 4,
+    name: "Rewards Card",
+    owed: usd(128419),
+    statement: usd(96210),
+    minimum: usd(3500),
+    due_on: "2026-12-28",
+    rate: "24.49",
+  },
+  {
+    id: 11,
+    name: "Store Card",
+    owed: usd(18640),
+    statement: usd(18640),
+    minimum: usd(2500),
+    due_on: "2027-01-08",
+    rate: "26.99",
+  },
+];
+
+export const debtsSample: Debts = {
+  loans: [homeMortgage, carLoan],
+  cards,
+  cards_owed: usd(cards.reduce((all, card) => all + (card.owed?.minor ?? 0), 0)),
+};
+
+export const homeProperty: Property = {
+  id: 1,
+  name: "Home",
+  use: "primary",
+  street: "100 Demo Lane",
+  city: "Exampleton",
+  state: "ZZ",
+  zip: "00000",
+  value_source: "rentcast",
+  beds: 3,
+  baths: "2",
+  square_feet: 1850,
+  bought_in: "2018-05",
+  loan_account_id: 7,
+  own_value: null,
+  value: usd(43150000),
+  estimate: { on: "2026-12-01", value: usd(43150000), low: usd(40100000), high: usd(46200000) },
+  owed: usd(18641072),
+  equity: usd(43150000 - 18641072),
+  growth: { slowest: 4.4, typical: 4.7, fastest: 5.0 },
+  indexed: true,
+};
+
+export const cabinProperty: Property = {
+  id: 2,
+  name: "Cabin",
+  use: "second",
+  street: "8 Sample Pond Road",
+  city: "Exampleton",
+  state: "ZZ",
+  zip: "00000",
+  value_source: "own",
+  beds: 2,
+  baths: "1",
+  square_feet: 900,
+  bought_in: "2026-03",
+  loan_account_id: null,
+  own_value: usd(24500000),
+  value: usd(24500000),
+  estimate: { on: "2026-11-20", value: usd(23800000), low: usd(22100000), high: usd(25500000) },
+  owed: null,
+  equity: usd(24500000),
+  growth: { slowest: 4.4, typical: 4.7, fastest: 5.0 },
+  indexed: true,
+};
+
+export const propertiesSample: Properties = {
+  properties: [homeProperty, cabinProperty],
+  loans: [
+    { id: 10, name: "Car Loan" },
+    { id: 7, name: "Home Mortgage" },
+  ],
+  zillow: true,
+};

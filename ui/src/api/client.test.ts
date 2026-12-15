@@ -11,6 +11,9 @@ import {
   categoryChoices,
   connections,
   connectionsWaiting,
+  debtsSample,
+  netWorthSample,
+  propertiesSample,
   holdingOpened,
   holdings,
   holdingsView,
@@ -27,6 +30,12 @@ import {
 import {
   addCategory,
   addGroup,
+  addProperty,
+  changeProperty,
+  getDebts,
+  getNetWorth,
+  getProperties,
+  removeProperty,
   changeGroup,
   getByCategory,
   getHolding,
@@ -66,6 +75,7 @@ import {
   setNewPassword,
   signIn,
   takeOverConnections,
+  type PropertyFields,
 } from "./client";
 
 const STATUS = {
@@ -75,6 +85,7 @@ const STATUS = {
   locked: null,
   recovery_key_waiting: false,
   backup: { newest: "2026-12-13T10:15:00Z", missed: null },
+  rentcast: { this_month: 1, free: 50, stop_at: 10 },
 };
 
 interface Sent {
@@ -387,4 +398,61 @@ test("the investment requests go to the addresses of docs/local-api.md and give 
     { method: "PUT", path: "/api/settings/tax-rates", body: { income: "22", long_term: "20", state: "5" } },
     { method: "PUT", path: "/api/settings/tax-rates", body: { defaults: true } },
   ]);
+});
+
+test("the assets and real estate requests go to the addresses of docs/local-api.md and give back what the engine sent", async () => {
+  const fields: PropertyFields = {
+    name: "Home",
+    use: "primary",
+    street: "100 Demo Lane",
+    city: "Exampleton",
+    state: "ZZ",
+    zip: "00000",
+    value_source: "rentcast",
+    beds: 3,
+    baths: "2",
+    square_feet: 1850,
+    bought_in: "2018-05",
+    own_value_minor: null,
+    loan_account_id: 7,
+  };
+  answers.push(
+    { status: 200, body: netWorthSample },
+    { status: 200, body: { ...netWorthSample, period: "All" } },
+    { status: 200, body: debtsSample },
+    { status: 200, body: propertiesSample },
+    { status: 201, body: { id: 3 } },
+    { status: 204 },
+    { status: 204 },
+  );
+
+  expect(await getNetWorth()).toEqual(netWorthSample);
+  expect((await getNetWorth("All")).period).toBe("All");
+  expect(await getDebts()).toEqual(debtsSample);
+  expect(await getProperties()).toEqual(propertiesSample);
+  expect(await addProperty(fields)).toBe(3);
+  expect(await changeProperty(3, { ...fields, value_source: "own", own_value_minor: 45000000 })).toBeUndefined();
+  expect(await removeProperty(3)).toBeUndefined();
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/assets/net-worth?period=2Y", body: undefined },
+    { method: "GET", path: "/api/assets/net-worth?period=All", body: undefined },
+    { method: "GET", path: "/api/assets/debts", body: undefined },
+    { method: "GET", path: "/api/properties", body: undefined },
+    { method: "POST", path: "/api/properties", body: fields },
+    {
+      method: "PUT",
+      path: "/api/properties/3",
+      body: { ...fields, value_source: "own", own_value_minor: 45000000 },
+    },
+    { method: "DELETE", path: "/api/properties/3", body: undefined },
+  ]);
+});
+
+test("a refused property carries the engine's own words", async () => {
+  answers.push({ status: 400, body: { detail: "A ZIP code is 5 digits." } });
+
+  const refusal = await getProperties().catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({ code: 400, message: "A ZIP code is 5 digits." });
 });

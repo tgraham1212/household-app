@@ -65,6 +65,7 @@ const SIGNED_OUT: Status = {
   locked: null,
   recovery_key_waiting: false,
   backup: null,
+  rentcast: { this_month: 0, free: 50, stop_at: 10 },
 };
 const MADE = { newest: "2026-12-13T10:15:00Z", missed: null };
 const OPEN: Status = { ...SIGNED_OUT, profile: "home", backup: MADE };

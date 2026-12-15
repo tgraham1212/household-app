@@ -14,6 +14,15 @@ export interface BackupStatus {
   missed: string | null;
 }
 
+/** Requests sent to RentCast from this PC this month (requirement 13.7). */
+export interface RentCastCount {
+  this_month: number;
+  /** RentCast's free requests a month. */
+  free: number;
+  /** The app sends no more than this many a month. */
+  stop_at: number;
+}
+
 export interface Status {
   app: string;
   version: string;
@@ -24,6 +33,7 @@ export interface Status {
   /** A new profile's recovery key is waiting to be confirmed as saved. */
   recovery_key_waiting: boolean;
   backup: BackupStatus | null;
+  rentcast: RentCastCount;
 }
 
 export interface ProfileList {
@@ -537,6 +547,159 @@ export function getTaxRates(): Promise<TaxRates> {
 /** Keep new tax rates, or with "defaults" put back 22, 15 and 5. */
 export function setTaxRates(rates: NewTaxRates | "defaults"): Promise<TaxRates> {
   return send<TaxRates>("PUT", "settings/tax-rates", rates === "defaults" ? { defaults: true } : rates);
+}
+
+// -- assets and real estate ---------------------------------------------------
+
+export type NetWorthPeriod = "1Y" | "2Y" | "All";
+
+/** A row of the net worth table: what it adds at each column's month end, signed. */
+export interface NetWorthRow {
+  label: string;
+  kind: "bank" | "investments" | "property" | "cards" | "loan";
+  values: (Amount | null)[];
+  change: Amount | null;
+}
+
+/** A part of net worth held at its earliest figure on some days of the period (13.28). */
+export interface HeldPart {
+  name: string;
+  kind: "account" | "loan" | "investment" | "property";
+  /** The first day whose figure is worked out; null when none is. */
+  worked_out_from: string | null;
+}
+
+export interface NetWorthMonth {
+  /** The month end, or today for the month to date. */
+  on: string;
+  change: Amount;
+  saved: Amount;
+  markets: Amount;
+  home_values: Amount;
+}
+
+export interface NetWorth {
+  period: NetWorthPeriod;
+  today: string;
+  net_worth: Amount;
+  change: Amount;
+  change_percent: number | null;
+  saved: Amount;
+  markets: Amount;
+  home_values: Amount;
+  /** The month end before the first month shown. */
+  start: { on: string; net_worth: Amount };
+  /** Each month end of the period, the last being today. */
+  month_ends: { on: string; net_worth: Amount }[];
+  months: NetWorthMonth[];
+  /** Up to 5 month ends, the first and the last included. */
+  table: { on: string[]; rows: NetWorthRow[] };
+  held: HeldPart[];
+  /** A value moved by Zillow's index is shown, so Zillow is named. */
+  zillow: boolean;
+}
+
+export function getNetWorth(period: NetWorthPeriod = "2Y"): Promise<NetWorth> {
+  return request<NetWorth>(`assets/net-worth?period=${period}`);
+}
+
+export interface Loan {
+  id: number;
+  name: string;
+  /** The property the loan is linked to. */
+  property: string | null;
+  owed: Amount | null;
+  /** Percent a year, as exact decimal text. */
+  rate: string | null;
+  principal_and_interest: Amount | null;
+  escrow: Amount | null;
+  payment: Amount | null;
+  next_due_on: string | null;
+  /** The month it is paid off, YYYY-MM. */
+  paid_off: string | null;
+  years: { year: number; principal: Amount; interest: Amount }[];
+}
+
+export interface Card {
+  id: number;
+  name: string;
+  owed: Amount | null;
+  statement: Amount | null;
+  minimum: Amount | null;
+  due_on: string | null;
+  /** Percent a year, as exact decimal text. */
+  rate: string | null;
+}
+
+export interface Debts {
+  /** The loan linked to the primary residence first, then by amount owed. */
+  loans: Loan[];
+  cards: Card[];
+  cards_owed: Amount;
+}
+
+export function getDebts(): Promise<Debts> {
+  return request<Debts>("assets/debts");
+}
+
+export type PropertyUse = "primary" | "second";
+export type ValueSource = "rentcast" | "own";
+
+/** What the owner enters for a property (requirement 13.1). */
+export interface PropertyFields {
+  name: string;
+  use: PropertyUse;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  value_source: ValueSource;
+  beds: number | null;
+  /** Exact text, such as "2.5". */
+  baths: string | null;
+  square_feet: number | null;
+  /** YYYY-MM. */
+  bought_in: string | null;
+  own_value_minor: number | null;
+  loan_account_id: number | null;
+}
+
+export interface Property extends Omit<PropertyFields, "own_value_minor"> {
+  id: number;
+  own_value: Amount | null;
+  value: Amount | null;
+  estimate: { on: string; value: Amount; low: Amount | null; high: Amount | null } | null;
+  owed: Amount | null;
+  equity: Amount | null;
+  /** The ZIP code's 10-year stretches in percent a year: slowest, typical and fastest. */
+  growth: { slowest: number; typical: number; fastest: number } | null;
+  /** Zillow's index is held for its ZIP code. */
+  indexed: boolean;
+}
+
+export interface Properties {
+  properties: Property[];
+  /** The loan accounts a property can be linked to. */
+  loans: { id: number; name: string }[];
+  zillow: boolean;
+}
+
+export function getProperties(): Promise<Properties> {
+  return request<Properties>("properties");
+}
+
+export function addProperty(fields: PropertyFields): Promise<number> {
+  return send<{ id: number }>("POST", "properties", fields).then((body) => body.id);
+}
+
+/** Replace what the owner entered for a property; its estimates are kept. */
+export function changeProperty(propertyId: number, fields: PropertyFields): Promise<void> {
+  return send<void>("PUT", `properties/${propertyId}`, fields);
+}
+
+/** Remove a property and its estimates; the loan account is untouched. */
+export function removeProperty(propertyId: number): Promise<void> {
+  return send<void>("DELETE", `properties/${propertyId}`);
 }
 
 // -- connections --------------------------------------------------------------
