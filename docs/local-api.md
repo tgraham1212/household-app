@@ -124,6 +124,9 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/categories/vendor-rules/{rule_id}` | yes | Removes a vendor rule. |
 | PUT | `/api/categories/bank-labels/{label}` | yes | Matches a bank label to a category, or with null sends it to "To sort". |
 | PUT | `/api/recurring/vendors` | yes | Marks a vendor Recurring or One-time, or with null forgets the mark. |
+| POST | `/api/properties` | yes | Adds a property: a name, a use (`primary` or `second`), the street, city, 2-letter state and 5-digit ZIP code, optional beds, baths, square feet and month bought (`YYYY-MM`), a value source (`rentcast` or `own`, with `own_value_minor` for the latter), and a loan account or null. Answers its id. |
+| PUT | `/api/properties/{property_id}` | yes | Replaces a property's record with the same fields. Its estimates are kept. |
+| DELETE | `/api/properties/{property_id}` | yes | Removes a property and its estimates. A linked loan account is not changed. |
 | GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
 | GET | `/api/investments/holdings` | no | Holdings: every holding of `?accounts=all`, `retirement` or `brokerage`, rolled up `?by=holding` or grouped `?by=account`, with the value, what was paid, the gain, today's change and the largest holding (`docs/investments.md`). |
 | GET | `/api/investments/holdings/{security_id}` | no | One holding opened, for the same `?accounts=`: the average paid, the gain by term, 24 months of closes with each buy, and its lots by account. |
@@ -142,7 +145,7 @@ logs warnings only, and never the body of a request.
 engine's own description of itself. It fails if a request is added without being listed
 here, if the "Changes data" column is wrong, or if a request that changes data touches
 anything other than the owner's local records: profiles, accounts, connections and the
-data read through them, categories and settings (requirement 5.3). No request reaches a
+data read through them, categories, settings and properties (requirement 5.3). No request reaches a
 financial account. See `docs/read-only.md`.
 
 The four `/api/connections` requests that change data are the only ones that make the engine

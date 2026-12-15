@@ -23,6 +23,7 @@ LOCAL_RECORD_PATHS = (
     "/api/categories",
     "/api/recurring",
     "/api/settings",
+    "/api/properties",
 )
 KEY_FORM = re.compile(r"([A-Z2-7]{4}-){7}[A-Z2-7]{4}")
 

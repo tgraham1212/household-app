@@ -27,7 +27,7 @@
 
 ## 5. Properties
 
-- [ ] 5.1 Write `engine/household/real_estate/` (add, change and remove a property with the checks of design Decision 8, its estimates removed with it, the loan accounts that can be linked) and the local-record requests `POST /api/properties`, `PUT /api/properties/{id}` and `DELETE /api/properties/{id}`; add `tests/test_real_estate_api.py` (each request, each refusal, and a removed property's loan account unchanged) and the requests' lines in `docs/local-api.md`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
+- [x] 5.1 Write `engine/household/real_estate/` (add, change and remove a property with the checks of design Decision 8, its estimates removed with it, the loan accounts that can be linked) and the local-record requests `POST /api/properties`, `PUT /api/properties/{id}` and `DELETE /api/properties/{id}`; add `tests/test_real_estate_api.py` (each request, each refusal, and a removed property's loan account unchanged) and the requests' lines in `docs/local-api.md`; verify the tests, `tests/test_app_shell.py::test_changing_routes_are_local_only` and `tests/test_feature_docs.py` pass
 
 ## 6. Home values in the refresh
 

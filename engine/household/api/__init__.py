@@ -37,6 +37,8 @@ from household.investments.views import InvestmentProblem
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
+from household.real_estate import records as real_estate
+from household.real_estate.records import RealEstateProblem
 
 _PROFILE_REFUSALS = {"invalid": 400, "exists": 409, "missing": 404}
 _PROTECTION_REFUSALS = {
@@ -66,6 +68,7 @@ _CONNECTION_REFUSALS = {
 }
 _CASH_FLOW_REFUSALS = {"invalid": 400, "missing": 404, "exists": 409}
 _INVESTMENT_REFUSALS = {"invalid": 400, "missing": 404}
+_REAL_ESTATE_REFUSALS = {"invalid": 400, "missing": 404}
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
 NOT_UNDERSTOOD = "The request was not understood."
@@ -147,6 +150,23 @@ class GroupChange(BaseModel):
     name: StrictStr | None = None
     counts_as: StrictStr | None = None
     position: StrictInt | None = None
+
+
+class PropertyRecord(BaseModel):
+    # Requirement 13.1; the engine checks each field (design Decision 8).
+    name: StrictStr
+    use: StrictStr  # primary or second
+    street: StrictStr
+    city: StrictStr
+    state: StrictStr
+    zip: StrictStr
+    value_source: StrictStr  # rentcast or own
+    beds: StrictInt | None = None
+    baths: StrictStr | None = None
+    square_feet: StrictInt | None = None
+    bought_in: StrictStr | None = None  # YYYY-MM
+    own_value_minor: StrictInt | None = None
+    loan_account_id: StrictInt | None = None
 
 
 class NewCategory(BaseModel):
@@ -264,6 +284,10 @@ def create_app(
     @app.exception_handler(InvestmentProblem)
     async def investment_refused(request: Request, error: InvestmentProblem) -> JSONResponse:
         return refusal(_INVESTMENT_REFUSALS.get(error.kind, 500), str(error))
+
+    @app.exception_handler(RealEstateProblem)
+    async def real_estate_refused(request: Request, error: RealEstateProblem) -> JSONResponse:
+        return refusal(_REAL_ESTATE_REFUSALS.get(error.kind, 500), str(error))
 
     @app.exception_handler(clipboard.ClipboardError)
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
@@ -491,6 +515,22 @@ def create_app(
         profile = sign_in.opened()
         decision = body.decision.replace("-", "_") if body.decision else None
         records.mark_vendor(profile, body.vendor, decision, day_for(profile))
+
+    # -- real estate --------------------------------------------------------------
+
+    @app.post("/api/properties", status_code=201)
+    def add_property(body: PropertyRecord) -> dict:
+        fields = real_estate.PropertyFields(**body.model_dump())
+        return {"id": real_estate.add_property(sign_in.opened(), fields)}
+
+    @app.put("/api/properties/{property_id}", status_code=204)
+    def change_property(property_id: int, body: PropertyRecord) -> None:
+        fields = real_estate.PropertyFields(**body.model_dump())
+        real_estate.change_property(sign_in.opened(), property_id, fields)
+
+    @app.delete("/api/properties/{property_id}", status_code=204)
+    def remove_property(property_id: int) -> None:
+        real_estate.remove_property(sign_in.opened(), property_id)
 
     # -- connections --------------------------------------------------------------
 
