@@ -16,6 +16,7 @@ import {
   getByCategory,
   getCalendar,
   getCategories,
+  getDebts,
   getHolding,
   getIncome,
   getInvestmentHoldings,
@@ -50,6 +51,7 @@ import {
   type CalendarMonth,
   type Categories,
   type Connections,
+  type Debts,
   type Holding,
   type Holdings,
   type HoldingsBy,
@@ -83,6 +85,7 @@ import { AssumptionsScreen } from "./screens/AssumptionsScreen";
 import { ByCategoryChoice, ByCategoryScreen, type ByCategoryPick } from "./screens/ByCategoryScreen";
 import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
+import { DebtsScreen } from "./screens/DebtsScreen";
 import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
 import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
@@ -233,6 +236,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     [netWorthPeriod, asked],
     failed,
   );
+  const debts = useEngine<Debts>(shown === "assets/debts" ? getDebts : null, [asked], failed);
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
@@ -332,6 +336,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     );
   } else if (shown === "assets/net-worth" && netWorth) {
     view = <NetWorthScreen netWorth={netWorth} />;
+  } else if (shown === "assets/debts" && debts) {
+    view = <DebtsScreen debts={debts} />;
   } else if (shown === "overview/overview" && overview) {
     view = (
       <OverviewScreen
