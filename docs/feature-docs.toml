@@ -207,6 +207,7 @@ code = [
 code = [
     "engine/household/sources/rentcast.py",
     "engine/household/sources/zillow.py",
+    "tools/set_rentcast_key.py",
 ]
 
 [docs."investments.md"]

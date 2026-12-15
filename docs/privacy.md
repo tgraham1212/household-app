@@ -9,7 +9,7 @@ so one mistake is not enough.
   (secrets), `engine/household/allowed_hosts.py` (outside connections),
   `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
   `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`, `tools/set_tiingo_key.py`
-  (adding the Tiingo key)
+  (adding the Tiingo key), `tools/set_rentcast_key.py` (adding the RentCast key)
 - **Runs:** before every commit and push on your PC, and on GitHub for every push and pull
   request (`.github/workflows/ci.yml`)
 - **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`
@@ -43,7 +43,7 @@ so one mistake is not enough.
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | The app's keys at Plaid (`plaid-client-id`, `plaid-secret`), a random label Plaid requires (`plaid-user-id`), the list of logins held on this PC (`plaid-items`) and one access token per login (`plaid-access:<login id>`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/connected-accounts.md`. |
 | The app's key at Tiingo (`tiingo-key`), which you add with `uv run python -m tools.set_tiingo_key` | Windows Credential Manager, under the name `HouseholdApp`. The tool asks for the key without showing it and writes it nowhere else. See `docs/investments.md`. |
-| The app's key at RentCast (`rentcast-key`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/assets.md`. |
+| The app's key at RentCast (`rentcast-key`), which you add with `uv run python -m tools.set_rentcast_key` | Windows Credential Manager, under the name `HouseholdApp`. The tool asks for the key without showing it and writes it nowhere else. See `docs/assets.md`. |
 | For each profile made or opened with its password on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
 | The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
