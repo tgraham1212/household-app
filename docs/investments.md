@@ -79,14 +79,16 @@ dates it. So Tiingo fills only the days no one priced.
     such day to the last. If you refresh every trading day, your broker's prices cover each
     day and nothing is asked. A fund sold and priced to its last day is not asked for again.
   - A symbol is asked for at most once a day. One Tiingo did not know waits 7 days before it
-    is asked again.
+    is asked again, and so does one whose missing days Tiingo had no prices for, such as a
+    fund whose symbol changed.
 - **How many.** At most 45 requests in any hour, as Tiingo's free tier allows 50. The app
   counts them across refreshes while it runs, so a second refresh within the hour cannot
   reach Tiingo's limit. Symbols never read go first, then `SPY`, then the symbols with the
   oldest missing day. When some are left, the result says after what time a refresh reads
   them.
 - **Which price a day uses.** The newest price dated on or before the day, Tiingo's or your
-  broker's; when both price the same day, Tiingo's close (Calc 10).
+  broker's; when both price the same day, Tiingo's close (Calc 10). A bond held before your
+  broker's first price for it takes that first price.
 - **What is kept.** One record per symbol per trading day, in the `prices` table, with the
   figures exactly as Tiingo gives them; a day read again keeps the later figures. The
   `price_reads` table holds the day each symbol was last asked for and how that went.

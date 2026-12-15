@@ -3,7 +3,8 @@
 A day's price is the newest price dated on or before that day: the market
 close (Tiingo, or the demo's invented prices) or the broker's own price, from a
 refresh's positions or from a trade. When both are dated the same day, the
-market close is used. Prices are exact decimals, never floating point.
+market close is used. A bond with no price on or before a day takes the broker's
+first price for it. Prices are exact decimals, never floating point.
 """
 
 from __future__ import annotations
@@ -49,13 +50,15 @@ class PriceBook:
 
     - `closes` and `adjusted`: market prices by symbol (Tiingo, or the demo's invented ones);
     - `splits`: by symbol, the days a split took effect and its factor;
-    - `broker`: by security id, the broker's own prices from positions and trades.
+    - `broker`: by security id, the broker's own prices from positions and trades;
+    - `bonds`: the ids of securities of the kind `fixed income`.
     """
 
     closes: dict[str, Series] = field(default_factory=dict)
     adjusted: dict[str, Series] = field(default_factory=dict)
     splits: dict[str, dict[str, Decimal]] = field(default_factory=dict)
     broker: dict[int, Series] = field(default_factory=dict)
+    bonds: set[int] = field(default_factory=set)
 
     def close(self, security_id: int, symbol: str | None, day: str) -> Decimal | None:
         """The newest price on or before a day, the market's on a tie (12.10)."""
@@ -64,7 +67,11 @@ class PriceBook:
         broker = series.dated_on_or_before(day) if series else None
         if market is not None and (broker is None or market[0] >= broker[0]):
             return market[1]
-        return broker[1] if broker is not None else None
+        if broker is not None:
+            return broker[1]
+        if security_id in self.bonds and series and series.values:
+            return series.values[0]  # a bond's price changes little (12.10)
+        return None
 
     def market_close(self, symbol: str, day: str) -> Decimal | None:
         series = self.closes.get(symbol)
@@ -99,9 +106,14 @@ def load(connection) -> PriceBook:
         " WHERE security_id IS NOT NULL AND price IS NOT NULL AND CAST(price AS REAL) > 0"
     ):
         broker.setdefault(security_id, {})[on] = Decimal(price)
+    bonds = {
+        row[0]
+        for row in connection.execute("SELECT id FROM securities WHERE kind = 'fixed income'")
+    }
     return PriceBook(
         closes={symbol: Series.of(days) for symbol, days in closes.items()},
         adjusted={symbol: Series.of(days) for symbol, days in adjusted.items()},
         splits=splits,
         broker={security: Series.of(days) for security, days in broker.items()},
+        bonds=bonds,
     )

@@ -38,7 +38,8 @@ MOST_REQUESTS = 45
 HOUR = timedelta(hours=1)
 # How far back prices are read for a symbol never read before (12.1).
 FIRST_DAYS = 730
-# How long a symbol that Tiingo gave nothing for waits before it is asked again (12.43).
+# How long a symbol that Tiingo gave nothing for, or no prices for its missing days, waits
+# before it is asked again (12.43).
 WAIT_DAYS = 7
 # Kinds of security that Tiingo's daily prices do not cover: valued at the broker's price.
 UNPRICED_KINDS = {"derivative", "cryptocurrency", "fixed income", "loan"}
@@ -290,6 +291,17 @@ def read(
             return (today - date.fromisoformat(last_on)).days >= WAIT_DAYS
         return True
 
+    def _no_prices_lately(symbol: str, first_missing: str) -> bool:
+        """Asked for within WAIT_DAYS, after the first missing day, and Tiingo's answer
+        brought no price for it: Tiingo has stopped pricing it (12.43)."""
+        last_on, outcome = known.asked.get(symbol, (None, None))
+        return (
+            last_on is not None
+            and outcome == "read"
+            and first_missing < last_on
+            and (today - date.fromisoformat(last_on)).days < WAIT_DAYS
+        )
+
     # Symbols never read come first, then SPY (12.5).
     first: list[_Ask] = [
         _Ask(symbol, today - timedelta(days=FIRST_DAYS), today)
@@ -310,7 +322,7 @@ def read(
             if symbol == BENCHMARK or symbol not in known.last_market or not due(symbol):
                 continue
             missing = missing_days(symbol, known, trading)
-            if missing:
+            if missing and not _no_prices_lately(symbol, missing[0]):
                 found.append((missing[0], symbol, missing[-1]))
         return [
             _Ask(symbol, date.fromisoformat(start), date.fromisoformat(end))

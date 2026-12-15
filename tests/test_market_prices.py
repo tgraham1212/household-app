@@ -314,22 +314,34 @@ def test_symbols_are_not_asked_again_soon(store, home, double, tiingo):
     ira = login.accounts[0]["account_id"]
     login.securities.append(_security("k1-sec-scv", "NFSCV", "Example Small Value", "etf"))
     login.holdings.append(_holding(ira, "k1-sec-scv", 10, 30.0))
+    login.securities.append(_security("k1-sec-stp", "EXSTP", "Example Renamed Fund", "etf"))
+    login.holdings.append(_holding(ira, "k1-sec-stp", 5, 20.0))
     connected(home, double, login)
-    _known(tiingo, "EXBND", "EXIDX", "SPY")
+    _known(tiingo, "EXBND", "EXIDX", "EXSTP", "SPY")
+    tiingo.ends["EXSTP"] = "2026-06-30"  # Tiingo stopped pricing it
 
     # A second refresh on the same day asks Tiingo for nothing.
     first = refresh(home, store, DAY, NOW)
-    assert first["prices"] == "Market prices: 3 symbols read, 1 not known to Tiingo (NFSCV)."
+    assert first["prices"] == "Market prices: 4 symbols read, 1 not known to Tiingo (NFSCV)."
     tiingo.requests.clear()
     again = refresh(home, store, DAY, "2027-01-10T19:30:00Z")
     assert tiingo.requests == []
     assert again["prices"] == "Market prices: 0 symbols read."
 
-    # A symbol Tiingo did not know on 2027-01-10 waits until 2027-01-17.
+    # A symbol Tiingo did not know on 2027-01-10, and one whose missing days Tiingo had no
+    # prices for, wait until 2027-01-17. A close not yet published when asked for on
+    # 2027-01-11 is asked for again the next day.
+    tiingo.ends["EXIDX"] = "2027-01-08"
     for number in range(1, 7):
         day = DAY + timedelta(days=number)
-        assert "NFSCV" not in _asked_on(home, store, tiingo, day), day
-    assert "NFSCV" in _asked_on(home, store, tiingo, date(2027, 1, 17))
+        asked = _asked_on(home, store, tiingo, day)
+        assert "NFSCV" not in asked and "EXSTP" not in asked, day
+        if number == 1:
+            assert tiingo.ranges_asked()["EXIDX"] == ("2027-01-11", "2027-01-11")
+            del tiingo.ends["EXIDX"]
+        if number == 2:
+            assert tiingo.ranges_asked()["EXIDX"] == ("2027-01-11", "2027-01-12")
+    assert {"NFSCV", "EXSTP"} <= set(_asked_on(home, store, tiingo, date(2027, 1, 17)))
 
 
 # -- requirement 12.5 -----------------------------------------------------------

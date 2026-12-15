@@ -67,7 +67,7 @@ A refresh SHALL ask Tiingo for a symbol already read only when a trading day in 
 - **THEN** `NFBND` is not asked for
 
 ### Requirement: 12.43 A symbol is not asked for again too soon
-A refresh SHALL ask Tiingo for a symbol at most once a day, for `SPY` only for the days after its last price, and for a symbol Tiingo did not know not again until 7 days later.
+A refresh SHALL ask Tiingo for a symbol at most once a day, for `SPY` only for the days after its last price, and for a symbol Tiingo did not know, or whose missing days it had no prices for, not again until 7 days later.
 
 **Rationale:** Tiingo's free tier allows 50 requests an hour.
 **Traces to:** 12, 12.4
@@ -80,6 +80,14 @@ A refresh SHALL ask Tiingo for a symbol at most once a day, for `SPY` only for t
 #### Scenario: A symbol Tiingo did not know
 - **WHEN** Tiingo answered `NFSCV` with "not found" on 2026-12-10
 - **THEN** refreshes from 2026-12-11 to 2026-12-16 do not ask for `NFSCV`, and a refresh on 2026-12-17 asks for it again
+
+#### Scenario: Missing days Tiingo has no prices for
+- **WHEN** an ETF was held to 2026-11-05, Tiingo's prices for it end on 2025-04-30, and Tiingo's answer on 2026-12-10 for the days from 2025-05-01 held no prices
+- **THEN** refreshes from 2026-12-11 to 2026-12-16 do not ask for it, and a refresh on 2026-12-17 asks for it again
+
+#### Scenario: A close not yet published
+- **WHEN** a refresh on the evening of 2026-12-14 asks for a fund's close of 2026-12-14 before Tiingo has it
+- **THEN** a refresh on 2026-12-15 asks for it again
 
 ### Requirement: 12.5 At most 45 requests to Tiingo in any hour
 The app SHALL send at most 45 requests to Tiingo in any 60 minutes, counted across refreshes (symbols never read first, then `SPY`, then the oldest missing day), and say after what time a refresh reads any symbols left.

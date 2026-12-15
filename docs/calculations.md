@@ -409,6 +409,8 @@ in `engine/household/sources/tiingo.py`
 - `price(security, day)` = the newest price dated on or before `day`, from either source:
   the market close, or the broker's price from a refresh's positions or from a trade. When
   both are dated the same day, the market close.
+- A bond (a security of the kind `fixed income`) with no price on or before `day` takes
+  the broker's first price for it. No other holding does: with no price, it has no value.
 - `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
   S&P 500, Calc 12).
 
@@ -423,7 +425,9 @@ retirement plan, is priced by the broker: at 41.2537 on the last refresh before 
 100 shares are worth 4,125.37 that day. When the last close held is 189.98 on 10 December
 and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1,912.00 on
 11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
-1,900.50.
+1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
+held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
+at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025.
 
 The close is the price paid on the day, not adjusted for later splits or dividends. That is
 the right price for a past day's holding, because the quantity held is the quantity on that

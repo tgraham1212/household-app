@@ -32,6 +32,7 @@ class TiingoDouble:
         self.offline = False
         self.refuse_key = False
         self.limit_after: int | None = None  # answer 429 once this many have been answered
+        self.ends: dict[str, str] = {}  # by symbol, the last day Tiingo has a price for
 
     # -- setting the scene ------------------------------------------------------
 
@@ -88,7 +89,7 @@ class TiingoDouble:
         last = date.fromisoformat(query["endDate"][0])
         answer = []
         while on <= last:
-            if on.weekday() < 5:
+            if on.weekday() < 5 and on.isoformat() <= self.ends.get(symbol, "9999"):
                 close, adjusted, split = self.price(symbol, on)
                 answer.append(
                     {

@@ -96,7 +96,7 @@ SECURITIES = {
 }
 
 
-def _book(closes=None, adjusted=None, splits=None, broker=None) -> PriceBook:
+def _book(closes=None, adjusted=None, splits=None, broker=None, bonds=()) -> PriceBook:
     def series(by_symbol):
         return {
             key: Series.of({on: Decimal(price) for on, price in days.items()})
@@ -111,6 +111,7 @@ def _book(closes=None, adjusted=None, splits=None, broker=None) -> PriceBook:
             for symbol, days in (splits or {}).items()
         },
         broker=series(broker),
+        bonds=set(bonds),
     )
 
 
@@ -202,6 +203,15 @@ def test_value_on_a_day():
     book = _book(closes={"AAPL": {"2026-12-11": "190.05"}}, broker={AAPL: {"2026-12-11": "190.10"}})
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-11") == 190050
+
+    # A bond priced only later takes the broker's first price on the days before it.
+    book = _book(broker={NFBND: {"2026-03-16": "98.40"}}, bonds={NFBND})
+    history = hh.rebuild(_rows({"2026-12-13": {NFBND: 20}}), book, "2025-06-01", "2026-12-13")
+    assert history.value_on("2025-06-02") == 196800
+    # A fund that is not a bond, with no price before a day, has no value on that day.
+    book = _book(broker={FUND: {"2026-03-16": "98.40"}})
+    history = hh.rebuild(_rows({"2026-12-13": {FUND: 20}}), book, "2025-06-01", "2026-12-13")
+    assert history.value_on("2025-06-02") is None
 
 
 # -- requirement 12.11 ------------------------------------------------------------

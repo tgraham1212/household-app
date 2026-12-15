@@ -37,9 +37,9 @@ The app SHALL take an account's quantity of a security on a past day from the ne
 - **THEN** it held 40 `NFBND` on 2025-10-01 and 0 from 2025-10-02
 
 ### Requirement: 12.10 A day's value uses the newest price
-The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, rounded half to even to the nearest cent.
+The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, and a bond with no earlier price at the broker's first price, rounded half to even to the nearest cent.
 
-**Rationale:** The broker's price can be newer than the last close held.
+**Rationale:** The broker's price can be newer than the last close held. Bond prices change little.
 **Traces to:** 12, 12.7, 4
 **Verified by:** Test: `tests/test_investment_returns.py::test_value_on_a_day`
 
@@ -58,6 +58,10 @@ The app SHALL value a holding on a day at its quantity times the newest price da
 #### Scenario: Both price the same day
 - **WHEN** an account holds 10 `AAPL`, the market close for 2026-12-11 is 190.05 and the broker priced it at 190.10 for 2026-12-11
 - **THEN** the holding is worth 1,900.50 USD on 2026-12-11
+
+#### Scenario: A bond priced only later
+- **WHEN** an account has held 20 of the bond fund `NFBND` since before 2025-06-02, and the broker's first price for it is 98.40 on 2026-03-16
+- **THEN** the holding is worth 1,968.00 USD on 2025-06-02, while a fund that is not a bond, with no price before a day, has no value on that day
 
 ### Requirement: 12.11 Cash in an account is worked back from its activity
 The app SHALL take an account's cash on a past day as its cash-like holdings on the nearest later day with recorded positions, less the cash effect of each activity after the past day, up to and including that later day.
