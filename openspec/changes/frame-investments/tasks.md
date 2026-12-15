@@ -70,8 +70,8 @@
 ## 12. Integration
 
 - [x] 12.1 Extend `tests/test_window_e2e.py` so a real start and sign-in to the demo profile opens Investments › Holdings, Performance and Trades, and assert the start made no outside connection; verify `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1` passes with none skipped
-- [ ] 12.2 After section 11, run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
-- [ ] 12.3 Confirm the change's boundaries. Verify each by its output:
+- [x] 12.2 After section 11, run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
+- [x] 12.3 Confirm the change's boundaries. Verify each by its output:
   - no file in the change holds a real account name, symbol, amount or quantity from the owner's profile;
   - the test run sent 0 requests to Plaid or Tiingo;
   - the owner's Plaid entries in Credential Manager are as they were;
