@@ -13,7 +13,7 @@ def test_source_interface_is_fetch_only():
     definitions = (DataSource, PriceSource, HomeValueSource, IndexSource)
     assert all(definition in classes for definition in definitions)
     names = {cls.__name__ for cls in classes}
-    assert {"PlaidSource", "TiingoSource", "RentCastSource"} <= names, (
+    assert {"PlaidSource", "TiingoSource", "RentCastSource", "ZillowSource"} <= names, (
         "the sources built on them are found"
     )
     for cls in classes:

@@ -7,10 +7,11 @@ from RentCast, an estimate for your own address, moved through the past by Zillo
 typical home values in your area. Nothing here can change anything at a bank or lender
 (`docs/read-only.md`).
 
-- **Code:** `engine/household/sources/rentcast.py` (reading an estimate from RentCast)
+- **Code:** `engine/household/sources/rentcast.py` (reading an estimate from RentCast),
+  `engine/household/sources/zillow.py` (reading Zillow's home value index)
 - **Runs:** home values are read during a refresh you start; every other figure is worked
   out each time a view is opened, on what the profile holds then
-- **Tests:** `tests/test_real_estate.py`, `tests/test_privacy.py`, `tests/test_read_only.py`
+- **Tests:** `tests/test_real_estate.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`
 
 ## What leaves your PC
 

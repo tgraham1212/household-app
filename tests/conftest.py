@@ -13,6 +13,8 @@ from rentcast_double import RentCastDouble
 from tiingo_double import HOST as TIINGO_HOST
 from tiingo_double import KEY as TIINGO_KEY
 from tiingo_double import TiingoDouble
+from zillow_double import HOST as ZILLOW_HOST
+from zillow_double import ZillowDouble
 
 
 @pytest.fixture(autouse=True)
@@ -89,6 +91,22 @@ def rentcast(monkeypatch, credentials, tiingo):
 
     monkeypatch.setattr(net, "send", send)
     credentials["rentcast-key"] = RENTCAST_KEY
+    return stand_in
+
+
+@pytest.fixture
+def zillow(monkeypatch):
+    """The stand-in for Zillow's files, read a line at a time; any other long read is
+    still refused."""
+    stand_in = ZillowDouble()
+    others = net.open_stream
+
+    def open_stream(request, timeout):
+        if urlsplit(request.full_url).hostname == ZILLOW_HOST:
+            return stand_in.open_stream(request, timeout)
+        return others(request, timeout)
+
+    monkeypatch.setattr(net, "open_stream", open_stream)
     return stand_in
 
 

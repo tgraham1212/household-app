@@ -206,6 +206,7 @@ code = [
 [docs."assets.md"]
 code = [
     "engine/household/sources/rentcast.py",
+    "engine/household/sources/zillow.py",
 ]
 
 [docs."investments.md"]
