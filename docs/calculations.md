@@ -377,16 +377,19 @@ On 13 December, with 685.12 spent and 2,850.00 earned so far, three subscription
 
 **Formula:** `net worth on a day = Σ held − Σ owed`, where each account adds its latest
 balance on or before that day: held for checking, savings, investment and other accounts,
-owed for credit cards and loans. At each month end it is taken on the month's last day, or
-on today for this month.
+owed for credit cards and loans. Today's figure also adds each property's value today
+(Calc 16). At each month end it is taken on the month's last day, or on today for this month;
+the month ends with properties and worked-back balances are Calc 17.
 
 **Data sources:** Each account's kind and currency, and its balances by day
 (`docs/connected-accounts.md`). A balance is recorded each day the accounts are refreshed.
+Each property's value today (`docs/assets.md`).
 
 **Description:** With checking at 2,000.00, savings 11,000.00 and investments 150,000.00,
 and 1,200.00 owed on the card and 270,000.00 on the loan, net worth is
-163,000.00 − 271,200.00 = −108,200.00. A mortgage often makes net worth negative for years;
-the change over time is what the Overview shows.
+163,000.00 − 271,200.00 = −108,200.00. With checking at 2,000.00, a home valued at
+431,500.00 and 186,411.00 owed on its mortgage, net worth is 433,500.00 − 186,411.00 =
+247,089.00.
 
 **Assumptions:**
 
@@ -394,6 +397,8 @@ the change over time is what the Overview shows.
   Overview names it, rather than counting it as 0.
 - An account with no balance yet on a day (it was connected later) is not counted on that
   day.
+- A property with no value known (RentCast has given no estimate yet) is left out and named
+  in the same way.
 - All figures are in US dollars. An account in another currency is left out and named.
 - A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).
 

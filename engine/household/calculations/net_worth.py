@@ -1,7 +1,7 @@
 """Net worth (Calc 9 in docs/calculations.md; requirement 11.26).
 
 Net worth on a day is each account's latest balance on or before that day, held for most
-kinds of account and owed for credit cards and loans.
+kinds of account and owed for credit cards and loans, plus each property's value.
 """
 
 from __future__ import annotations
@@ -18,16 +18,21 @@ OWED_KINDS = frozenset({"credit_card", "loan"})
 class NetWorth:
     on: date
     total_minor: int
-    left_out: list[str] = field(default_factory=list)  # accounts named, balance not given
+    left_out: list[str] = field(default_factory=list)  # named: balance or value not known
 
 
 def net_worth(
-    accounts: Iterable[Mapping], balances: Iterable[Mapping], on: date, currency: str = "USD"
+    accounts: Iterable[Mapping],
+    balances: Iterable[Mapping],
+    on: date,
+    currency: str = "USD",
+    properties: Iterable[Mapping] = (),
 ) -> NetWorth:
     """`accounts` rows hold id, name, kind and currency; `balances` rows hold account_id,
-    on_date and current_minor. An account with no balance on or before the day is not yet
-    known and is not counted; one whose latest balance was not given, or is in another
-    currency, is left out and named."""
+    on_date and current_minor; `properties` rows hold name, value_minor and currency. An
+    account with no balance on or before the day is not yet known and is not counted; one
+    whose latest balance was not given, or is in another currency, is left out and named.
+    A property with no value known, or in another currency, is left out and named too."""
     latest: dict[int, Mapping] = {}
     day = on.isoformat()
     for row in balances:
@@ -45,6 +50,11 @@ def net_worth(
             continue
         sign = -1 if account["kind"] in OWED_KINDS else 1
         found.total_minor += sign * balance["current_minor"]
+    for prop in properties:
+        if prop["value_minor"] is None or prop["currency"] != currency:
+            found.left_out.append(prop["name"])
+        else:
+            found.total_minor += prop["value_minor"]
     found.left_out.sort(key=str.casefold)
     return found
 

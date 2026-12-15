@@ -112,6 +112,10 @@ def _balance(account_id, on, current):
     return {"account_id": account_id, "on_date": on, "current_minor": current}
 
 
+def _property(name, value, currency="USD"):
+    return {"name": name, "value_minor": value, "currency": currency}
+
+
 def test_net_worth():
     # Five accounts.
     balances = [
@@ -138,3 +142,15 @@ def test_net_worth():
         (date(2026, 11, 30), 90000),
         (TODAY, -10820000 - 1100000),
     ]
+
+    # A home and its mortgage.
+    accounts = [ACCOUNTS[0], ACCOUNTS[4]]
+    balances = [_balance(1, "2026-12-10", 200000), _balance(5, "2026-12-10", 18641100)]
+    home = _property("Home", 43150000)
+    found = net_worth(accounts, balances, TODAY, properties=[home])
+    assert (found.total_minor, found.left_out) == (24708900, [])
+
+    # A property with no value yet.
+    cabin = _property("Cabin", None)
+    found = net_worth(accounts, balances, TODAY, properties=[home, cabin])
+    assert (found.total_minor, found.left_out) == (24708900, ["Cabin"])
