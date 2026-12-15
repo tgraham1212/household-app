@@ -89,7 +89,7 @@
   - with section 11 built, two refreshes an hour apart read every symbol Tiingo knows, and a third refresh the next trading day sends only the requests for missing days.
 
   Add the row "Investments on real data" to `docs/inspection-checklist.md` with the date and counts only: symbols priced, symbols not known to Tiingo, requests sent by the third refresh, accounts with values for the full 2 years, and accounts named by the 12.18 check. Verify the row is present.
-- [ ] 12.5 Run `openspec validate frame-investments --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+- [x] 12.5 Run `openspec validate frame-investments --strict`, push the branch and open the pull request; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
 
 ## Workflow follow-up
 
