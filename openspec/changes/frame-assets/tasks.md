@@ -2,7 +2,7 @@
 
 ## 1. Branch and plan
 
-- [ ] 1.1 Once change 2a's pull request (frame-investments) has merged and its archive has merged, move the branch `frame-assets` onto the up-to-date `main` and commit this change's planning files; verify `git log origin/main..HEAD` lists only this change's commits, `git status` is clean and `openspec validate frame-assets --strict` passes
+- [x] 1.1 Once change 2a's pull request (frame-investments) has merged and its archive has merged, move the branch `frame-assets` onto the up-to-date `main` and commit this change's planning files; verify `git log origin/main..HEAD` lists only this change's commits, `git status` is clean and `openspec validate frame-assets --strict` passes
 
 ## 2. Reading RentCast and Zillow
 
