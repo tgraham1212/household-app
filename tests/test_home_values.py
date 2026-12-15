@@ -1,12 +1,16 @@
 """Requirements 13.10 to 13.15: Zillow's index, and a property's past values and growth."""
 
+from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit
 
 import pytest
 from household.calculations import home_values
+from household.connections.refresh import refresh
 from household.sources import zillow as zillow_source
 from household.sources.base import CouldNotReach, Refused
+from plaid_double import bank, connected
+from protection_tools import PASSWORD
 from zillow_double import METRO_PATH, ZIP_PATH, ZillowDouble, month_end
 
 SPRINGFIELD = ("Springfield", "IL")
@@ -15,6 +19,36 @@ FULL_METRO = "Springfield-Example Valley, IL-MO"
 
 def _source():
     return zillow_source.ZillowSource()
+
+
+@pytest.fixture
+def home(store):
+    profile, _ = store.create("home", PASSWORD)
+    yield profile
+    profile.close()
+
+
+def _property(profile, name, zip_code, city="Springfield") -> None:
+    with profile.change() as connection:
+        connection.execute(
+            "INSERT INTO properties (name, use, street, city, state, zip, value_source,"
+            " own_value_minor) VALUES (?, 'primary', '12 Example Lane', ?, 'IL', ?, 'own',"
+            " 40000000)",
+            (name, city, zip_code),
+        )
+
+
+def _held(profile, area="zip", region="00000") -> dict[str, str]:
+    with profile.read() as connection:
+        rows = connection.execute(
+            "SELECT month_end, value FROM home_index WHERE area = ? AND region = ?",
+            (area, region),
+        )
+        return {row["month_end"]: row["value"] for row in rows}
+
+
+def _refresh(profile, store, day: date) -> dict:
+    return refresh(profile, store, day, f"{day.isoformat()}T15:00:00Z")
 
 
 def _scene(zillow):
@@ -87,7 +121,7 @@ def test_metro_names_are_matched_by_city_and_first_state():
 # -- requirement 13.13 ----------------------------------------------------------
 
 
-def test_index_values_are_kept_exactly(zillow):
+def test_index_values_are_kept_exactly(store, home, double, zillow):
     zillow.zip_row(
         "00000", *SPRINGFIELD, FULL_METRO, {"2026-10-31": "411000.5", "2026-11-30": "412345.6789"}
     )
@@ -97,6 +131,61 @@ def test_index_values_are_kept_exactly(zillow):
         "2026-10-31": "411000.5",
         "2026-11-30": "412345.6789",
     }
+
+    # Kept by a refresh as given, and a month read twice keeps one record, the later figure.
+    connected(home, double, bank())
+    _property(home, "Our House", "00000")
+    _refresh(home, store, date(2026, 12, 17))
+    assert _held(home) == {"2026-10-31": "411000.5", "2026-11-30": "412345.6789"}
+    zillow.zip_rows[0]["values"] = {"2026-11-30": "412000", "2026-12-31": "413000.25"}
+    _refresh(home, store, date(2027, 1, 17))
+    assert _held(home) == {
+        "2026-10-31": "411000.5",
+        "2026-11-30": "412000",
+        "2026-12-31": "413000.25",
+    }
+    assert _held(home, "zip", "00002") == {}, "only the property's ZIP code"
+
+
+# -- requirement 13.11 ----------------------------------------------------------
+
+
+def test_zillow_is_read_monthly(store, home, double, zillow):
+    connected(home, double, bank())
+    _property(home, "Our House", "00000")
+    through_october = zillow.months("2000-01", "2026-10", start=100000, step=500)
+    zillow.zip_row("00000", *SPRINGFIELD, FULL_METRO, through_october)
+    with home.change() as connection:
+        connection.executemany(
+            "INSERT INTO home_index (area, region, month_end, value) VALUES ('zip', '00000', ?, ?)",
+            list(through_october.items()),
+        )
+
+    # Before Zillow's update: the newest month held is October, on 2026-12-14.
+    _refresh(home, store, date(2026, 12, 14))
+    assert zillow.requests == []
+
+    # After Zillow's update: read once.
+    _refresh(home, store, date(2026, 12, 17))
+    assert zillow.paths_asked() == [ZIP_PATH]
+
+    # Zillow has not updated yet: the file still ends in October. Not again that day; again
+    # the next day.
+    _refresh(home, store, date(2026, 12, 17))
+    assert zillow.paths_asked() == [ZIP_PATH]
+    _refresh(home, store, date(2026, 12, 18))
+    assert zillow.paths_asked() == [ZIP_PATH, ZIP_PATH]
+
+    # A property in a new ZIP code, on 2026-12-05: read once. The ZIP code is not in the
+    # file, so the metro area of its city stands in, from the metro file.
+    zillow.metro_row("Springfield, IL", zillow.months("2000-01", "2026-10", 90000, 450))
+    _property(home, "Cabin", "00009")
+    _refresh(home, store, date(2026, 12, 5))
+    assert zillow.paths_asked()[2:] == [ZIP_PATH, METRO_PATH]
+    assert len(_held(home, "metro", FULL_METRO)) == 322
+    with home.read() as connection:
+        chosen = connection.execute("SELECT zip, metro FROM zip_metros").fetchall()
+    assert [tuple(row) for row in chosen] == [("00009", FULL_METRO)]
 
 
 def test_zillow_failures_are_told_apart(zillow):

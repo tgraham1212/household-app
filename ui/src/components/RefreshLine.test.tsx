@@ -27,6 +27,12 @@ test("switches Refresh off while a refresh runs, and says what is being read", (
   expect(screen.queryByRole("button", { name: /to fix/ })).toBeNull();
 });
 
+test("says a later step of the refresh as it is", () => {
+  render(<RefreshLine refreshedAt={AT} running step="Reading Zillow's home values" />);
+
+  expect(screen.getByRole("status").textContent).toBe("Reading Zillow's home values");
+});
+
 test("marks connections that need attention and leads to them", () => {
   const onFix = vi.fn();
   render(<RefreshLine refreshedAt={null} toFix={2} onFix={onFix} />);

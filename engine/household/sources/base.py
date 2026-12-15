@@ -108,7 +108,8 @@ class IndexSource(ABC):
         ZIP code and each (city, state) place asked for.
 
         The answer is {"zips": {zip: {"metro": name or None, "values": {month end: exact
-        decimal text}}}, "place_metros": {(city, state): name}}.
+        decimal text}}}, "place_metros": {(city, state): name}, "first_month": the file's
+        earliest month end, or None}.
         """
 
     @abstractmethod

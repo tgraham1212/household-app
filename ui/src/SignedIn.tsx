@@ -294,6 +294,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         refreshedAt={refreshedAt}
         running={refresh?.state === "running"}
         reading={refresh?.state === "running" ? refresh.institution : null}
+        step={refresh?.state === "running" ? (refresh.step ?? null) : null}
         toFix={list.filter((connection) => connection.attention.length > 0).length}
         onRefresh={() => act(refreshConnections())}
         onFix={() => go("settings", "connections")}

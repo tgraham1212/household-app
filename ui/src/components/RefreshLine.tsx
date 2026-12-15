@@ -13,6 +13,8 @@ export interface RefreshLineProps {
   running?: boolean;
   /** The institution being read while a refresh runs, when known. */
   reading?: string | null;
+  /** A step of the refresh after the institutions, said as it is, such as "Reading Zillow's home values". */
+  step?: string | null;
   /** How many connections need attention. */
   toFix?: number;
   onRefresh?: () => void;
@@ -20,9 +22,9 @@ export interface RefreshLineProps {
   onFix?: () => void;
 }
 
-export function RefreshLine({ refreshedAt, running = false, reading = null, toFix = 0, onRefresh, onFix }: RefreshLineProps) {
+export function RefreshLine({ refreshedAt, running = false, reading = null, step = null, toFix = 0, onRefresh, onFix }: RefreshLineProps) {
   let said: string;
-  if (running) said = reading ? `Refreshing ${reading}` : "Refreshing";
+  if (running) said = step ?? (reading ? `Refreshing ${reading}` : "Refreshing");
   else if (refreshedAt) said = `Refreshed ${formatMoment(refreshedAt, false)}`;
   else said = "Never refreshed";
   return (

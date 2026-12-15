@@ -563,11 +563,13 @@ export interface RefreshResult {
   message: string;
   /** What was read from Tiingo, and what was not. */
   prices?: string;
+  /** What was read of home values, and what was not; absent or null when there was nothing to say. */
+  home_values?: string | null;
 }
 
 export type RefreshState =
   | { state: "idle" }
-  | { state: "running"; institution: string | null }
+  | { state: "running"; institution: string | null; step?: string | null }
   | { state: "finished"; result: RefreshResult };
 
 export type LinkingState =

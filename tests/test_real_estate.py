@@ -67,7 +67,7 @@ def _source():
 # -- requirement 13.5 -----------------------------------------------------------
 
 
-def test_only_the_address_is_sent(store, home, double, rentcast):
+def test_only_the_address_is_sent(store, home, double, rentcast, zillow):
     rentcast.estimate(ADDRESS, 431500, 395000, 468000)
     address = rentcast_source.address_text(" 12 Example Lane", "Springfield", "il", "00000")
     assert address == ADDRESS
@@ -122,7 +122,7 @@ def test_only_the_address_is_sent(store, home, double, rentcast):
 # -- requirement 13.17 ----------------------------------------------------------
 
 
-def test_estimates_are_kept(store, home, double, rentcast):
+def test_estimates_are_kept(store, home, double, rentcast, zillow):
     rentcast.estimate(ADDRESS, 431500, 395000, 468000)
     estimate = _source().fetch_value_estimate(ADDRESS, {})
     assert estimate == {
@@ -155,7 +155,7 @@ def test_estimates_are_kept(store, home, double, rentcast):
 # -- requirement 13.4 -----------------------------------------------------------
 
 
-def test_rentcast_is_asked_monthly(store, home, double, rentcast):
+def test_rentcast_is_asked_monthly(store, home, double, rentcast, zillow):
     connected(home, double, bank())
     # An estimate 31 days old.
     house = _property(home, "Our House", "12 Example Lane")
@@ -186,7 +186,7 @@ def test_rentcast_is_asked_monthly(store, home, double, rentcast):
 # -- requirement 13.6 -----------------------------------------------------------
 
 
-def test_rentcast_requests_are_capped(store, home, double, rentcast, clock):
+def test_rentcast_requests_are_capped(store, home, double, rentcast, zillow, clock):
     connected(home, double, bank())
     streets = [f"{number} Example Lane" for number in range(1, 6)]
     for number, street in enumerate(streets, start=1):

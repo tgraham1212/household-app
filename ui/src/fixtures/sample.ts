@@ -393,6 +393,7 @@ export const refreshResult: RefreshResult = {
   ],
   message: "3 of 4 connections were read.",
   prices: "Market prices: 11 symbols read, 1 not known to Tiingo (NFSCV).",
+  home_values: "1 home value was read. Zillow could not be reached.",
 };
 
 

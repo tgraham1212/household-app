@@ -97,7 +97,9 @@ class ZillowSource(IndexSource):
                 found[code] = {"metro": metro, "values": _values(header, row)}
             if place in places and metro and place not in place_metros:
                 place_metros[place] = metro
-        return {"zips": found, "place_metros": place_metros}
+        months = [name for name in header if _MONTH.match(name)]
+        first_month = min(months) if months else None
+        return {"zips": found, "place_metros": place_metros, "first_month": first_month}
 
     def fetch_metro_index(self, names: set[str]) -> dict:
         found: dict[str, dict] = {}
