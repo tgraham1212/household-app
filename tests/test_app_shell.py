@@ -5,6 +5,7 @@ import base64
 import re
 import threading
 import time
+from datetime import date
 
 import household
 import household.api
@@ -45,6 +46,7 @@ def test_status_reports_version_and_profile(client, store):
         "locked": None,
         "recovery_key_waiting": False,
         "backup": None,
+        "rentcast": {"this_month": 0, "free": 50, "stop_at": 10},
     }
 
     # With the demo profile open.
@@ -63,6 +65,19 @@ def test_status_reports_version_and_profile(client, store):
     assert status["version"] == household.__version__
     assert status["profile"] is None
     assert status["locked"] == "home"
+
+
+def test_status_reports_the_rentcast_count(client, store):
+    # Kept per PC in settings.json: shown while signed out, and only this month's.
+    month = date.today().strftime("%Y-%m")
+    store.set_setting("rentcast_requests", {month: 3})
+    assert client.get("/api/status").json()["rentcast"] == {
+        "this_month": 3,
+        "free": 50,
+        "stop_at": 10,
+    }
+    store.set_setting("rentcast_requests", {"2001-01": 9})
+    assert client.get("/api/status").json()["rentcast"]["this_month"] == 0
 
 
 def test_profiles_can_be_listed_created_and_opened(client):

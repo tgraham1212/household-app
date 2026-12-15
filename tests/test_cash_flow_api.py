@@ -91,6 +91,20 @@ def test_overview(shown):
     assert shown.double.requests == []
 
 
+def test_overview_net_worth_matches_assets(shown):
+    """The Overview's line is Assets › Net worth's month ends (design Decision 7), and its
+    figure today adds the properties (11.26)."""
+    overview = shown.get("/api/overview").json()
+    assets = shown.get("/api/assets/net-worth").json()
+    by_month = {end["on"][:7]: end["net_worth"] for end in assets["month_ends"]}
+    assert len(overview["net_worth_by_month"]) == 12
+    for point in overview["net_worth_by_month"]:
+        assert point["net_worth"] == by_month[point["month"]], point["month"]
+    assert overview["net_worth"] == assets["net_worth"]
+    homes = shown.get("/api/properties").json()["properties"]
+    assert all(home["value"] for home in homes), "each home counts today"
+
+
 def test_cash_flow_views(shown):
     grid = shown.get("/api/cash-flow/year-grid").json()
     assert grid["months"][0] == "2026-01" and grid["so_far"] == "2026-12"

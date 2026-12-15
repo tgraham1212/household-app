@@ -43,7 +43,7 @@
 ## 8. The engine's requests
 
 - [x] 8.1 Write `engine/household/real_estate/views.py` and add `GET /api/assets/net-worth`, `GET /api/assets/debts` and `GET /api/properties` (design Decision 8) to `engine/household/api/__init__.py`, with refusals in the existing form; add `tests/test_assets_api.py` against the demo profile, one test per read, checking the shapes, that the month ends' parts add up to each total, and that Debts lists the home's loan first; verify they pass and `uv run pytest tests/test_investments_api.py tests/test_connected_api.py` still passes
-- [ ] 8.2 Make the Overview's net worth line use `net_worth_history.month_ends` (design Decision 7), and add the RentCast count to the status answer; extend `tests/test_cash_flow_api.py` with a test that the Overview's month ends match `GET /api/assets/net-worth`'s, and `tests/test_app_shell.py` with a test that status reports the count from `settings.json` while signed out; list the new requests in `docs/local-api.md` and register `real_estate/` in `docs/feature-docs.toml`; verify the tests and `uv run pytest tests/test_overview.py tests/test_feature_docs.py` pass
+- [x] 8.2 Make the Overview's net worth line use `net_worth_history.month_ends` (design Decision 7), and add the RentCast count to the status answer; extend `tests/test_cash_flow_api.py` with a test that the Overview's month ends match `GET /api/assets/net-worth`'s, and `tests/test_app_shell.py` with a test that status reports the count from `settings.json` while signed out; list the new requests in `docs/local-api.md` and register `real_estate/` in `docs/feature-docs.toml`; verify the tests and `uv run pytest tests/test_overview.py tests/test_feature_docs.py` pass
 
 ## 9. The screens
 

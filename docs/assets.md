@@ -12,6 +12,7 @@ typical home values in your area. Nothing here can change anything at a bank or 
   `tools/set_rentcast_key.py` (adding the RentCast key),
   `engine/household/real_estate/records.py` (adding, changing and removing a property),
   `engine/household/real_estate/reading.py` (home values in a refresh),
+  `engine/household/real_estate/views.py` (the answers for Net worth, Debts and Real estate),
   `engine/household/storage/migrations/005_real_estate.sql` (where it is stored),
   `engine/household/calculations/loans.py` (a loan's payment, schedule and past balances,
   Calc 15), `engine/household/calculations/home_values.py` (home values and growth, Calc 16),
@@ -19,7 +20,7 @@ typical home values in your area. Nothing here can change anything at a bank or 
   moved it, Calc 17), `engine/household/calculations/net_worth.py` (net worth today, Calc 9)
 - **Runs:** home values are read during a refresh you start; every other figure is worked
   out each time a view is opened, on what the profile holds then
-- **Tests:** `tests/test_real_estate.py`, `tests/test_real_estate_api.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
+- **Tests:** `tests/test_real_estate.py`, `tests/test_real_estate_api.py`, `tests/test_assets_api.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
   `tests/test_secrets.py`, `tests/test_layout.py`,
   `tests/test_loans.py`, `tests/test_net_worth_history.py`, `tests/test_overview.py`
 

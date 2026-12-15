@@ -12,11 +12,19 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 
-from household.calculations import cash_flow, categories, net_worth, periods, recurring
+from household.calculations import (
+    cash_flow,
+    categories,
+    net_worth,
+    net_worth_history,
+    periods,
+    recurring,
+)
 from household.calculations.categories import Category, Choices
 from household.calculations.vendors import vendor_key
 from household.cashflow.records import CashFlowProblem, read_choices
 from household.connections.views import money
+from household.investments import views as investment_views
 from household.protection.opened import OpenProfile
 
 CURRENCY = "USD"
@@ -428,9 +436,21 @@ def overview(profile: OpenProfile, period: str, today: date) -> dict:
     held = _read(profile)
     start = periods.period_start(period, today)
     accounts = list(held.accounts.values())
-    worth = net_worth.net_worth(accounts, held.balances, today)
-    before = net_worth.net_worth(accounts, held.balances, start - timedelta(days=1))
-    series = net_worth.month_ends(accounts, held.balances, _months(today), today)
+    # Net worth over time is Calc 17, the same as Assets › Net worth's (design Decision 7);
+    # today's figure is Calc 9, with each property's value today.
+    histories = investment_views.histories(profile, today)
+    with profile.read() as connection:
+        worked, homes = net_worth_history.load(connection, histories)
+    owned = [
+        {"name": home.name, "value_minor": home.today_minor, "currency": CURRENCY} for home in homes
+    ]
+    worth = net_worth.net_worth(accounts, held.balances, today, properties=owned)
+    days = [(start - timedelta(days=1)).isoformat()]
+    days += [
+        min(periods.month_start(month, -1) - timedelta(days=1), today).isoformat()
+        for month in _months(today)
+    ]
+    before, *series = net_worth_history.month_ends(worked, homes, days)
     spent = cash_flow.spent(held.entries, start, today)
     earned = cash_flow.earned(held.entries, start, today)
     usual, rests_on = _usual(held, today)
@@ -470,7 +490,7 @@ def overview(profile: OpenProfile, period: str, today: date) -> dict:
         "net_worth_change": _money(worth.total_minor - before.total_minor),
         "net_worth_by_month": [
             {
-                "month": _month_key(periods.month_start(point.on)),
+                "month": _month_key(periods.month_start(date.fromisoformat(point.day))),
                 "net_worth": _money(point.total_minor),
             }
             for point in series

@@ -37,6 +37,7 @@ from household.investments.views import InvestmentProblem
 from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
+from household.real_estate import reading as home_reading
 from household.real_estate import records as real_estate
 from household.real_estate import views as asset_views
 from household.real_estate.records import RealEstateProblem
@@ -99,6 +100,13 @@ class BackupStatus(BaseModel):
     missed: str | None
 
 
+class RentCastCount(BaseModel):
+    # Requests sent to RentCast from this PC this month (requirement 13.7).
+    this_month: int
+    free: int
+    stop_at: int
+
+
 class Status(BaseModel):
     app: str
     version: str
@@ -106,6 +114,7 @@ class Status(BaseModel):
     locked: str | None
     recovery_key_waiting: bool
     backup: BackupStatus | None
+    rentcast: RentCastCount
 
 
 class DemoHint(BaseModel):
@@ -309,6 +318,12 @@ def create_app(
             locked=sign_in.locked_name,
             recovery_key_waiting=sign_in.recovery_key_waiting,
             backup=backup_now(),
+            # From this PC's settings, so it shows signed out too, whatever the profile.
+            rentcast=RentCastCount(
+                this_month=home_reading.month_count(profiles, today()),
+                free=home_reading.FREE,
+                stop_at=home_reading.LIMIT,
+            ),
         )
 
     @app.get(session_key.ENTER_PATH, response_model=None)

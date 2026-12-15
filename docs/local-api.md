@@ -96,7 +96,7 @@ logs warnings only, and never the body of a request.
 | Method | Path | Changes data | What it does |
 |---|---|---|---|
 | GET | `/enter` | no | Exchanges the start-up key for the session key, once, and sends the caller on to the screen. |
-| GET | `/api/status` | no | Reports the app name, the version, the name of the open profile or of the locked one, whether a new recovery key is waiting to be saved, and when the newest backup copy was made or why this sign-in made none. |
+| GET | `/api/status` | no | Reports the app name, the version, the name of the open profile or of the locked one, whether a new recovery key is waiting to be saved, when the newest backup copy was made or why this sign-in made none, and how many requests this PC sent to RentCast this month, beside RentCast's 50 free and the app's stop at 10 (read from this PC's settings, so it shows signed out too). |
 | GET | `/api/profiles` | no | Lists the profile names, says which was used last, and gives the demo profile's published password. |
 | POST | `/api/profiles` | yes | Creates a profile from a name and a password, opens it, and answers with its recovery key. |
 | PUT | `/api/profiles/open` | yes | Signs in: opens the named profile with its password. Any other open profile is closed. |
