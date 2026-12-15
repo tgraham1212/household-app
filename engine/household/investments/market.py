@@ -41,6 +41,9 @@ FIRST_DAYS = 730
 # How long a symbol that Tiingo gave nothing for, or no prices for its missing days, waits
 # before it is asked again (12.43).
 WAIT_DAYS = 7
+# A missing day this many days or more before the ask, with no price in Tiingo's answer,
+# means Tiingo stopped pricing the symbol; a newer one may not be published yet (12.43).
+PUBLISH_DAYS = 2
 # Kinds of security that Tiingo's daily prices do not cover: valued at the broker's price.
 UNPRICED_KINDS = {"derivative", "cryptocurrency", "fixed income", "loan"}
 # Answers after which a symbol with no price held waits WAIT_DAYS.
@@ -292,13 +295,14 @@ def read(
         return True
 
     def _no_prices_lately(symbol: str, first_missing: str) -> bool:
-        """Asked for within WAIT_DAYS, after the first missing day, and Tiingo's answer
-        brought no price for it: Tiingo has stopped pricing it (12.43)."""
+        """Asked for within WAIT_DAYS, PUBLISH_DAYS or more after the first missing day,
+        and Tiingo's answer brought no price for it: Tiingo has stopped pricing it (12.43)."""
         last_on, outcome = known.asked.get(symbol, (None, None))
         return (
             last_on is not None
             and outcome == "read"
-            and first_missing < last_on
+            and (date.fromisoformat(last_on) - date.fromisoformat(first_missing)).days
+            >= PUBLISH_DAYS
             and (today - date.fromisoformat(last_on)).days < WAIT_DAYS
         )
 

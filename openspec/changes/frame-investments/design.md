@@ -129,10 +129,11 @@ the trading days the owner did not refresh, and for `SPY`, which the broker neve
 3. **Which days, for each symbol.**
    - Skipped when it was asked for today, or when Tiingo did not know it within the last
      7 days (12.43).
-   - Also skipped for 7 days when its first missing day is before the day it was last
-     asked for, and Tiingo's answer then brought no price for it (12.43). This is a fund
-     Tiingo stopped pricing, such as one whose symbol changed. A close not yet published
-     when asked for is dated on the day it was asked, so it is asked for the next day.
+   - Also skipped for 7 days when its first missing day is 2 or more days before the day
+     it was last asked for, and Tiingo's answer then brought no price for it (12.43). This
+     is a fund Tiingo stopped pricing, such as one whose symbol changed. A close not yet
+     published when asked for is dated on the day it was asked or the day before (a
+     refresh just after midnight), so it is asked for again the next day.
    - Never read before: from today less 730 days, through today.
    - `SPY`: from the day after its last price, through today.
    - Any other: the trading days in the last 730 days on which the rebuilt history

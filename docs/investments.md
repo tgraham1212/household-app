@@ -80,7 +80,8 @@ dates it. So Tiingo fills only the days no one priced.
     day and nothing is asked. A fund sold and priced to its last day is not asked for again.
   - A symbol is asked for at most once a day. One Tiingo did not know waits 7 days before it
     is asked again, and so does one whose missing days Tiingo had no prices for, such as a
-    fund whose symbol changed.
+    fund whose symbol changed. A close from yesterday or today that Tiingo has not published
+    yet does not count: it is asked for again the next day.
 - **How many.** At most 45 requests in any hour, as Tiingo's free tier allows 50. The app
   counts them across refreshes while it runs, so a second refresh within the hour cannot
   reach Tiingo's limit. Symbols never read go first, then `SPY`, then the symbols with the

@@ -330,7 +330,8 @@ def test_symbols_are_not_asked_again_soon(store, home, double, tiingo):
 
     # A symbol Tiingo did not know on 2027-01-10, and one whose missing days Tiingo had no
     # prices for, wait until 2027-01-17. A close not yet published when asked for on
-    # 2027-01-11 is asked for again the next day.
+    # 2027-01-11, and still not when asked for on 2027-01-12 (as just after midnight), is
+    # asked for again on 2027-01-13.
     tiingo.ends["EXIDX"] = "2027-01-08"
     for number in range(1, 7):
         day = DAY + timedelta(days=number)
@@ -338,9 +339,11 @@ def test_symbols_are_not_asked_again_soon(store, home, double, tiingo):
         assert "NFSCV" not in asked and "EXSTP" not in asked, day
         if number == 1:
             assert tiingo.ranges_asked()["EXIDX"] == ("2027-01-11", "2027-01-11")
-            del tiingo.ends["EXIDX"]
         if number == 2:
             assert tiingo.ranges_asked()["EXIDX"] == ("2027-01-11", "2027-01-12")
+            del tiingo.ends["EXIDX"]
+        if number == 3:
+            assert tiingo.ranges_asked()["EXIDX"] == ("2027-01-11", "2027-01-13")
     assert {"NFSCV", "EXSTP"} <= set(_asked_on(home, store, tiingo, date(2027, 1, 17)))
 
 
