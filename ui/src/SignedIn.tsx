@@ -23,11 +23,15 @@ import {
   getNetWorth,
   getOverview,
   getPerformance,
+  getProperties,
   getTaxRates,
   getTrades,
   getRecurring,
   getYearGrid,
   markVendor,
+  addProperty,
+  changeProperty,
+  removeProperty,
   matchBankLabel,
   removeVendorRule,
   renameCategory,
@@ -61,6 +65,7 @@ import {
   type InvestmentPeriod,
   type InvestmentType,
   type Performance,
+  type Properties,
   type Overview,
   type Recurring,
   type Show,
@@ -90,6 +95,7 @@ import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
 import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
 import { OverviewScreen } from "./screens/OverviewScreen";
+import { RealEstateScreen } from "./screens/RealEstateScreen";
 import { RecurringScreen } from "./screens/RecurringScreen";
 import { YearGridScreen } from "./screens/YearGridScreen";
 import { AccountsScreen, type AccountDetail } from "./screens/AccountsScreen";
@@ -237,6 +243,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     failed,
   );
   const debts = useEngine<Debts>(shown === "assets/debts" ? getDebts : null, [asked], failed);
+  const properties = useEngine<Properties>(shown === "settings/real-estate" ? getProperties : null, [asked], failed);
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
@@ -449,6 +456,16 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         rates={taxRates}
         onSave={(rates) => setTaxRates(rates).then(changed)}
         onDefaults={() => setTaxRates("defaults").then(changed)}
+      />
+    );
+  } else if (shown === "settings/real-estate" && properties) {
+    // A refused property is shown by the screen beside its fields.
+    view = (
+      <RealEstateScreen
+        properties={properties}
+        onAdd={(fields) => addProperty(fields).then(changed)}
+        onChange={(id, fields) => changeProperty(id, fields).then(changed)}
+        onRemove={(id) => removeProperty(id).then(changed)}
       />
     );
   } else if (shown === "settings/status") {
