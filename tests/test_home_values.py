@@ -1,11 +1,13 @@
 """Requirements 13.10 to 13.15: Zillow's index, and a property's past values and growth."""
 
+from decimal import Decimal
 from urllib.parse import urlsplit
 
 import pytest
+from household.calculations import home_values
 from household.sources import zillow as zillow_source
 from household.sources.base import CouldNotReach, Refused
-from zillow_double import METRO_PATH, ZIP_PATH
+from zillow_double import METRO_PATH, ZIP_PATH, ZillowDouble, month_end
 
 SPRINGFIELD = ("Springfield", "IL")
 FULL_METRO = "Springfield-Example Valley, IL-MO"
@@ -106,3 +108,67 @@ def test_zillow_failures_are_told_apart(zillow):
     zillow.missing, zillow.offline = False, True
     with pytest.raises(CouldNotReach):
         _source().fetch_metro_index({FULL_METRO})
+
+
+# -- requirement 13.14 ----------------------------------------------------------
+
+
+def _index(series: dict[str, str]) -> dict[str, Decimal]:
+    return home_values.joined_index(series, {})
+
+
+def test_past_values_follow_the_index():
+    index = _index({"2025-11-30": "388000", "2026-03-31": "395000", "2026-11-30": "400000"})
+
+    # A year back: 431,500.00 × 388,000 ÷ 400,000.
+    assert home_values.past_value(43150000, index, "2025-11-30", None) == 41855500
+    # A month after the newest index month uses the newest.
+    assert home_values.past_value(43150000, index, "2026-12-31", None) == 43150000
+
+    # Bought in March 2026: it counts at the month ends from 31 March 2026 on, and at none
+    # before.
+    assert home_values.past_value(43150000, index, "2026-02-28", "2026-03") is None
+    assert home_values.past_value(43150000, index, "2026-03-31", "2026-03") == 42610625
+
+    # No index: its value today at every past month end.
+    assert home_values.past_value(43150000, {}, "2024-12-31", None) == 43150000
+
+    # A ZIP series from January 2010 joined to its metro area's, scaled to meet at 2010.
+    metro = ZillowDouble.months("2009-11", "2010-02", start=200000, step=1000)
+    own = {month_end("2010-01"): "302000", month_end("2010-02"): "303000"}
+    joined = home_values.joined_index(own, metro)
+    scale = Decimal(302000) / Decimal(202000)
+    assert joined[month_end("2009-12")] == Decimal(201000) * scale
+    assert joined[month_end("2010-01")] == Decimal(302000), "the ZIP code's own values are kept"
+    assert list(joined) == sorted(joined)
+    assert home_values.joined_index({}, metro) == home_values.joined_index(metro, {})
+
+
+# -- requirement 13.15 ----------------------------------------------------------
+
+
+def _months(values: list[int]) -> dict[str, Decimal]:
+    series = ZillowDouble.months("2010-01", "2099-12", start=0, step=0)
+    return _index(dict(zip(list(series)[: len(values)], (str(v) for v in values), strict=True)))
+
+
+def test_growth_stretches():
+    # Three 120-month stretches, growing by 25%, 50% and 100%.
+    values = [100] * 123
+    values[120], values[121], values[122] = 125, 150, 200
+    growth = home_values.growth(_months(values))
+    assert (growth["slowest"], growth["typical"], growth["fastest"]) == (
+        Decimal("2.3"),
+        Decimal("4.1"),
+        Decimal("7.2"),
+    )
+
+    # An even count: the typical growth is the mean of the two middle stretches.
+    values = [100] * 124
+    values[120], values[121], values[122], values[123] = 125, 150, 200, 110
+    assert home_values.growth(_months(values))["typical"] == Decimal("3.2")
+
+    # 100 months, or 120: too little history.
+    assert home_values.growth(_months([100] * 100)) is None
+    assert home_values.growth(_months([100] * 120)) is None
+    assert home_values.growth(_months([100] * 121))["typical"] == Decimal("0.0")

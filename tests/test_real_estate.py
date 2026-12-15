@@ -3,6 +3,7 @@
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from household.calculations import home_values
 from household.sources import rentcast as rentcast_source
 from household.sources.base import CouldNotReach, Refused
 from rentcast_double import KEY
@@ -79,3 +80,19 @@ def test_rentcast_refusals_are_told_apart(rentcast):
     rentcast.slow_down, rentcast.offline = False, True
     with pytest.raises(CouldNotReach):
         _source().fetch_value_estimate(ADDRESS, {})
+
+
+# -- requirement 13.3 -----------------------------------------------------------
+
+
+def test_property_value():
+    estimates = [
+        {"on_date": "2026-12-14", "value_minor": 43150000},
+        {"on_date": "2026-11-13", "value_minor": 42500000},
+    ]
+    # Value from RentCast: the latest estimate.
+    assert home_values.today_value("rentcast", None, estimates) == 43150000
+    # No estimate yet: not known.
+    assert home_values.today_value("rentcast", None, []) is None
+    # The owner's own value, whatever RentCast said.
+    assert home_values.today_value("own", 24500000, estimates) == 24500000

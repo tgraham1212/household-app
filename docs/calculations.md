@@ -693,3 +693,40 @@ at the end of 30 November: the December payment undone.
   not known, and the loan is held at its first recorded balance before it.
 - The loan account's own transactions are not used: institutions give few or none, and the
   payment seen in checking does not say how much was principal.
+
+## Calc 16: Home values
+
+**Module:** `engine/household/calculations/home_values.py`
+
+**Formula:**
+
+- **Today's value:** the latest RentCast estimate when the property's value source is
+  RentCast, otherwise the owner's own figure.
+- **The property's index:** its ZIP code's monthly series; for each month the ZIP series
+  lacks, its metro area's value × `zip(F) ÷ metro(F)`, where F is the ZIP series' first
+  month; with no ZIP series, the metro series alone.
+- **Value at a past month end m:** `today × index(m) ÷ index(newest)`, to the cent. A
+  month after the newest index month uses the newest; a month before the earliest uses the
+  earliest. Months before the month bought do not count.
+- **Growth:** for every month s with s + 120 held, `g = (index(s + 120) ÷ index(s))^(1/10)
+  − 1`. Slowest, typical and fastest are the lowest, the median and the highest g, to 0.1%;
+  for an even count the median is the mean of the two middle ones. It needs 121 months or
+  more.
+
+**Data sources:** the properties and RentCast's estimates (`properties`,
+`home_estimates`), and Zillow's home value index for their ZIP codes and metro areas
+(`home_index`, `zip_metros`); see `docs/assets.md`.
+
+**Description:** A home estimated at 431,500.00 today, in a ZIP code whose index is 400,000
+for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000 ÷ 400,000
+= 418,555.00 at the end of November 2025. An index with three 10-year stretches that grew
+25%, 50% and 100% gives a slowest growth of 2.3%, a typical one of 4.1% and a fastest of
+7.2% a year.
+
+**Assumptions:**
+
+- The index is an area's typical home, not this house: the past follows the area, anchored
+  on today's value. A new estimate each month moves the whole past with it.
+- Values are in dollars of their day; no inflation is taken out.
+- A property with no index held is held at today's value in the past, and named.
+- A property with neither an estimate nor an own value has no value, and is named.

@@ -239,7 +239,7 @@ The app SHALL take a property's slowest, typical and fastest yearly growth as th
 **Verified by:** Test: `tests/test_home_values.py::test_growth_stretches`
 
 #### Scenario: Three stretches
-- **WHEN** a property's index holds 122 months whose three 120-month stretches grew by 25%, 50% and 100%
+- **WHEN** a property's index holds 123 months whose three 120-month stretches grew by 25%, 50% and 100%
 - **THEN** its slowest growth is 2.3%, its typical growth 4.1% and its fastest 7.2% a year
 
 #### Scenario: Too little history
