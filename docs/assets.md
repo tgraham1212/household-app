@@ -14,12 +14,40 @@ typical home values in your area. Nothing here can change anything at a bank or 
   `engine/household/calculations/loans.py` (a loan's payment, schedule and past balances,
   Calc 15), `engine/household/calculations/home_values.py` (home values and growth, Calc 16),
   `engine/household/calculations/net_worth_history.py` (net worth at each month end and what
-  moved it, Calc 17)
+  moved it, Calc 17), `engine/household/calculations/net_worth.py` (net worth today, Calc 9)
 - **Runs:** home values are read during a refresh you start; every other figure is worked
   out each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_real_estate.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
   `tests/test_secrets.py`, `tests/test_layout.py`,
-  `tests/test_loans.py`, `tests/test_net_worth_history.py`
+  `tests/test_loans.py`, `tests/test_net_worth_history.py`, `tests/test_overview.py`
+
+## Where the data comes from
+
+- **Your accounts,** from Plaid (`docs/connected-accounts.md`): each refresh records every
+  account's balance, and brings in up to 24 months of transactions. A loan also gives its
+  rate, next payment and maturity date.
+- **Your investments' values over time,** rebuilt from their trades and market prices
+  (`docs/investments.md`).
+- **Each home's value today,** from RentCast's estimate for its address, at most once a month
+  per home during a refresh, or your own figure if you chose that.
+- **How values in your area moved,** from Zillow's monthly index of typical home values, by
+  ZIP code, read once a month during a refresh.
+
+## How it is worked out
+
+Each figure is in `docs/calculations.md`:
+
+- **Net worth today** (Calc 9): every account's latest balance, cards and loans owed, plus
+  each home's value. A home or account with no figure known is named, not counted as 0.
+- **A loan** (Calc 15): its monthly principal and interest from its balance, rate and
+  maturity; the rest of the payment is escrow; principal and interest by year until it is
+  paid off; and its past balances, worked back one payment at a time.
+- **A home's past values** (Calc 16): today's value moved back along its area's index; and
+  the slowest, typical and fastest 10-year growth the area has had.
+- **Net worth over time** (Calc 17): bank and card balances worked back from their
+  transactions, investments from their rebuilt values, loans and homes as above, at each
+  month end; and each month's change split into saved, markets and home values. An account
+  or home held at a fixed figure for part of the time is named.
 
 ## Where it is stored
 

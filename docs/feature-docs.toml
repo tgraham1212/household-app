@@ -213,6 +213,7 @@ code = [
     "engine/household/calculations/loans.py",
     "engine/household/calculations/home_values.py",
     "engine/household/calculations/net_worth_history.py",
+    "engine/household/calculations/net_worth.py",
 ]
 
 [docs."investments.md"]
