@@ -210,6 +210,7 @@ code = [
     "engine/household/sources/zillow.py",
     "tools/set_rentcast_key.py",
     "engine/household/storage/migrations/005_real_estate.sql",
+    "engine/household/calculations/loans.py",
 ]
 
 [docs."investments.md"]

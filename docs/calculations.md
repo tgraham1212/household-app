@@ -652,3 +652,44 @@ then.
 - The rates in Settings now are used for every year.
 - Trades in Retirement accounts are not taxed when sold and are left out.
 - A "before" lot is not listed as long term soon: its shares may already be long term.
+
+## Calc 15: Loans
+
+**Module:** `engine/household/calculations/loans.py`
+
+**Formula:** with `r` = the yearly rate ÷ 100 ÷ 12 and `n` = the monthly payment days
+from the next payment to the maturity date, both included:
+
+- **Principal and interest:** `P = B × r ÷ (1 − (1 + r)^−n)`, to the cent; `B ÷ n` at a
+  rate of 0.
+- **Escrow:** the next payment less `P`, when that is above 0.
+- **Schedule:** each month the interest is the balance × `r`, to the cent, the principal is
+  `P` less the interest, and the last payment clears the balance; the months are summed by
+  calendar year.
+- **Past balance at the end of day D:** from the first balance recorded after D, one
+  payment is undone for each payment day after D and on or before that recorded day,
+  newest first: `before = (after + P) ÷ (1 + r)`, to the cent.
+
+Payment days fall on the day of the month of the next payment, clipped to the month's
+length (the 31st falls on the 30th in April). Every cent is rounded half to even (Calc 1).
+
+**Data sources:** each loan's details from its institution (`loan_details`: the rate,
+the next payment and its day, the maturity date) and its recorded balances
+(`docs/connected-accounts.md`).
+
+**Description:** A mortgage owing 186,411.00 at 3.25%, with 191 payments left from January
+2027 to November 2042, has a principal and interest of 1,251.36 a month. With a next
+payment of 1,650.00, 398.64 of it is escrow for tax and insurance. In 2027 it pays 9,092.62
+of principal and 5,923.70 of interest, and in 2042, its last year, 13,544.86 and 221.11.
+Recorded at 186,411.00 on 13 December 2026, with payments on the 2nd, it owed 187,155.48
+at the end of 30 November: the December payment undone.
+
+**Assumptions:**
+
+- A loan is taken as fixed-rate and fully amortizing. An adjustable rate, an interest-only
+  period or extra principal payments make the figures wrong between recorded balances;
+  each recorded balance puts them right again.
+- Without a rate, a maturity date or a balance, the split, the schedule and the payoff are
+  not known, and the loan is held at its first recorded balance before it.
+- The loan account's own transactions are not used: institutions give few or none, and the
+  payment seen in checking does not say how much was principal.

@@ -10,11 +10,14 @@ typical home values in your area. Nothing here can change anything at a bank or 
 - **Code:** `engine/household/sources/rentcast.py` (reading an estimate from RentCast),
   `engine/household/sources/zillow.py` (reading Zillow's home value index),
   `tools/set_rentcast_key.py` (adding the RentCast key),
-  `engine/household/storage/migrations/005_real_estate.sql` (where it is stored)
+  `engine/household/storage/migrations/005_real_estate.sql` (where it is stored),
+  `engine/household/calculations/loans.py` (a loan's payment, schedule and past balances,
+  Calc 15)
 - **Runs:** home values are read during a refresh you start; every other figure is worked
   out each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_real_estate.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
-  `tests/test_secrets.py`, `tests/test_layout.py`
+  `tests/test_secrets.py`, `tests/test_layout.py`,
+  `tests/test_loans.py`
 
 ## Where it is stored
 
