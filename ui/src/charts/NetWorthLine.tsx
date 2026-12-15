@@ -41,6 +41,12 @@ export function lineTicks(values: readonly number[]): number[] {
 const AREA_OPACITY = 0.1;
 const LABEL_CHARACTER = 8; // the width of a character of the end label, near enough
 
+/** The room on the right for the latest figure, written past the line's end. A chart
+ * drawn under this one can take the same room so that their months line up. */
+export function endLabelRoom(text: string): number {
+  return Math.ceil(text.length * LABEL_CHARACTER) + 24;
+}
+
 export function NetWorthLine({
   title,
   days,
@@ -54,8 +60,7 @@ export function NetWorthLine({
   const ticks = lineTicks(values);
   const lastDay = days[days.length - 1];
   const lastValue = values[values.length - 1];
-  // Room on the right for the latest figure, written past the line's end.
-  const room = lastDay === undefined ? 20 : Math.ceil(formatValue(lastValue).length * LABEL_CHARACTER) + 24;
+  const room = lastDay === undefined ? 20 : endLabelRoom(formatValue(lastValue));
 
   return (
     <figure className={`${styles.chart} figures`} aria-label={title}>

@@ -38,6 +38,8 @@ export interface MonthPartsProps {
   formatValue: (value: number) => string;
   width?: number;
   height?: number;
+  /** Room on the right, to line the months up with a chart above. */
+  right?: number;
 }
 
 const CHANGE = "Net change";
@@ -78,6 +80,7 @@ export function MonthParts({
   formatValue,
   width = 1180,
   height = 200,
+  right = 20,
 }: MonthPartsProps) {
   const rows = days.map((day, month) => ({
     day,
@@ -106,7 +109,7 @@ export function MonthParts({
         height={height}
         data={rows}
         stackOffset="sign"
-        margin={{ top: 10, right: 20, bottom: 0, left: 8 }}
+        margin={{ top: 10, right, bottom: 0, left: 8 }}
         barCategoryGap={chartTheme.columnGap}
         accessibilityLayer
       >

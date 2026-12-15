@@ -19,6 +19,7 @@ import {
   getHolding,
   getIncome,
   getInvestmentHoldings,
+  getNetWorth,
   getOverview,
   getPerformance,
   getTaxRates,
@@ -52,6 +53,8 @@ import {
   type Holding,
   type Holdings,
   type HoldingsBy,
+  type NetWorth,
+  type NetWorthPeriod,
   type Income,
   type InvestmentPeriod,
   type InvestmentType,
@@ -82,6 +85,7 @@ import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
 import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
+import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
 import { OverviewScreen } from "./screens/OverviewScreen";
 import { RecurringScreen } from "./screens/RecurringScreen";
 import { YearGridScreen } from "./screens/YearGridScreen";
@@ -149,6 +153,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     period: "2Y",
     accounts: "all",
   });
+  // Assets › Net worth opens on 2 years (requirement 13.26).
+  const [netWorthPeriod, setNetWorthPeriod] = useState<NetWorthPeriod>("2Y");
   const [tradesAt, setTradesAt] = useState<{ accounts: AccountChoice; term: TermChoice; sold: SoldChoice }>({
     accounts: "all",
     term: "any",
@@ -220,6 +226,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const trades = useEngine<Trades>(
     shown === "investments/trades" ? () => getTrades(tradesAt.accounts, tradesAt.term, tradesAt.sold) : null,
     [tradesAt.accounts, tradesAt.term, tradesAt.sold, asked],
+    failed,
+  );
+  const netWorth = useEngine<NetWorth>(
+    shown === "assets/net-worth" ? () => getNetWorth(netWorthPeriod) : null,
+    [netWorthPeriod, asked],
     failed,
   );
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
@@ -319,6 +330,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onConnect={() => go("settings", "connections")}
       />
     );
+  } else if (shown === "assets/net-worth" && netWorth) {
+    view = <NetWorthScreen netWorth={netWorth} />;
   } else if (shown === "overview/overview" && overview) {
     view = (
       <OverviewScreen
@@ -451,6 +464,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         {tableOrCharts}
       </>
     );
+  } else if (shown === "assets/net-worth") {
+    controls = <NetWorthChoice value={netWorthPeriod} onChange={setNetWorthPeriod} />;
   } else if (shown === "investments/holdings") {
     controls = (
       <HoldingsChoice
