@@ -70,7 +70,12 @@ def test_data_file_types_are_ignored(name):
 
 
 def test_outbound_hosts_match_allow_list():
-    assert set(ALLOWED_HOSTS) == {"production.plaid.com", "api.tiingo.com"}
+    assert set(ALLOWED_HOSTS) == {
+        "production.plaid.com",
+        "api.tiingo.com",
+        "api.rentcast.io",
+        "files.zillowstatic.com",
+    }
     assert all(reason.strip() for reason in ALLOWED_HOSTS.values()), "each host has a reason"
     assert read_only.scan_hosts(ENGINE, set(ALLOWED_HOSTS)) == []
 

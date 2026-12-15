@@ -203,6 +203,11 @@ code = [
     "ui/src/screens/cashFlowColours.ts",
 ]
 
+[docs."assets.md"]
+code = [
+    "engine/household/allowed_hosts.py",
+]
+
 [docs."investments.md"]
 code = [
     "engine/household/sources/tiingo.py",

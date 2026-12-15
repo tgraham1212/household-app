@@ -15,6 +15,14 @@ ALLOWED_HOSTS: dict[str, str] = {
         "Tiingo, the service that gives end-of-day market prices for the symbols held and "
         "the S&P 500; it is sent symbols and dates only, with GET requests"
     ),
+    "api.rentcast.io": (
+        "RentCast, the service that estimates a home's value; it is sent the address of a "
+        "property the owner added, with a GET request, at most 10 times a month"
+    ),
+    "files.zillowstatic.com": (
+        "Zillow's public research files of typical home values by ZIP code and metro area; "
+        "the whole national file is downloaded with a GET request and nothing is sent"
+    ),
 }
 
 _PLAID = "https://production.plaid.com"
