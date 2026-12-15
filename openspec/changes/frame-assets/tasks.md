@@ -37,7 +37,7 @@
 
 ## 7. The demo profile
 
-- [ ] 7.1 Extend `engine/household/demo.py` as design Decision 10 says (Home and Cabin, their estimates, the invented ZIP code `00000` with index values from November 2014, a second card); update `tests/test_demo_profile.py` with a test that the demo's ZIP code is `00000`, each property has a value, Cabin is bought in March 2026, the index has more than 120 months, and a demo refresh sends 0 requests to RentCast or Zillow; verify `uv run pytest tests/test_demo_profile.py` passes and two builds are identical
+- [x] 7.1 Extend `engine/household/demo.py` as design Decision 10 says (Home and Cabin, their estimates, the invented ZIP code `00000` with index values from November 2014, a second card); update `tests/test_demo_profile.py` with a test that the demo's ZIP code is `00000`, each property has a value, Cabin is bought in March 2026, the index has more than 120 months, and a demo refresh sends 0 requests to RentCast or Zillow; verify `uv run pytest tests/test_demo_profile.py` passes and two builds are identical
 - [ ] 7.2 Update "The demo profile" in `docs/profiles.md`; verify the properties, cards and counts it states match a built demo profile
 
 ## 8. The engine's requests

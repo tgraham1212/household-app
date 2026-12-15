@@ -95,7 +95,8 @@ def bank_balance(account: Account, day: str) -> Part:
     earliest = min((on for on, _ in account.transactions), default=None)
     held = False
     if earliest is None:
-        held = day < anchor[0]
+        # No transactions: exact between recorded balances, held before the first one.
+        held = day < min(account.balances)
     elif day < earliest:
         day, held = earliest, True
         anchor = _anchor_on_or_after(account.balances, day)
