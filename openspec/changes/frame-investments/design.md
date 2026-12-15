@@ -134,6 +134,9 @@ the trading days the owner did not refresh, and for `SPY`, which the broker neve
      (Decision 5) holds it. A day is covered when a price from either source is dated on
      it, or after it but before the next trading day. When no day is uncovered, it is not
      asked for. Otherwise one request asks from the first uncovered day to the last.
+   - Only days after the symbol's last Tiingo price are checked. Every day before it was
+     already asked for, by the first read or a later one, so a day Tiingo has no price for
+     is not asked for again each day.
    - A sold symbol whose days are all covered is therefore never asked for again.
 4. **In what order.** Symbols never read come first, then `SPY`, then the rest by their
    first uncovered day, oldest first.

@@ -1,6 +1,7 @@
-"""Requirements 12.1 to 12.7: daily prices are read from Tiingo, and nothing else is sent."""
+"""Requirements 12.1 to 12.7 and 12.43: Tiingo fills the days no one priced, and nothing
+else is sent."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 from conftest import enter
@@ -102,15 +103,39 @@ def _outcomes(profile) -> dict[str, str]:
 
 def _many(count: int) -> Login:
     """A brokerage account holding `count` invented funds."""
-    funds = [f"ZZ{number:02d}" for number in range(count)]
     login = Login(
         "Example Many Funds",
         accounts=[account("m1-brk-0009", "Many Funds", "investment", "brokerage", 1000.0)],
-        securities=[_security(f"m1-{fund}", fund, f"Fund {fund}", "etf") for fund in funds],
-        holdings=[_holding("m1-brk-0009", f"m1-{fund}", 1, 10.0) for fund in funds],
         products=["investments"],
     )
+    _more(login, 0, count)
     return login
+
+
+def _more(login: Login, first: int, count: int) -> list[str]:
+    """Add `count` invented funds to the account of `_many`; returns their symbols."""
+    funds = [f"ZZ{number:02d}" for number in range(first, first + count)]
+    login.securities += [_security(f"m1-{fund}", fund, f"Fund {fund}", "etf") for fund in funds]
+    login.holdings += [_holding("m1-brk-0009", f"m1-{fund}", 1, 10.0) for fund in funds]
+    return funds
+
+
+def _priced_on(login: Login, day: str) -> None:
+    """The broker prices every holding as of `day`."""
+    for holding in login.holdings:
+        holding["institution_price_as_of"] = day
+
+
+def _asked_on(home, store, tiingo, day: date) -> list[str]:
+    """The symbols a refresh on `day` asks Tiingo for, in order."""
+    tiingo.requests.clear()
+    refresh(home, store, day, f"{day.isoformat()}T15:00:00Z")
+    return tiingo.symbols_asked()
+
+
+def _local(utc: str) -> str:
+    """A UTC time as the refresh's result shows it: hours and minutes on this PC."""
+    return market.clock(datetime.fromisoformat(utc))
 
 
 # -- requirement 12.1 -----------------------------------------------------------
@@ -119,20 +144,26 @@ def _many(count: int) -> Login:
 def test_prices_are_read_for_held_symbols(store, home, double, tiingo):
     login = broker()
     ira = login.accounts[0]["account_id"]
-    # A fund sold in full in 2025, a cash fund and a holding without a symbol.
+    # A fund sold in full in 2025, a cash fund, a bond and a holding without a symbol.
     login.securities += [
         _security("k1-sec-old", "EXOLD", "Example Fund Sold In Full", "mutual fund"),
         _security("k1-sec-mmf", "EXMMF", "Example Money Market", "mutual fund", cash_like=True),
+        _security("k1-sec-tb", "EXTBD", "Example Treasury Bond", "fixed income"),
         _security("k1-sec-cd", None, "Example Certificate of Deposit", "fixed income"),
     ]
-    login.holdings += [_holding(ira, "k1-sec-mmf", 100, 1), _holding(ira, "k1-sec-cd", 1, 1000)]
+    login.holdings += [
+        _holding(ira, "k1-sec-mmf", 100, 1),
+        _holding(ira, "k1-sec-tb", 2, 990),
+        _holding(ira, "k1-sec-cd", 1, 1000),
+    ]
     login.activity.append(_sale("k1-i9", ira, "k1-sec-old", "2025-06-02", 10, 50.0))
     connected(home, double, login)
-    _known(tiingo, "EXBND", "EXIDX", "EXOLD", "SPY")
+    _known(tiingo, "EXBND", "EXIDX", "EXOLD", "EXTBD", "SPY")
 
     result = refresh(home, store, DAY, NOW)
 
-    # Every symbol held at any time, and the S&P 500 fund, two years back; no cash, no blank.
+    # Every symbol held at any time, and the S&P 500 fund, two years back; no cash, no bond,
+    # no blank.
     assert tiingo.ranges_asked() == {
         symbol: (TWO_YEARS_BEFORE, DAY.isoformat()) for symbol in ("EXBND", "EXIDX", "EXOLD", "SPY")
     }
@@ -144,9 +175,6 @@ def test_prices_are_read_for_held_symbols(store, home, double, tiingo):
     assert sum(1 for symbol, _ in held if symbol == "SPY") == 521
     assert {symbol for symbol, _ in held} == {"EXBND", "EXIDX", "EXOLD", "SPY"}
     assert _outcomes(home) == dict.fromkeys(("EXBND", "EXIDX", "EXOLD", "SPY"), "read")
-
-
-# -- requirement 12.2 -----------------------------------------------------------
 
 
 # -- requirement 12.2 -----------------------------------------------------------
@@ -246,24 +274,62 @@ def test_tiingo_is_contacted_only_on_request(engine, store, double, tiingo):
 # -- requirement 12.4 -----------------------------------------------------------
 
 
-def test_each_symbol_is_read_once_a_day(store, home, double, tiingo):
-    connected(home, double, broker())
-    _known(tiingo, "EXBND", "EXIDX", "SPY")
-    refresh(home, store, DAY, NOW)
-    assert len(tiingo.requests) == 3
+def test_only_missing_days_are_asked(store, home, double, tiingo):
+    login = broker()
+    ira = login.accounts[0]["account_id"]
+    login.securities.append(
+        _security("k1-sec-old", "EXOLD", "Example Fund Sold In Full", "mutual fund")
+    )
+    login.activity.append(_sale("k1-i9", ira, "k1-sec-old", "2025-06-02", 10, 50.0))
+    connected(home, double, login)
+    _known(tiingo, "EXBND", "EXIDX", "EXOLD", "SPY")
+    refresh(home, store, DAY, NOW)  # 2 years of each, to Friday 2027-01-08
 
-    # A second refresh the same day asks Tiingo for nothing.
+    # Covered by the broker: a refresh on each trading day, each pricing the holdings that
+    # day, asks for SPY alone, and so does Saturday's. The fund sold in 2025, priced to its
+    # last day, is not asked for.
+    for number in range(6):  # Monday 2027-01-11 to Saturday 2027-01-16
+        day = NEXT_DAY + timedelta(days=number)
+        _priced_on(login, min(day, date(2027, 1, 15)).isoformat())
+        assert _asked_on(home, store, tiingo, day) == ["SPY"], day
+
+    # A gap: no refresh from 2027-01-17 to 2027-01-26, and the broker's prices still date
+    # from Friday 2027-01-15. Each fund held is asked for once, for the days missing.
+    tiingo.requests.clear()
+    refresh(home, store, date(2027, 1, 27), "2027-01-27T15:00:00Z")
+    assert tiingo.symbols_asked() == ["SPY", "EXBND", "EXIDX"]
+    assert tiingo.ranges_asked() == {
+        "SPY": ("2027-01-16", "2027-01-27"),
+        "EXBND": ("2027-01-18", "2027-01-27"),
+        "EXIDX": ("2027-01-18", "2027-01-27"),
+    }
+    assert ("EXIDX", "2027-01-27") in _prices(home)
+
+
+# -- requirement 12.43 ----------------------------------------------------------
+
+
+def test_symbols_are_not_asked_again_soon(store, home, double, tiingo):
+    login = broker()
+    ira = login.accounts[0]["account_id"]
+    login.securities.append(_security("k1-sec-scv", "NFSCV", "Example Small Value", "etf"))
+    login.holdings.append(_holding(ira, "k1-sec-scv", 10, 30.0))
+    connected(home, double, login)
+    _known(tiingo, "EXBND", "EXIDX", "SPY")
+
+    # A second refresh on the same day asks Tiingo for nothing.
+    first = refresh(home, store, DAY, NOW)
+    assert first["prices"] == "Market prices: 3 symbols read, 1 not known to Tiingo (NFSCV)."
+    tiingo.requests.clear()
     again = refresh(home, store, DAY, "2027-01-10T19:30:00Z")
-    assert len(tiingo.requests) == 3
+    assert tiingo.requests == []
     assert again["prices"] == "Market prices: 0 symbols read."
 
-    # The next day: only the days after the last price held (Friday 2027-01-08).
-    tiingo.requests.clear()
-    refresh(home, store, NEXT_DAY, "2027-01-11T15:00:00Z")
-    assert tiingo.ranges_asked() == {
-        symbol: ("2027-01-09", "2027-01-11") for symbol in ("EXBND", "EXIDX", "SPY")
-    }
-    assert ("SPY", "2027-01-11") in _prices(home)
+    # A symbol Tiingo did not know on 2027-01-10 waits until 2027-01-17.
+    for number in range(1, 7):
+        day = DAY + timedelta(days=number)
+        assert "NFSCV" not in _asked_on(home, store, tiingo, day), day
+    assert "NFSCV" in _asked_on(home, store, tiingo, date(2027, 1, 17))
 
 
 # -- requirement 12.5 -----------------------------------------------------------
@@ -273,18 +339,55 @@ def test_requests_are_capped(store, home, double, tiingo):
     login = _many(59)  # 59 funds and SPY: 60 symbols
     connected(home, double, login)
     _known(tiingo, *(security["ticker_symbol"] for security in login.securities), "SPY")
+    budget = market.Budget()  # the running app's count, across refreshes
 
-    first = refresh(home, store, DAY, NOW)
+    # 60 symbols at 14:00: 45 are read, and the rest wait for a refresh after 15:00.
+    first = refresh(home, store, DAY, "2027-01-10T14:00:00Z", budget=budget)
     assert len(tiingo.requests) == market.MOST_REQUESTS == 45
-    assert first["prices"] == "Market prices: 45 symbols read, 15 left for the next refresh."
+    after = _local("2027-01-10T15:00:00Z")
+    assert first["prices"] == (
+        f"Market prices: 45 symbols read, 15 left for a refresh after {after}."
+    )
 
     asked = set(tiingo.symbols_asked())
     tiingo.requests.clear()
-    second = refresh(home, store, DAY, "2027-01-10T16:00:00Z")
+    early = refresh(home, store, DAY, "2027-01-10T14:30:00Z", budget=budget)
+    assert tiingo.requests == []
+    assert early["prices"] == f"Market prices: 0 symbols read, 15 left for a refresh after {after}."
+    later = refresh(home, store, DAY, "2027-01-10T15:05:00Z", budget=budget)
     assert len(tiingo.requests) == 15
     assert asked.isdisjoint(tiingo.symbols_asked())
-    assert second["prices"] == "Market prices: 15 symbols read."
+    assert later["prices"] == "Market prices: 15 symbols read."
     assert len(_outcomes(home)) == 60
+
+    # Two refreshes 10 minutes apart: a refresh at 14:00 sent 40 requests, and one at 14:10
+    # has 12 new funds to ask for. It sends 5.
+    budget = market.Budget()
+    for _ in range(40):
+        budget.spend(datetime.fromisoformat("2027-01-10T14:00:00Z"))
+    _known(tiingo, *_more(login, 59, 12))
+    tiingo.requests.clear()
+    second = refresh(home, store, DAY, "2027-01-10T14:10:00Z", budget=budget)
+    assert len(tiingo.requests) == 5
+    assert second["prices"] == f"Market prices: 5 symbols read, 7 left for a refresh after {after}."
+
+    # Tiingo's limit is reached anyway, after a restart emptied the count: the refresh stops,
+    # and the next one within the hour sends nothing.
+    budget = market.Budget()
+    tiingo.requests.clear()
+    tiingo.limit_after = 1
+    stopped = refresh(home, store, NEXT_DAY, "2027-01-11T14:20:00Z", budget=budget)
+    assert len(tiingo.requests) == 2
+    reopens = _local("2027-01-11T15:20:00Z")
+    # One of the 7 funds never read is read and the next is refused: 6 of them and SPY are
+    # left. No fund read before misses a day yet, as Monday's close is not out.
+    assert stopped["prices"] == (
+        f"Market prices: 1 symbol read, 7 left for a refresh after {reopens}."
+        " Tiingo's free limit was reached."
+    )
+    tiingo.requests.clear()
+    refresh(home, store, NEXT_DAY, "2027-01-11T14:50:00Z", budget=budget)
+    assert tiingo.requests == []
 
 
 # -- requirement 12.6 -----------------------------------------------------------
@@ -338,8 +441,9 @@ def test_a_failure_at_tiingo_leaves_the_rest(store, home, double, tiingo, creden
     tiingo.refuse_key, tiingo.limit_after = False, 1
     tiingo.requests.clear()
     result = refresh(home, store, NEXT_DAY, "2027-01-11T17:00:00Z")
+    reopens = _local("2027-01-11T18:00:00Z")
     assert result["prices"] == (
-        "Market prices: 1 symbol read, 3 left for the next refresh."
+        f"Market prices: 1 symbol read, 2 left for a refresh after {reopens}."
         " Tiingo's free limit was reached."
     )
     assert len(_prices(home)) == len(held) + 1

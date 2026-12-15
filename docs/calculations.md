@@ -406,9 +406,9 @@ in `engine/household/sources/tiingo.py`
 
 - Each number Tiingo gives (the close, the adjusted close, the split factor) is kept as its
   shortest written form, exact text, as in Calc 3: `189.98` stays `189.98`.
-- `price(security, day)` = the latest market close on or before `day`; when the security
-  has no market price on or before `day`, the broker's latest price on or before `day`,
-  from a refresh's positions or from a trade.
+- `price(security, day)` = the newest price dated on or before `day`, from either source:
+  the market close, or the broker's price from a refresh's positions or from a trade. When
+  both are dated the same day, the market close.
 - `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
   S&P 500, Calc 12).
 
@@ -420,7 +420,10 @@ Plaid gives (`docs/connected-accounts.md`). The demo profile holds invented pric
 close. With a close of 189.98 on Friday 11 December 2026, 10 shares are worth 1,899.80 on
 Saturday 12 December. A fund that Tiingo does not price, such as a trust fund in a
 retirement plan, is priced by the broker: at 41.2537 on the last refresh before a day,
-100 shares are worth 4,125.37 that day.
+100 shares are worth 4,125.37 that day. When the last close held is 189.98 on 10 December
+and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1,912.00 on
+11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
+1,900.50.
 
 The close is the price paid on the day, not adjusted for later splits or dividends. That is
 the right price for a past day's holding, because the quantity held is the quantity on that
@@ -437,6 +440,9 @@ fund's own return does, so it is used only for the S&P 500.
   (Calc 11), so a price with more than two decimal places is used in full.
 - A symbol is asked for in Tiingo's spelling: a class of share takes a dash (`BRK.B` is
   asked as `BRK-B`).
+- A broker's price is dated as the broker dates it, or by the day of the refresh when it
+  gives no date. The close is the official end-of-day figure, so it wins a tie. Where the
+  two sources meet, a chart can step by a few cents.
 
 ## Calc 11: Past holdings and value
 

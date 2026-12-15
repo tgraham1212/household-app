@@ -152,7 +152,8 @@ One refresh runs at a time, in the background. For each connection in turn:
 5. If it has a card or a loan: card and loan details.
 
 When every connection has been tried, daily market prices are read from Tiingo for the
-symbols held, for the days not yet held (`docs/investments.md`). A failure at Tiingo never
+days no one priced: a symbol's first 2 years, `SPY`, and the trading days a holding has no
+price from Tiingo or the broker (`docs/investments.md`). A failure at Tiingo never
 stops the refresh: the result names what was not read, and the rest is stored as usual.
 
 Everything read is held in memory until then. Then:

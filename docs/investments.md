@@ -38,7 +38,7 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
 |---|---|---|
 | Positions: what each account holds, with the broker's price, value and cost | Plaid (`docs/connected-accounts.md`) | Each refresh, kept one record per day |
 | Activity: buys, sales, dividends, money put in and taken out | Plaid, 24 months back on the first refresh | Each refresh |
-| Daily prices of every symbol held, and of `SPY`, an S&P 500 fund | Tiingo | Each refresh, for the days not yet held |
+| Daily prices of every symbol held, and of `SPY`, an S&P 500 fund | Tiingo | Each refresh, for the days no one priced |
 
 ### Market prices from Tiingo
 
@@ -64,14 +64,29 @@ refresh says that market prices were not read, and values use your broker's own 
 Prices are asked for only during a refresh you start, and only when the profile has at least
 one connection: opening a view sends nothing, and the demo profile never asks.
 
+Each refresh already brings your broker's price for every holding, dated as the broker
+dates it. So Tiingo fills only the days no one priced.
+
 - **Which symbols.** Every symbol held in an investment account at any time in the history
-  the profile holds, including funds sold since, and `SPY`. Cash, options, coins and
-  holdings without a symbol are left out: they are valued at the broker's price.
-- **Which days.** For a symbol never read, the 730 days before today. After that, only the
-  days after the last price held. A symbol is asked for at most once a day.
-- **How many.** At most 45 requests a refresh, as Tiingo's free tier allows 50 an hour.
-  Symbols never asked for go first, then those asked for longest ago. Any left over are read
-  by the next refresh.
+  the profile holds, including funds sold since, and `SPY`. Cash, bonds, loans, options,
+  coins and holdings without a symbol are left out: they are valued at the broker's price.
+- **Which days.**
+  - A symbol never read: the 730 days before today.
+  - `SPY`: the days after its last price, at most once a day. Its prices also say which
+    days the market was open, so weekends and holidays never count as missing.
+  - Any other symbol: only when a trading day after its last Tiingo price, on which some
+    account held it, has no price from either source. Then one request asks from the first
+    such day to the last. If you refresh every trading day, your broker's prices cover each
+    day and nothing is asked. A fund sold and priced to its last day is not asked for again.
+  - A symbol is asked for at most once a day. One Tiingo did not know waits 7 days before it
+    is asked again.
+- **How many.** At most 45 requests in any hour, as Tiingo's free tier allows 50. The app
+  counts them across refreshes while it runs, so a second refresh within the hour cannot
+  reach Tiingo's limit. Symbols never read go first, then `SPY`, then the symbols with the
+  oldest missing day. When some are left, the result says after what time a refresh reads
+  them.
+- **Which price a day uses.** The newest price dated on or before the day, Tiingo's or your
+  broker's; when both price the same day, Tiingo's close (Calc 10).
 - **What is kept.** One record per symbol per trading day, in the `prices` table, with the
   figures exactly as Tiingo gives them; a day read again keeps the later figures. The
   `price_reads` table holds the day each symbol was last asked for and how that went.
@@ -81,10 +96,10 @@ The result of the refresh says how many symbols were read and names any that wer
 | What happened | What the refresh does |
 |---|---|
 | No Tiingo key on this PC | Asks for nothing; says market prices were not read |
-| Tiingo does not know a symbol | Stores the others; names the symbol. It is asked for again the next day |
+| Tiingo does not know a symbol | Stores the others; names the symbol. It is asked for again after 7 days |
 | Tiingo cannot be reached | Stops asking; the prices held stay as they were |
 | Tiingo refuses the key | Stores no prices from this refresh; says the key was refused |
-| Tiingo's hourly limit is reached | Keeps what was read; the rest wait for the next refresh |
+| Tiingo's hourly limit is reached | Keeps what was read; says after what time a refresh reads the rest |
 
 The result shows on Settings › Connections under **Last refresh**.
 

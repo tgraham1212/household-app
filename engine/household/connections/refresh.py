@@ -15,8 +15,9 @@ connection has been tried. Then:
   nothing is written.
 
 After the connections, and before anything is stored, the refresh reads
-market prices from Tiingo for the days not yet held (investments/market.py,
-requirements 12.1 to 12.6); they are stored in the same save.
+market prices from Tiingo for the days no one priced (investments/market.py,
+requirements 12.1 to 12.6 and 12.43); they are stored in the same save. The
+running app counts Tiingo requests across refreshes (12.5).
 
 One refresh runs at a time, in a background worker (`Refresher`).
 """
@@ -376,6 +377,7 @@ def refresh(
     today: date | None = None,
     now: str | None = None,
     progress: Callable[[str], None] = lambda institution: None,
+    budget: market.Budget | None = None,
 ) -> dict:
     """Read every connection of the open profile and store what was read.
 
@@ -440,15 +442,14 @@ def refresh(
         ]
         return result
 
-    # Market prices, for the days not yet held (requirements 12.1 to 12.6). Nothing is
-    # stored until the profile is changed below.
+    # Market prices, for the days no one priced (requirements 12.1 to 12.6 and 12.43).
+    # Nothing is stored until the profile is changed below.
     readings = [reading for _, reading, _ in tried if reading is not None]
     with profile.read() as connection:
-        symbols = market.symbols_to_price(connection, readings)
-        last_held, last_asked = market.what_is_held(connection)
+        known = market.what_is_known(connection, readings, today)
     if profile.closed:
         raise NotOpen(LOCKED)
-    prices = market.read(symbols, last_held, last_asked, today)
+    prices = market.read(known, today, datetime.fromisoformat(now), budget)
     result["prices"] = prices["message"]
 
     if profile.closed:
@@ -523,6 +524,8 @@ class Refresher:
         self._today, self._now, self._run = today, now, run
         self._lock = threading.Lock()
         self._state: dict = {"state": "idle"}
+        # Tiingo requests sent in the last hour, across this app's refreshes (12.5).
+        self._budget = market.Budget()
 
     def state(self) -> dict:
         """idle; running (with the institution in hand); or finished (with the result)."""
@@ -554,6 +557,7 @@ class Refresher:
                 self._today(),
                 self._now(),
                 progress=lambda institution: self._set(state="running", institution=institution),
+                budget=self._budget,
             )
         except NotOpen:
             result = {"stored": False, "connections": [], "message": LOCKED}

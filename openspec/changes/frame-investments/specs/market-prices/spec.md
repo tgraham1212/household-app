@@ -7,7 +7,7 @@ the market can be worked out.
 ## ADDED Requirements
 
 ### Requirement: 12.1 Daily prices are read for every symbol held
-A refresh SHALL read 2 years of daily prices from Tiingo for each symbol never read before that was ever held in an investment account, and for `SPY`, and SHALL NOT ask for cash, bonds, loans, options, coins or securities with no symbol.
+A refresh SHALL read 2 years of daily prices from Tiingo for `SPY` and for each symbol never read before that was ever held in an investment account, leaving out cash, bonds, loans, options, coins and securities with no symbol.
 
 **Rationale:** Past values need every holding's price, including holdings sold since.
 **Traces to:** 12, 10
@@ -82,7 +82,7 @@ A refresh SHALL ask Tiingo for a symbol at most once a day, for `SPY` only for t
 - **THEN** refreshes from 2026-12-11 to 2026-12-16 do not ask for `NFSCV`, and a refresh on 2026-12-17 asks for it again
 
 ### Requirement: 12.5 At most 45 requests to Tiingo in any hour
-The app SHALL send at most 45 requests to Tiingo in any 60 minutes, counted across refreshes: symbols never read first, then `SPY`, then the oldest missing day. When symbols are left, the result SHALL say after what time a refresh reads them.
+The app SHALL send at most 45 requests to Tiingo in any 60 minutes, counted across refreshes (symbols never read first, then `SPY`, then the oldest missing day), and say after what time a refresh reads any symbols left.
 
 **Rationale:** Tiingo's free tier allows 50 an hour; a second refresh within the hour must not reach it.
 **Traces to:** 12, 12.4

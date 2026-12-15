@@ -192,6 +192,17 @@ def test_value_on_a_day():
     history = hh.rebuild(_rows({"2026-12-13": {FUND: 100}}), book, "2026-11-20", "2026-12-13")
     assert history.value_on("2026-12-01") == 412537
 
+    # The broker's price is newer than the last close held: it is used.
+    book = _book(closes={"AAPL": {"2026-12-10": "189.98"}}, broker={AAPL: {"2026-12-11": "191.20"}})
+    history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
+    assert history.value_on("2026-12-10") == 189980
+    assert history.value_on("2026-12-11") == 191200
+
+    # Both price the same day: the market close is used.
+    book = _book(closes={"AAPL": {"2026-12-11": "190.05"}}, broker={AAPL: {"2026-12-11": "190.10"}})
+    history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
+    assert history.value_on("2026-12-11") == 190050
+
 
 # -- requirement 12.11 ------------------------------------------------------------
 

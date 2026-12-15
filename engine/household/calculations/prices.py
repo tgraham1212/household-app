@@ -1,9 +1,9 @@
 """The price of a security on a day (Calc 10, requirements 12.7 and 12.10).
 
-A day's price is the latest market close on or before that day. A security
-with no market price on or before the day takes the broker's latest price on
-or before it instead: from a refresh's positions or from a trade. Prices are
-exact decimals, never floating point.
+A day's price is the newest price dated on or before that day: the market
+close (Tiingo, or the demo's invented prices) or the broker's own price, from a
+refresh's positions or from a trade. When both are dated the same day, the
+market close is used. Prices are exact decimals, never floating point.
 """
 
 from __future__ import annotations
@@ -29,6 +29,11 @@ class Series:
         at = bisect_right(self.days, day)
         return self.values[at - 1] if at else None
 
+    def dated_on_or_before(self, day: str) -> tuple[str, Decimal] | None:
+        """The latest (day, value) on or before `day`."""
+        at = bisect_right(self.days, day)
+        return (self.days[at - 1], self.values[at - 1]) if at else None
+
     def first_day(self) -> str | None:
         return self.days[0] if self.days else None
 
@@ -53,13 +58,13 @@ class PriceBook:
     broker: dict[int, Series] = field(default_factory=dict)
 
     def close(self, security_id: int, symbol: str | None, day: str) -> Decimal | None:
-        """The price of a security on a day: the market's, else the broker's (12.10)."""
-        if symbol and symbol in self.closes:
-            price = self.closes[symbol].on_or_before(day)
-            if price is not None:
-                return price
+        """The newest price on or before a day, the market's on a tie (12.10)."""
+        market = self.closes[symbol].dated_on_or_before(day) if symbol in self.closes else None
         series = self.broker.get(security_id)
-        return series.on_or_before(day) if series else None
+        broker = series.dated_on_or_before(day) if series else None
+        if market is not None and (broker is None or market[0] >= broker[0]):
+            return market[1]
+        return broker[1] if broker is not None else None
 
     def market_close(self, symbol: str, day: str) -> Decimal | None:
         series = self.closes.get(symbol)
