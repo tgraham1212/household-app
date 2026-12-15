@@ -146,6 +146,11 @@ def _read(profile: OpenProfile, today: date) -> _Held:
     return _Held(today, accounts, securities, book, rows, histories, matched, rates)
 
 
+def histories(profile: OpenProfile, today: date) -> dict[int, hh.History]:
+    """Each investment account's rebuilt history (Calc 11), as Performance works it out."""
+    return _read(profile, today).histories
+
+
 def _account(held: _Held, account_id: int) -> dict:
     return dict(held.accounts[account_id])
 

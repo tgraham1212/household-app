@@ -38,6 +38,7 @@ from household.profiles import ProfileError, ProfileStore
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
 from household.real_estate import records as real_estate
+from household.real_estate import views as asset_views
 from household.real_estate.records import RealEstateProblem
 
 _PROFILE_REFUSALS = {"invalid": 400, "exists": 409, "missing": 404}
@@ -517,6 +518,19 @@ def create_app(
         records.mark_vendor(profile, body.vendor, decision, day_for(profile))
 
     # -- real estate --------------------------------------------------------------
+
+    @app.get("/api/assets/net-worth")
+    def show_net_worth(period: str = asset_views.DEFAULT_PERIOD) -> dict:
+        profile = sign_in.opened()
+        return asset_views.net_worth(profile, day_for(profile), period)
+
+    @app.get("/api/assets/debts")
+    def show_debts() -> dict:
+        return asset_views.debts(sign_in.opened())
+
+    @app.get("/api/properties")
+    def show_properties() -> dict:
+        return asset_views.properties(sign_in.opened())
 
     @app.post("/api/properties", status_code=201)
     def add_property(body: PropertyRecord) -> dict:
