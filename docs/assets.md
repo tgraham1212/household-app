@@ -10,6 +10,8 @@ typical home values in your area. Nothing here can change anything at a bank or 
 - **Code:** `engine/household/sources/rentcast.py` (reading an estimate from RentCast),
   `engine/household/sources/zillow.py` (reading Zillow's home value index),
   `tools/set_rentcast_key.py` (adding the RentCast key),
+  `engine/household/real_estate/records.py` (adding, changing and removing a property),
+  `engine/household/real_estate/reading.py` (home values in a refresh),
   `engine/household/storage/migrations/005_real_estate.sql` (where it is stored),
   `engine/household/calculations/loans.py` (a loan's payment, schedule and past balances,
   Calc 15), `engine/household/calculations/home_values.py` (home values and growth, Calc 16),
@@ -17,7 +19,7 @@ typical home values in your area. Nothing here can change anything at a bank or 
   moved it, Calc 17), `engine/household/calculations/net_worth.py` (net worth today, Calc 9)
 - **Runs:** home values are read during a refresh you start; every other figure is worked
   out each time a view is opened, on what the profile holds then
-- **Tests:** `tests/test_real_estate.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
+- **Tests:** `tests/test_real_estate.py`, `tests/test_real_estate_api.py`, `tests/test_home_values.py`, `tests/test_privacy.py`, `tests/test_read_only.py`,
   `tests/test_secrets.py`, `tests/test_layout.py`,
   `tests/test_loans.py`, `tests/test_net_worth_history.py`, `tests/test_overview.py`
 
@@ -48,6 +50,35 @@ Each figure is in `docs/calculations.md`:
   transactions, investments from their rebuilt values, loans and homes as above, at each
   month end; and each month's change split into saved, markets and home values. An account
   or home held at a fixed figure for part of the time is named.
+
+## In a refresh
+
+Home values are read only during a refresh you start, of a profile with at least one
+connection, after the accounts and market prices (`docs/connected-accounts.md`). Opening a
+view or saving a property sends nothing.
+
+- **RentCast** is asked for a property valued by RentCast that holds no estimate for its
+  current address from the last 30 days, oldest estimate first. A corrected address is
+  asked again. Each request is counted on this PC, in `settings.json`, before it is sent;
+  the app stops at 10 a month (RentCast's free tier is 50), and names each property left
+  to the next month. Settings › Status shows the count.
+- **Zillow's ZIP code file** is read when a property's ZIP code has no index yet, or from
+  the 17th of a month when the newest month held ends before the previous month: Zillow
+  adds each month around the 16th. It is read at most once a day. Its metro file is read
+  too when a ZIP code is missing from the file or lacks the early months.
+- **When something fails,** the estimates and index already held are kept, everything else
+  the refresh read is stored, and the result says what was not read:
+
+| What happened | The result says | Then |
+|---|---|---|
+| No RentCast key on this PC | Home values were not read: no RentCast key is held on this PC. | Nothing is sent to RentCast |
+| RentCast has no estimate for an address | RentCast has no estimate for <property>. | The next property is asked |
+| RentCast refuses the key | RentCast refused the key. | No more requests this refresh |
+| RentCast asks the app to slow down | RentCast asked the app to slow down. | No more requests this refresh |
+| RentCast cannot be reached | RentCast could not be reached. | No more requests this refresh |
+| The month's 10 requests are used | The app's limit of 10 RentCast requests this month is reached; <properties> will be read in <next month>. | Asked next month |
+| Zillow cannot be reached | Zillow could not be reached. | Asked again at the next refresh |
+| Zillow's file is not where it was | Zillow's file was not found. | Asked again at the next refresh; the address is in `sources/zillow.py` |
 
 ## Where it is stored
 

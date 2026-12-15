@@ -209,6 +209,8 @@ code = [
     "engine/household/sources/rentcast.py",
     "engine/household/sources/zillow.py",
     "tools/set_rentcast_key.py",
+    "engine/household/real_estate/records.py",
+    "engine/household/real_estate/reading.py",
     "engine/household/storage/migrations/005_real_estate.sql",
     "engine/household/calculations/loans.py",
     "engine/household/calculations/home_values.py",

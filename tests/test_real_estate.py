@@ -4,15 +4,19 @@ from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import enter
+from household import demo
+from household.api import create_app
 from household.calculations import home_values
-from household.connections.refresh import refresh
+from household.connections.refresh import Refresher, refresh
 from household.profiles import ProfileStore
 from household.real_estate import reading
 from household.sources import rentcast as rentcast_source
 from household.sources.base import CouldNotReach, Refused
-from plaid_double import bank, connected
-from protection_tools import PASSWORD, TEST_COST
+from plaid_double import bank, card_and_mortgage, connected, hold
+from protection_tools import PASSWORD, TEST_COST, make_profile, sign_in
 from rentcast_double import KEY
+from zillow_double import ZIP_PATH
 
 ADDRESS = "12 Example Lane, Springfield, IL 00000"
 DAY = date(2026, 12, 14)
@@ -227,6 +231,139 @@ def test_rentcast_refusals_are_told_apart(rentcast):
     rentcast.slow_down, rentcast.offline = False, True
     with pytest.raises(CouldNotReach):
         _source().fetch_value_estimate(ADDRESS, {})
+
+
+# -- requirement 13.9 -----------------------------------------------------------
+
+
+def _held_index(profile) -> list[tuple]:
+    with profile.read() as connection:
+        return [
+            tuple(row) for row in connection.execute("SELECT * FROM home_index ORDER BY 1, 2, 3")
+        ]
+
+
+def test_a_failure_leaves_the_rest_whole(store, home, double, credentials, rentcast, zillow):
+    connected(home, double, bank(), card_and_mortgage())
+    house = _property(home, "Our House", "12 Example Lane")
+    cabin = _property(home, "Cabin", "40 Sample Road")
+    _estimate(home, house, "2026-10-01", "12 Example Lane", 42000000)
+    _estimate(home, cabin, "2026-10-02", "40 Sample Road", 23000000)
+    with home.change() as connection:
+        connection.execute("INSERT INTO home_index VALUES ('zip', '00000', '2026-10-31', '400000')")
+    rentcast.estimate(_address("40 Sample Road"), 238000, 220000, 250000)
+
+    def refreshed(day: date) -> dict:
+        result = refresh(home, store, day, f"{day.isoformat()}T15:00:00Z")
+        assert [one["ok"] for one in result["connections"]] == [True, True]
+        return result
+
+    # No key on this PC: both connections are read as usual.
+    del credentials["rentcast-key"]
+    result = refreshed(date(2026, 12, 14))
+    assert result["home_values"] == (
+        "Home values were not read: no RentCast key is held on this PC."
+    )
+    assert rentcast.requests == []
+
+    # RentCast refuses the key, or asks the app to slow down: no more requests that refresh.
+    credentials["rentcast-key"] = "a-key-rentcast-refuses"
+    assert refreshed(date(2026, 12, 14))["home_values"] == "RentCast refused the key."
+    credentials["rentcast-key"] = KEY
+    rentcast.slow_down = True
+    result = refreshed(date(2026, 12, 14))
+    assert result["home_values"] == "RentCast asked the app to slow down."
+    assert len(rentcast.requests) == 2, "one request each time, then it stops"
+    rentcast.slow_down = False
+
+    # An address RentCast does not know: its earlier estimates are kept, and it is named.
+    result = refreshed(date(2026, 12, 14))
+    assert result["home_values"] == "1 home value was read. RentCast has no estimate for Our House."
+    assert [(row["property_id"], row["value_minor"]) for row in _estimates(home, "2026-10-01")] == [
+        (house, 42000000)
+    ]
+
+    # Zillow cannot be reached, or its file is not where it was: the index held is unchanged.
+    with home.change() as connection:
+        connection.execute(
+            "UPDATE properties SET value_source = 'own', own_value_minor = 42000000 WHERE id = ?",
+            (house,),
+        )
+    held = _held_index(home)
+    zillow.offline = True
+    result = refreshed(date(2026, 12, 17))
+    assert result["home_values"] == "Zillow could not be reached."
+    zillow.offline, zillow.missing = False, True
+    result = refreshed(date(2026, 12, 18))
+    assert result["home_values"] == "Zillow's file was not found."
+    assert _held_index(home) == held
+    assert zillow.paths_asked() == [ZIP_PATH, ZIP_PATH]
+
+
+# -- requirement 13.8 -----------------------------------------------------------
+
+
+@pytest.fixture
+def engine(store, double, tiingo):
+    """The engine with the stand-ins, and the refresh run on the spot."""
+    engine = create_app(
+        store=store,
+        refresher=Refresher(store, today=lambda: DAY, now=lambda: NOW, run=lambda work: work()),
+        today=lambda: DAY,
+    )
+    yield engine
+    engine.state.sign_in.lock()
+
+
+def test_rentcast_and_zillow_are_contacted_only_on_request(engine, store, double, rentcast, zillow):
+    rentcast.estimate(ADDRESS, 431500, 395000, 468000)
+    make_profile(store, "home")
+    hold(double, bank())
+    client = enter(engine)
+    assert sign_in(client, "home").status_code == 200
+    assert client.post("/api/connections/take-over").status_code == 200
+
+    # Starting, signing in, opening every view and saving a property send nothing.
+    house = {"name": "Our House", "use": "primary", "street": "12 Example Lane",
+             "city": "Springfield", "state": "IL", "zip": "00000",
+             "value_source": "rentcast"}  # fmt: skip
+    assert client.post("/api/properties", json=house).status_code == 201
+    for path, methods in engine.openapi()["paths"].items():
+        if "get" in methods and "{" not in path:
+            client.get(path)
+    assert (rentcast.requests, zillow.requests) == ([], [])
+
+    # The owner asks for a refresh: now, and only now, they are asked.
+    result = client.post("/api/connections/refresh").json()["refresh"]["result"]
+    assert result["home_values"] == "1 home value was read."
+    assert (len(rentcast.requests), len(zillow.requests)) == (1, 1)
+
+    # The demo profile holds no connection: its refresh sends nothing, and its estimates and
+    # index stay as they are.
+    rentcast.requests.clear()
+    zillow.requests.clear()
+    engine.state.sign_in.lock()
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    try:
+        with profile.read() as connection:
+            before = [
+                connection.execute("SELECT * FROM home_estimates ORDER BY 1, 2").fetchall(),
+                connection.execute("SELECT * FROM home_index ORDER BY 1, 2, 3").fetchall(),
+            ]
+        result = refresh(profile, store, DAY, NOW)
+        assert result["message"] == "There are no connections to refresh."
+        assert (rentcast.requests, zillow.requests) == ([], [])
+        with profile.read() as connection:
+            after = [
+                connection.execute("SELECT * FROM home_estimates ORDER BY 1, 2").fetchall(),
+                connection.execute("SELECT * FROM home_index ORDER BY 1, 2, 3").fetchall(),
+            ]
+        assert [[tuple(row) for row in rows] for rows in after] == [
+            [tuple(row) for row in rows] for rows in before
+        ]
+    finally:
+        profile.close()
 
 
 # -- requirement 13.3 -----------------------------------------------------------
