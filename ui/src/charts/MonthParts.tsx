@@ -7,8 +7,8 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Line,
   ReferenceLine,
-  Scatter,
   Tooltip,
   XAxis,
   YAxis,
@@ -59,12 +59,13 @@ function segment({ x, y, width, height, fill }: BarShapeProps) {
 
 /** The net change: a short line across the bars, at the month's total. A 2px ring in
  * the surface colour keeps it apart from the bars it crosses, whose colours it would not
- * reach 3 to 1 against. */
-function changeMark({ cx, cy }: { cx?: number; cy?: number }) {
-  if (cx === undefined || cy === undefined) return <g />;
+ * reach 3 to 1 against. It is drawn as the dot of a line that is itself not drawn: a
+ * line gives the pointer box only its figure, where a scatter would add the month. */
+function changeMark({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) {
+  if (cx === undefined || cy === undefined) return <g key={index} />;
   const line = { x1: cx - 9, x2: cx + 9, y1: cy, y2: cy, strokeLinecap: "round" as const };
   return (
-    <g>
+    <g key={index}>
       <line {...line} stroke={chartTheme.surface} strokeWidth={chartTheme.lineWidth + 4} />
       <line {...line} stroke={colorVar(CHANGE_COLOR)} strokeWidth={chartTheme.lineWidth} />
     </g>
@@ -143,7 +144,14 @@ export function MonthParts({
         {parts.map(({ name, color }) => (
           <Bar key={name} dataKey={name} stackId="parts" fill={colorVar(color)} shape={segment} isAnimationActive={false} />
         ))}
-        <Scatter dataKey={CHANGE} name={CHANGE} shape={changeMark} isAnimationActive={false} />
+        <Line
+          dataKey={CHANGE}
+          name={CHANGE}
+          stroke="none"
+          dot={changeMark}
+          activeDot={false}
+          isAnimationActive={false}
+        />
       </ComposedChart>
     </figure>
   );

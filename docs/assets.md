@@ -96,6 +96,17 @@ address says where you live, so none of this is kept anywhere else.
 Past balances, loan schedules, past home values and growth figures are worked out each time
 a view is opened, from what these tables and your accounts hold, and never stored.
 
+## Where it shows on the screen
+
+Every view asks again when a refresh ends or a property is saved.
+
+| View | Filters | What it shows |
+|---|---|---|
+| Assets › Net worth | 1Y, 2Y or All | Net worth today, its change over the period, and how much of that change was saved, came from markets and came from home values. Net worth at each month end as a line, with a line under it for each account held at an earliest balance. What moved it each month, as bars for each part and a short line at the net change. Each kind of asset and debt at month ends, with net worth below. "Home values: Zillow" when a property's ZIP code has an index |
+| Assets › Debts | | Each loan, the one linked to the primary residence first: what is owed, its rate, its payment as principal and interest plus escrow, its next due date and the month it is paid off, over its principal and interest for each year until then. Then each credit card, and the cards' total |
+| Settings › Real estate | | Each property's value source, RentCast's estimate or your own; its value, its latest RentCast estimate and that estimate's date, what is owed on its linked loan, its equity and its ZIP code's typical yearly growth; then its fields, with Save and Remove. Add a property opens a blank one below. "Home values: Zillow" when an index is held |
+| Settings › Status | | The requests sent to RentCast from this PC this month, beside RentCast's 50 free and the app's stop at 10 |
+
 ## What leaves your PC
 
 RentCast is sent a property's address, and Zillow is sent nothing. The details are in

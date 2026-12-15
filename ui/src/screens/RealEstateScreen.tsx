@@ -1,7 +1,8 @@
 // Settings, Real estate (requirements 13.1 and 13.2; mock-up round 6 B, without
 // rentals). Each property has its own section: its value, its latest RentCast
 // estimate and that estimate's date, what is owed on its linked loan, its equity
-// and its ZIP code's typical yearly growth; then its fields, kept with Save.
+// and its ZIP code's typical yearly growth, under the choice of where its value
+// comes from; then its fields, kept with Save.
 // A property is added below the others, and removed after one question.
 
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -166,7 +167,7 @@ function Figures({ property }: { property: Property }) {
         <dd className="figures">{amount(property.equity)}</dd>
       </div>
       <div>
-        <dt>Typical growth</dt>
+        <dt>Grows, typical</dt>
         <dd className="figures">{growth ? `${percentText(growth.typical)} a year` : "not known"}</dd>
       </div>
     </dl>
@@ -180,11 +181,13 @@ interface PropertyFormProps {
   saveText: string;
   onSave: (fields: PropertyFields) => Promise<unknown>;
   onSaved?: () => void;
+  /** The property's figures, shown under the value source. */
+  figures?: ReactNode;
   /** Buttons after Save, such as Remove. */
   children?: ReactNode;
 }
 
-function PropertyForm({ start, labels, saveText, onSave, onSaved, children }: PropertyFormProps) {
+function PropertyForm({ start, labels, saveText, onSave, onSaved, figures, children }: PropertyFormProps) {
   const [typed, setTyped] = useState<Typed>(start);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -218,6 +221,23 @@ function PropertyForm({ start, labels, saveText, onSave, onSaved, children }: Pr
   return (
     <form className={own.form} onSubmit={save} noValidate>
       {refused && <Notice message={refused} />}
+      <div className={own.fields}>
+        <div className={`${fieldStyles.field} ${own.choice}`}>
+          <span className={fieldStyles.label} aria-hidden="true">
+            Value from
+          </span>
+          <Switch
+            label="Value from"
+            options={SOURCES}
+            value={typed.value_source}
+            onChange={(source) => setTyped((now) => ({ ...now, value_source: source }))}
+          />
+        </div>
+        {typed.value_source === "own" && (
+          <TextField label="My own value, $" value={typed.own_value} onChange={set("own_value")} />
+        )}
+      </div>
+      {figures}
       <div className={own.fields}>
         <TextField label="Name" value={typed.name} onChange={set("name")} />
         <SelectField
@@ -255,22 +275,6 @@ function PropertyForm({ start, labels, saveText, onSave, onSaved, children }: Pr
         <TextField label="Square feet" value={typed.square_feet} onChange={set("square_feet")} />
         <TextField label="Month bought" value={typed.bought_in} onChange={set("bought_in")} hint="YYYY-MM" />
       </div>
-      <div className={own.fields}>
-        <div className={`${fieldStyles.field} ${own.choice}`}>
-          <span className={fieldStyles.label} aria-hidden="true">
-            Value from
-          </span>
-          <Switch
-            label="Value from"
-            options={SOURCES}
-            value={typed.value_source}
-            onChange={(source) => setTyped((now) => ({ ...now, value_source: source }))}
-          />
-        </div>
-        {typed.value_source === "own" && (
-          <TextField label="My own value, $" value={typed.own_value} onChange={set("own_value")} />
-        )}
-      </div>
       <div className={own.actions}>
         <Button type="submit" disabled={busy || !changed}>
           {saveText}
@@ -305,10 +309,15 @@ function PropertySection({
     );
   };
   return (
-    <Panel title={property.name} note={`${property.street}, ${property.city}, ${property.state} ${property.zip}`}>
-      <Figures property={property} />
+    <Panel title={property.name} note={USES.find(({ id }) => id === property.use)?.label.toLowerCase()}>
       {refused && <Notice message={refused} />}
-      <PropertyForm start={typedFrom(property, labels)} labels={labels} saveText="Save" onSave={onChange}>
+      <PropertyForm
+        start={typedFrom(property, labels)}
+        labels={labels}
+        saveText="Save"
+        onSave={onChange}
+        figures={<Figures property={property} />}
+      >
         {asking ? (
           <>
             <p className={own.sure}>Remove {property.name} and its estimates? Its loan account stays.</p>

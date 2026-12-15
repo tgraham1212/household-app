@@ -62,7 +62,14 @@ test("adds, changes and removes a property", async () => {
   // The engine's answer lists Cabin with its address and value.
   rerender(<RealEstateScreen properties={propertiesSample} {...engine} />);
   const cabin = section("Cabin");
-  expect(cabin.textContent).toContain("8 Sample Pond Road, Exampleton, ZZ 00000");
+  expect(cabin.textContent).toContain("second home");
+  const typedIn = (label: string) => (within(cabin).getByLabelText(label) as HTMLInputElement).value;
+  expect([typedIn("Street"), typedIn("City"), typedIn("State"), typedIn("ZIP code")]).toEqual([
+    "8 Sample Pond Road",
+    "Exampleton",
+    "ZZ",
+    "00000",
+  ]);
   expect(factsOf(cabin).Value).toBe("$245,000");
 
   // Changing the home's square feet sends all its fields again.
@@ -107,7 +114,7 @@ test("shows each property's figures", () => {
     "Estimate, 1 Dec 2026": "$431,500",
     Owed: "$186,411",
     Equity: "$245,089",
-    "Typical growth": "+4.7% a year",
+    "Grows, typical": "+4.7% a year",
   });
 
   // The cabin has the owner's own value and no loan.
@@ -116,7 +123,7 @@ test("shows each property's figures", () => {
     "Estimate, 20 Nov 2026": "$238,000",
     Owed: "none",
     Equity: "$245,000",
-    "Typical growth": "+4.7% a year",
+    "Grows, typical": "+4.7% a year",
   });
 });
 
@@ -134,5 +141,5 @@ test("names Zillow as the source", () => {
   };
   render(<RealEstateScreen properties={unindexed} {...handlers()} />);
   expect(screen.queryByText("Home values: Zillow")).toBeNull();
-  expect(factsOf(section("Cabin"))["Typical growth"]).toBe("not known");
+  expect(factsOf(section("Cabin"))["Grows, typical"]).toBe("not known");
 });

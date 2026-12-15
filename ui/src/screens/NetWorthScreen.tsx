@@ -58,7 +58,7 @@ function Figures({ netWorth }: { netWorth: NetWorth }) {
           value: <SignedMoney amount={netWorth.change} />,
           note: netWorth.change_percent === null ? `since ${since}` : `${percentText(netWorth.change_percent)} since ${since}`,
         },
-        { label: "Saved", value: <SignedMoney amount={netWorth.saved} />, note: "income less spending, loans paid down" },
+        { label: "Saved", value: <SignedMoney amount={netWorth.saved} />, note: "income less spending" },
         { label: "Markets", value: <SignedMoney amount={netWorth.markets} />, note: "investments, after money put in" },
         { label: "Home values", value: <SignedMoney amount={netWorth.home_values} />, note: "homes held all month" },
       ]}

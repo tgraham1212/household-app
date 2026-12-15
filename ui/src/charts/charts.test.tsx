@@ -1,6 +1,6 @@
 // Requirement 7.13: a chart with 2 or more series names each one in words.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import {
@@ -233,6 +233,32 @@ test("every series is named in words", () => {
     ["Principal", "category-2"],
     ["Interest", "mark-muted"],
   ]);
+});
+
+test("the month parts tell a month's figures when the keyboard reaches the chart", () => {
+  // The pointer box gets only whole cents, as the screen's money formats require.
+  const { months: moved } = netWorthSample;
+  const strict = (minor: number) => formatMoney(minor, CURRENCY);
+  render(
+    <MonthParts
+      title="What moved it"
+      days={moved.map(({ on }) => on)}
+      parts={[
+        { name: "Saved", color: netWorthPartColors.saved, values: moved.map(({ saved }) => saved.minor) },
+        { name: "Markets", color: netWorthPartColors.markets, values: moved.map(({ markets }) => markets.minor) },
+      ]}
+      change={moved.map(({ change }) => change.minor)}
+      formatTick={strict}
+      formatValue={strict}
+    />,
+  );
+  const chart = screen.getByRole("figure", { name: "What moved it" }).querySelector("svg[tabindex]") as SVGElement;
+  fireEvent.focus(chart);
+  const box = document.querySelector(".recharts-tooltip-wrapper") as HTMLElement;
+  const [first] = moved;
+  expect(box.textContent).toContain(`Saved : ${strict(first.saved.minor)}`);
+  expect(box.textContent).toContain(`Net change : ${strict(first.change.minor)}`);
+  expect(box.textContent).not.toContain(first.on);
 });
 
 test("names at the ends of lines are spread so they do not overlap", () => {
