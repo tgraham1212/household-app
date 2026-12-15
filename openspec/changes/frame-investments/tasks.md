@@ -80,7 +80,7 @@
   - the test run sent 0 requests to Plaid or Tiingo;
   - the owner's Plaid entries in Credential Manager are as they were;
   - `git status` lists no data file.
-- [ ] 12.4 Demonstrate with the owner on the real profile and the branch's build:
+- [x] 12.4 Demonstrate with the owner on the real profile and the branch's build:
   - the owner makes a free Tiingo account and adds the key with `tools/set_tiingo_key.py`;
   - the profile upgrades to layout 4 after a safety copy;
   - a refresh reads prices;
