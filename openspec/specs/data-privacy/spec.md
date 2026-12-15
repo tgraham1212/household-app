@@ -82,7 +82,7 @@ The app SHALL keep every secret in Windows Credential Manager.
 - **THEN** the value is returned from Windows Credential Manager and appears in 0 files
 
 ### Requirement: 2.6 Outside connections are limited to an allow list
-The app SHALL open outside network connections only to hosts on its allow list, which holds 1 host, `production.plaid.com`.
+The app SHALL open outside network connections only to hosts on its allow list, which holds 2 hosts, `production.plaid.com` and `api.tiingo.com`.
 
 **Rationale:** Data that goes to fewer places can be intercepted in fewer places; later changes add hosts one by one, each with a reason.
 **Traces to:** 2, 5
@@ -94,7 +94,7 @@ The app SHALL open outside network connections only to hosts on its allow list, 
 
 #### Scenario: The allow list is inspected
 - **WHEN** the allow list is read
-- **THEN** it holds `production.plaid.com` with its reason, and no other host
+- **THEN** it holds `production.plaid.com` and `api.tiingo.com`, each with its reason, and no other host
 
 ### Requirement: 2.8 API answers are kept out of browser storage
 The engine SHALL mark every answer from its local API as not to be stored (`Cache-Control: no-store`).
