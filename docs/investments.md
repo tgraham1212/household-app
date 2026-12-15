@@ -37,7 +37,7 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
 | What | From | When |
 |---|---|---|
 | Positions: what each account holds, with the broker's price, value and cost | Plaid (`docs/connected-accounts.md`) | Each refresh, kept one record per day |
-| Activity: buys, sales, dividends, money put in and taken out | Plaid, 24 months back on the first refresh | Each refresh |
+| Activity: buys, sales, dividends, money put in and taken out | Plaid, the last 24 months | Each refresh |
 | Daily prices of every symbol held, and of `SPY`, an S&P 500 fund | Tiingo | Each refresh, for the days no one priced |
 
 ### Market prices from Tiingo

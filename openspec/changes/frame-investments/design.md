@@ -9,7 +9,8 @@ See proposal.md for why. The state this design starts from:
   - `positions`: one record per account, security and refresh day, with the quantity, the
     broker's price and value, and the cost basis when given.
   - `investment_activity`: 730 days of buys, sales, dividends and transfers on the first
-    refresh, then a 30-day overlap on each refresh after (`connections/refresh.py`). It holds
+    refresh, then a 30-day overlap on each refresh after (`connections/refresh.py`). This
+    change makes every refresh ask for the 730 days (Decision 5, 10.17). It holds
     the type and subtype, the quantity and price as exact text, and the amount in minor units,
     negative for money out (Calc 3).
   - `accounts`: the reported type and subtype. Every broker account has the kind
@@ -230,6 +231,19 @@ quantity held on that day. When Tiingo reports a split (`splitFactor` other than
 held symbol and Plaid has no `split` activity on that day, the working back applies
 Tiingo's factor. Without this, a split Plaid did not report would make every day before it
 wrong.
+
+**Every refresh reads 2 years of activity (10.17).** The owner's first refreshes stored 61
+items of activity for one connection, while Plaid held 445: Plaid collected the older
+months after the first refresh, and later refreshes asked only from 30 days before the
+newest item held. Each refresh now asks for the 730 days before today.
+
+- The cost is one or two pages a connection (500 items a page), with no charge on the
+  Trial plan.
+- An item read again replaces its stored copy (10.7), so nothing is held twice.
+- A refresh still never deletes an item: one older than 730 days stays.
+- Alternative considered: asking for 730 days only until the stored activity reaches back
+  that far. Rejected: Plaid can add a late item on any day, and the simpler rule costs
+  nothing.
 
 ### 6. Calculations: plain functions over rows
 
@@ -469,6 +483,8 @@ All requests need an open profile and refuse in the existing form.
 - **The first refresh with the key** reads about 730 days for each symbol, one request
   each. The owner's profile holds 63 symbols, so the first full read takes two refreshes
   an hour apart. After that only missing days are asked for (Decision 2).
+- **Activity that arrived late** is read by the next refresh, which asks Plaid for the full
+  730 days. Past holdings are then rebuilt from it, so some accounts gain history.
 - **Going back** means restoring the safety copy made before the upgrade, and taking the
   host off the allow list.
 
@@ -477,6 +493,7 @@ All requests need an open profile and refuse in the existing form.
 - Which of the owner's funds Tiingo prices. *Answered at the first real refresh,
   2026-12-14:* 1 symbol was not known to Tiingo. The count goes in the inspection
   checklist. The broker's prices cover it, so no design changes.
-- Whether Plaid holds investment activity older than what the first refresh stored. Some
-  accounts' activity starts in November 2026. Found by a count-only check on the owner's
-  PC; if Plaid holds more, a separate fix makes the refresh fetch it.
+- Whether Plaid holds investment activity older than what the first refresh stored.
+  *Answered 2026-12-14 by a count-only check on the owner's PC:* one connection has 445
+  items at Plaid and 61 in the profile. Every refresh now reads 730 days (Decision 5,
+  10.17).

@@ -112,7 +112,8 @@ value service.
 
 - `needs`: a new top-level need, 12: how the investments are doing.
 - `connected-accounts`: requirement 10.15 (the holdings view) now lists holdings rolled up
-  by symbol across accounts.
+  by symbol across accounts. A new requirement, 10.17: every refresh reads 2 years of
+  investment activity, so activity Plaid adds late is read.
 - `data-privacy`: requirement 2.6, the allow list, now holds 2 hosts: Plaid's and Tiingo's.
 - `visual-style`: requirement 7.19's example of a view not built yet moves from Investments
   › Performance to Assets › Net worth.

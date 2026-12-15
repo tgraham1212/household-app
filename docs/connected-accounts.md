@@ -170,10 +170,9 @@ Step 4 or 5 may be refused on its own: the institution does not offer it, or Pla
 collecting it. That part is then noted in the result and the rest of the connection is
 stored.
 
-**Investment activity** has no bookmark at Plaid. The first read asks for the 730 days
-before today. Later reads ask from 30 days before the newest item held, which reads recent
-days again in case of late corrections. An item is matched by its id, so reading it twice
-stores it once. A refresh never deletes an activity item: one that is missing from a later
+**Investment activity** has no bookmark at Plaid. Every read asks for the 730 days before
+today, because Plaid can add older items, and correct recent ones, after the first read. An
+item is matched by its id, so reading it twice stores it once. A refresh never deletes an activity item: one that is missing from a later
 answer may only have fallen out of the days asked for.
 
 ## What is stored
