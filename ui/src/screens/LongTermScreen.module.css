@@ -1,0 +1,83 @@
+/* Projections › Long term: the choice of years, the figures, the line, each part and the table. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.controls {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The line beside the assumptions. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--space-7) var(--space-8);
+  align-items: start;
+}
+
+/* Each part's small chart, side by side, and one scale among them. */
+.parts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+@media (max-width: 1100px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .parts {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+}
+
+.part {
+  min-width: 0;
+}
+
+.partHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.partName {
+  flex: 1;
+}
+
+.partToday {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-3);
+}
+
+.assumptions {
+  margin: 0 0 var(--space-5);
+  line-height: 1.5;
+}
+
+/* Today's dollars under a figure of the table. */
+.below {
+  display: block;
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.scroll {
+  overflow-x: auto;
+}

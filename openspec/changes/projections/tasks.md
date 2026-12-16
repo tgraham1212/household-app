@@ -57,14 +57,14 @@ ticks only its own group's boxes.
 
 ## 7. Piece E: the Long term screen
 
-- [ ] 7.1 Build the `RangeLine` chart (expected line, low and high lines, hover with the three figures and today's dollars, a small form for the parts on a shared scale), with stories and every series named; verify `npm --prefix ui test -- src/charts src/stories` passes
-- [ ] 7.2 Build `LongTermScreen` from round 5 B (design Decision 8) against `ui/src/fixtures/projections.ts`, with stories for 20 years, 5 years, a part held level and cash below zero; add `ui/src/screens/LongTermScreen.test.tsx::shows net worth ahead with its range, each part and the table` (the three scenarios of 14.18); mark Long term built in `ui/src/menu.ts`; verify `npm --prefix ui test` passes
-- [ ] 7.3 Name the new chart in `docs/style-guide.md` and describe the Long term view in `docs/projections.md`'s Long term section; verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
-- [ ] 7.4 Run every check in the piece's copy and commit on branch `projections-e-long-term-screen`; verify all pass
+- [x] 7.1 Build the `RangeLine` chart (expected line, low and high lines, hover with the three figures and today's dollars, a small form for the parts on a shared scale), with stories and every series named; verify `npm --prefix ui test -- src/charts src/stories` passes
+- [x] 7.2 Build `LongTermScreen` from round 5 B (design Decision 8) against `ui/src/fixtures/projections.ts`, with stories for 20 years, 5 years, a part held level and cash below zero; add `ui/src/screens/LongTermScreen.test.tsx::shows net worth ahead with its range, each part and the table` (the three scenarios of 14.18); mark Long term built in `ui/src/menu.ts`; verify `npm --prefix ui test` passes
+- [x] 7.3 Name the new chart in `docs/style-guide.md` and describe the Long term view in `docs/projections.md`'s Long term section; verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
+- [x] 7.4 Run every check in the piece's copy and commit on branch `projections-e-long-term-screen`; verify all pass
 
 ## 8. Wave 3: join, check and demonstrate
 
-- [ ] 8.1 Merge the five piece branches into `projections`, resolving any conflict in shared files, with `projections/views.py` answering from pieces B and C; verify every check passes on the joined branch
+- [x] 8.1 Merge the five piece branches into `projections`, resolving any conflict in shared files, with `projections/views.py` answering from pieces B and C; verify every check passes on the joined branch
 - [x] 8.2 Add `tests/test_projections_api.py::test_projections_stay_local` (14.20: both views answered, nothing written, nothing contacted outside the PC); verify it passes
 - [ ] 8.3 Open both views and both Settings screens on the demo profile, screenshot them, and compare with the round 5 B mock-ups; add a yearly bill to `demo.py` if a figure has nothing to show (design Decision 9); verify every figure shows and `uv run pytest tests/test_demo_profile.py` passes
 - [ ] 8.4 Update `docs/screen-map.md` (Projections' two views and their mock-ups, built; the Assumptions row) and `openspec validate projections --strict`; verify `uv run pytest tests/test_feature_docs.py tests/test_requirements.py` passes

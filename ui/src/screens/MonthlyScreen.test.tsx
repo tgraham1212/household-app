@@ -22,7 +22,7 @@ test("shows the usual month, the cushion, cash ahead and one-time costs", () => 
   // The view is opened: the five figures, each part of the screen, and the cushion's words.
   render(<MonthlyScreen monthly={monthly} />);
   expect(figures()).toEqual({
-    "Income, a usual month": "$6,240paychecks and interest",
+    "Income, a usual month": "$6,240recurring money in",
     Spending: "$4,531$3,350 essential",
     "Left over": "$1,70927.4% of income",
     "One-time, set aside": "$490a month, 12-month average",

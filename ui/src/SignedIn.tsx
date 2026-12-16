@@ -490,7 +490,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   } else if (shown === "projections/monthly" && monthly) {
     view = <MonthlyScreen monthly={monthly} />;
   } else if (shown === "projections/long-term" && longTerm) {
-    view = <LongTermScreen longTerm={longTerm} />;
+    view = <LongTermScreen longTerm={longTerm} onOpenAssumptions={() => go("settings", "assumptions")} />;
   } else if (shown === "settings/status") {
     view = <StatusScreen status={status} />;
   }

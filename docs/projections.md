@@ -119,6 +119,28 @@ month is empty.
 Figures are before tax, and steady from year to year, so the range is the only sign that
 markets rise and fall.
 
+On the screen (round 5 B), the view opens on 20 years; a choice of 5Y, 10Y or 20Y cuts the
+charts to that many years, while the figures and the table keep their fixed columns (today,
+5, 10 and 20 years). From the top:
+
+- **Figures:** net worth today, then in 5, 10 and 20 years each with its low to high range,
+  the year the mortgage is paid off, and, only when it happens, the year cash first falls
+  below zero.
+- **Net worth:** the expected line with a low line, a high line and the band between them,
+  and a marker on the year the mortgage is paid off. Pointing at a year gives the year, the
+  expected, low and high figures and the expected in today's dollars.
+- **Assumptions:** one line of what the answer used (market return low, expected and high,
+  raises, inflation, spending held level, what is put into investments and retirement, and
+  where money left over goes), with a link to Settings › Assumptions.
+- **Each part:** cash, investments, retirement, homes and loans, each on its own small chart
+  and all on one scale. Loans are drawn as the amount owed, so the mortgage falls to the
+  baseline when it is paid off. The panel says once that investments and retirement are
+  before tax.
+- **By part:** a table of every part today and in 5, 10 and 20 years with the expected
+  figure and its value in today's dollars beneath it, and net worth under the parts. Other
+  appears only when it is not nothing. Parts held level are named under the table, as is
+  Zillow when a home's growth follows its index.
+
 ## The settings
 
 Two kinds of setting are kept in the profile on this PC. Nothing about them is sent
@@ -151,8 +173,7 @@ tax rates' own defaults do not touch these. Both views read them through `assump
 | View | What it shows |
 |---|---|
 | Projections › Monthly | A usual month's income, spending, left over, set-aside and cushion; each month by kind against income, with 5 months ahead; the usual month as steps or a table; cash for the next 12 months with a line at 3 months of essentials; the cushion against the usual 3 to 6 months; and the one-time costs of the last 12 months with their total |
-
-Piece E of #15 adds the Long term row.
+| Projections › Long term | Net worth today and in 5, 10 and 20 years with its low and high range, and when the mortgage is paid off, for 5, 10 or 20 years chosen; net worth as a line with its range, the year and today's dollars on hover; the assumptions used in one line, with a link to Settings › Assumptions; each part on its own small chart on one scale, before tax for investments and retirement; each part by year as a table with today's dollars; the parts held level named under it |
 
 ## Keeping This Document Current
 

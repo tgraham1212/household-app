@@ -77,7 +77,7 @@ function Figures({ monthly, usual }: { monthly: Monthly; usual: Usual }) {
   return (
     <FigureRow
       figures={[
-        { label: "Income, a usual month", value: dollars(usual.income.minor), note: "paychecks and interest" },
+        { label: "Income, a usual month", value: dollars(usual.income.minor), note: "recurring money in" },
         { label: "Spending", value: dollars(usual.spending.minor), note: `${dollars(usual.essential.minor)} essential` },
         {
           label: "Left over",
