@@ -1,4 +1,4 @@
-"""The database layout: layout 6 (loan terms), and the steps up from layouts 1 to 5."""
+"""The database layout: layout 7 (projections), and the steps up from layouts 1 to 6."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -27,8 +27,9 @@ LAYOUT_3_TABLES = LAYOUT_2_TABLES | {
 LAYOUT_4_TABLES = LAYOUT_3_TABLES | {"prices", "price_reads", "settings"}
 # Layout 5 adds the owner's properties and their home values (docs/assets.md).
 LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index", "zip_metros"}
-# Layout 6 adds only columns: each loan's original amount and term (docs/assets.md).
-LATEST = 6
+# Layouts 6 and 7 add only columns and settings rows: each loan's original amount and term
+# (docs/assets.md), and each category's two flags and the assumptions (docs/projections.md).
+LATEST = 7
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -43,6 +44,11 @@ TRANSACTIONS = [
     (4, 3, "2026-01-06", "Maple Street Market", -8421, "USD"),
     (5, 3, "2026-01-25", "Payment received - thank you", 8421, "USD"),
 ]
+
+
+def _tax_rates(settings: dict) -> dict:
+    """The tax rows of the settings (layout 7 adds the projections' own rows beside them)."""
+    return {key: value for key, value in settings.items() if key.startswith("tax.")}
 
 
 def _tables(connection) -> set[str]:
@@ -175,7 +181,7 @@ def test_a_layout_3_profile_gains_prices_and_the_starting_tax_rates(store):
         account = connection.execute("SELECT investment_type FROM accounts").fetchone()
         assert account[0] is None, "the type follows the subtype until the owner sets one"
         rates = dict(connection.execute("SELECT key, value FROM settings").fetchall())
-        assert rates == STARTING_RATES
+        assert _tax_rates(rates) == STARTING_RATES
         assert connection.execute("SELECT COUNT(*) FROM prices").fetchone()[0] == 0
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
@@ -237,7 +243,7 @@ def test_a_layout_4_profile_gains_the_real_estate_tables(store):
         read = connection.execute("SELECT symbol, read_on, outcome FROM price_reads").fetchone()
         assert tuple(read) == ("EXIDX", "2026-12-14", "read")
         rates = dict(connection.execute("SELECT key, value FROM settings").fetchall())
-        assert rates == {**STARTING_RATES, "tax.income": "24"}
+        assert _tax_rates(rates) == {**STARTING_RATES, "tax.income": "24"}
         for table in ("properties", "home_estimates", "home_index", "zip_metros"):
             count = connection.execute(f"SELECT COUNT(*) FROM {table}")  # noqa: S608 - fixed names
             assert count.fetchone()[0] == 0
@@ -347,4 +353,83 @@ def test_a_layout_5_profile_gains_the_loan_terms(store):
     for column, bad in (("term_months", 0), ("term_months", "30 year"), ("original_minor", 12.5)):
         statement = f"UPDATE loan_details SET {column} = ?"  # noqa: S608 - fixed names
         assert "CHECK" in _refused(profile, statement, (bad,))
+    profile.close()
+
+
+def _layout_6_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 6, with a category the owner
+    added, one they renamed, and a tax rate they changed."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 6:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executescript(
+        "INSERT INTO categories (group_id, name, position) VALUES (10, 'Grooming', 3);"
+        "UPDATE categories SET name = 'Weekly shop' WHERE name = 'Groceries';"
+        "UPDATE settings SET value = '24' WHERE key = 'tax.income';"
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def test_a_layout_6_profile_gains_the_flags_and_the_assumptions(store):
+    _layout_6_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_5_TABLES
+        flags = {
+            row["name"]: (row["essential"], row["everyday"])
+            for row in connection.execute("SELECT name, essential, everyday FROM categories")
+        }
+        # The written list's values, by name.
+        assert flags["Mortgage/rent"] == (1, 0)
+        assert flags["Fuel"] == (1, 1)
+        assert flags["Dining out"] == (0, 1)
+        assert flags["Gym"] == (0, 0)
+        # A category the owner added or renamed starts Discretionary and not Everyday.
+        assert flags["Grooming"] == (0, 0)
+        assert flags["Weekly shop"] == (0, 0)
+        # The written list: 38 Essential and 10 Everyday among the 68 spending categories
+        # (the renamed one has lost its place on the list, so 37 are left).
+        assert sum(one[0] for one in flags.values()) == 37
+        assert sum(one[1] for one in flags.values()) == 9
+        settings = dict(connection.execute("SELECT key, value FROM settings").fetchall())
+        assert settings == {
+            **STARTING_RATES,
+            "tax.income": "24",
+            "projection.return_low": "4.5",
+            "projection.return_expected": "7.5",
+            "projection.return_high": "9.5",
+            "projection.raise": "3.5",
+            "projection.inflation": "2.5",
+            "projection.left_over": "cash",
+        }
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A flag is 0 or 1 and nothing else.
+    for column in ("essential", "everyday"):
+        statement = f"UPDATE categories SET {column} = ?"  # noqa: S608 - fixed names
+        assert "CHECK" in _refused(profile, statement, (2,))
+    profile.close()
+
+
+def test_a_new_profile_starts_with_the_written_list(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.read() as connection:
+        spending = (
+            "SELECT COUNT(*) FROM categories c JOIN category_groups g ON g.id = c.group_id"
+            " WHERE g.counts_as = 'spending'"
+        )
+        assert connection.execute(spending).fetchone()[0] == 68
+        assert connection.execute(spending + " AND c.essential = 1").fetchone()[0] == 38
+        assert connection.execute(spending + " AND c.essential = 0").fetchone()[0] == 30
+        assert connection.execute(spending + " AND c.everyday = 1").fetchone()[0] == 10
     profile.close()

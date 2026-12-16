@@ -29,8 +29,30 @@ held level (Calc 19).
 
 ## The settings
 
-To be written by piece A of #15: each category's Essential and Everyday settings, and the
-assumptions in Settings › Assumptions with their defaults and limits.
+Two kinds of setting are kept in the profile on this PC. Nothing about them is sent
+anywhere.
+
+**Each category's Essential and Everyday settings** (Settings › Categories). A spending
+category is Essential or Discretionary, and Everyday or not; the starting values and how they
+are changed are in `docs/cash-flow.md`. Both views read them through `category_flags`.
+
+**The assumptions** (Settings › Assumptions), each a percent a year to 2 decimal places, kept
+as exact text like the tax rates:
+
+| Assumption | Starts at | Accepted |
+|---|---|---|
+| Market return, low | 4.5 | -20 to 30 |
+| Market return, expected | 7.5 | -20 to 30 |
+| Market return, high | 9.5 | -20 to 30 |
+| Income raises | 3.5 | -10 to 20 |
+| Inflation | 2.5 | 0 to 20 |
+| Money left over | stays in cash | cash or investments |
+
+The low return must not be above the expected, and the expected must not be above the high.
+A value out of range, with more than 2 decimal places, or out of order is refused with a
+plain message and nothing is changed. A value left out of a change stays as it was. "Put back
+the defaults" returns all six to the starting values and does not touch the tax rates; the
+tax rates' own defaults do not touch these. Both views read them through `assumptions`.
 
 ## Where it shows on the screen
 

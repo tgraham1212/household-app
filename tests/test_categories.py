@@ -8,6 +8,7 @@ from household import storage
 from household.calculations import categories
 from household.calculations.vendors import vendor_key, vendor_name
 from household.cashflow import records
+from household.projections import settings
 from household.protection import format, locks, saving
 from protection_tools import PASSWORD, TEST_COST
 
@@ -530,4 +531,64 @@ def test_vendor_rule_applies_every_time(store):
         rule = connection.execute("SELECT id FROM vendor_rules").fetchone()["id"]
     records.remove_vendor_rule(profile, rule)
     assert _sorted_names(profile) == {"Personal supplies": 24, "Dining out": 1}
+    profile.close()
+
+
+def _flags_by_name(profile) -> dict[str, tuple[bool, bool]]:
+    held = settings.category_flags(profile)
+    with profile.read() as connection:
+        names = dict(connection.execute("SELECT id, name FROM categories").fetchall())
+    return {names[one]: (flag.essential, flag.everyday) for one, flag in held.items()}
+
+
+def test_essential_and_everyday(store):
+    # The starting categories (requirement 11.28): 38 Essential, 30 Discretionary and 10
+    # Everyday among the 68 spending categories.
+    profile, _ = store.create("home", PASSWORD)
+    flags = _flags_by_name(profile)
+    spending = [
+        name for _, counts_as, names in STARTING if counts_as == "spending" for name in names
+    ]
+    assert len(spending) == 68
+    assert sum(flags[name][0] for name in spending) == 38
+    assert sum(not flags[name][0] for name in spending) == 30
+    assert sum(flags[name][1] for name in spending) == 10
+    assert flags["Groceries"] == (True, True)
+    assert flags["Mortgage/rent"] == (True, False)
+    assert flags["Fuel"] == (True, True)
+    assert flags["Dining out"] == (False, True)
+    assert flags["Furniture & household"] == (False, False)
+
+    # The owner marks Gym Essential and Pharmacy Everyday; both are kept after the profile
+    # is closed and opened again, and the other flag of each stays as it was.
+    with profile.read() as connection:
+        gym = _category(connection, "Gym")
+        pharmacy = _category(connection, "Pharmacy")
+    settings.set_category_flags(profile, gym, True, None)
+    settings.set_category_flags(profile, pharmacy, None, True)
+    settings.set_category_flags(profile, pharmacy, False, None)
+    profile.close()
+    profile = store.open("home", PASSWORD)
+    flags = _flags_by_name(profile)
+    assert flags["Gym"] == (True, False)
+    assert flags["Pharmacy"] == (False, True)
+
+    # A category the owner adds starts Discretionary and not Everyday; renaming keeps flags.
+    pets = next(i for i, (name, _, _) in enumerate(STARTING, 1) if name == "Pets")
+    grooming = records.add_category(profile, pets, "Grooming")
+    assert _flags_by_name(profile)["Grooming"] == (False, False)
+    records.rename_category(profile, gym, "Fitness")
+    assert _flags_by_name(profile)["Fitness"] == (True, False)
+    # A category that does not exist is refused.
+    with pytest.raises(Exception, match="does not exist"):
+        settings.set_category_flags(profile, 9999, True, None)
+    assert grooming in settings.category_flags(profile)
+    profile.close()
+
+    # A profile made before this change takes the written list by name (11.28).
+    _layout_2_file(store, "older")
+    profile = store.open("older", PASSWORD)
+    flags = _flags_by_name(profile)
+    assert sum(flags[name][0] for name in spending) == 38
+    assert sum(flags[name][1] for name in spending) == 10
     profile.close()
