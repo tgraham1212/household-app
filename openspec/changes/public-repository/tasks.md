@@ -56,7 +56,7 @@ files live in the session's scratch folder only.
   - Dependabot alerts and private vulnerability reporting.
 
   Verify each reads back as on, and record the rows "GitHub push protection" and "Outside pull requests wait for approval".
-- [ ] 5.5 Push the rewritten `public-repository` branch, open its pull request, and add branch protection on `main` (a pull request and the Checks, Window and Secret scan jobs required, no review required). Verify:
+- [x] 5.5 Push the rewritten `public-repository` branch, open its pull request, and add branch protection on `main` (a pull request and the Checks, Window and Secret scan jobs required, no review required). Verify:
   - all three jobs are green on the pull request, and 2.15's test runs in Checks;
   - a direct push to `main` with the PC's hook skipped is refused by GitHub, using a throwaway commit that is never kept;
   - the "Branch protection on main" row is recorded, along with the "CI run on pull request" and "CI secret scan" rows with this pull request's numbers.
