@@ -60,13 +60,13 @@
 
 - [x] 10.1 Extend `tests/test_window_e2e.py` so a real start and sign-in to the demo profile opens Assets › Net worth and Debts and Settings › Real estate, and assert the start made no outside connection; verify `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1` passes with none skipped
 - [x] 10.2 Run `uv run ruff check`, `npm --prefix ui test`, `npm --prefix ui run build`, `npm --prefix ui run build-storybook`, `cargo fmt --check`, `cargo clippy` with warnings as errors, `cargo test`, `uv run pytest` with `HOUSEHOLD_REQUIRE_WINDOW=1`, and `pre-commit run --all-files`; verify all exit 0, including the named-test-exists check for every requirement of this change
-- [ ] 10.3 Confirm the change's boundaries. Verify each by its output:
+- [x] 10.3 Confirm the change's boundaries. Verify each by its output:
   - no file in the change holds a real address, ZIP code, account name or amount from the owner's profile;
   - the test run sent 0 requests to Plaid, Tiingo, RentCast or Zillow;
   - the owner's entries in Credential Manager are as they were;
   - `settings.json` was not written by any test outside a temporary folder;
   - `git status` lists no data file.
-- [ ] 10.4 After group 11, demonstrate with the owner on the real profile and the branch's build:
+- [x] 10.4 After group 11, demonstrate with the owner on the real profile and the branch's build:
   - the owner makes a free RentCast account and adds the key with `tools/set_rentcast_key.py`;
   - the profile upgrades to layout 5 after a safety copy;
   - the owner adds the home in Settings › Real estate and links the mortgage;
