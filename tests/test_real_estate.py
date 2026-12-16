@@ -223,7 +223,16 @@ def test_rentcast_refusals_are_told_apart(rentcast):
         _source().fetch_value_estimate(ADDRESS, {})
     assert refused.value.code == rentcast_source.KEY_REFUSED
 
-    rentcast.refuse_key, rentcast.slow_down = False, True
+    # A key whose API plan is not turned on is told apart from a refused key.
+    rentcast.refuse_key, rentcast.plan_inactive = False, True
+    with pytest.raises(Refused) as refused:
+        _source().fetch_value_estimate(ADDRESS, {})
+    assert refused.value.code == rentcast_source.PLAN_INACTIVE
+    assert str(refused.value) == (
+        "RentCast's API plan is not active. Turn it on in RentCast's API dashboard."
+    )
+
+    rentcast.plan_inactive, rentcast.slow_down = False, True
     with pytest.raises(Refused) as refused:
         _source().fetch_value_estimate(ADDRESS, {})
     assert refused.value.code == rentcast_source.OVER_LIMIT
@@ -275,6 +284,15 @@ def test_a_failure_leaves_the_rest_whole(store, home, double, credentials, rentc
     assert result["home_values"] == "RentCast asked the app to slow down."
     assert len(rentcast.requests) == 2, "one request each time, then it stops"
     rentcast.slow_down = False
+
+    # The key's API plan is not turned on: the result says where to turn it on.
+    rentcast.plan_inactive = True
+    result = refreshed(date(2026, 12, 14))
+    assert result["home_values"] == (
+        "RentCast's API plan is not active. Turn it on in RentCast's API dashboard."
+    )
+    assert len(rentcast.requests) == 3, "one request, then it stops"
+    rentcast.plan_inactive = False
 
     # An address RentCast does not know: its earlier estimates are kept, and it is named.
     result = refreshed(date(2026, 12, 14))

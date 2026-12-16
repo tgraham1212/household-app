@@ -2,7 +2,8 @@
 
 It answers GET requests for a home's value estimate, in the shape RentCast's documents give,
 with invented figures, and can play the awkward cases: an address it has no estimate for, a
-refused key, too many requests, and no internet at all.
+refused key, a key whose API plan is not turned on, too many requests, and no internet at
+all.
 
     rentcast = RentCastDouble()
     rentcast.estimate("12 Example Lane, Springfield, IL 00000", 431500, 395000, 468000)
@@ -28,6 +29,7 @@ class RentCastDouble:
         self.requests: list[tuple[str, dict]] = []
         self.offline = False
         self.refuse_key = False
+        self.plan_inactive = False  # a key whose API plan is not turned on
         self.slow_down = False
         self.empty_answer: set[str] = set()  # addresses answered 200 with no price
 
@@ -51,6 +53,13 @@ class RentCastDouble:
             raise net.Unreachable("no connection to the internet")
         if self.refuse_key or headers.get("x-api-key") != KEY:
             raise net.HttpError(401, b'{"message": "Invalid API key"}')
+        if self.plan_inactive:
+            raise net.HttpError(
+                403,
+                b'{"status": 403, "error": "billing/subscription-inactive",'
+                b' "message": "The provided API key is not associated with an active API'
+                b' subscription."}',
+            )
         if self.slow_down:
             raise net.HttpError(429, b'{"message": "Too many requests"}')
         if parts.path != PATH:

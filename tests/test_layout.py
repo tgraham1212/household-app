@@ -1,4 +1,4 @@
-"""The database layout: layout 5 (real estate), and the steps up from layouts 1 to 4."""
+"""The database layout: layout 6 (loan terms), and the steps up from layouts 1 to 5."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -27,7 +27,8 @@ LAYOUT_3_TABLES = LAYOUT_2_TABLES | {
 LAYOUT_4_TABLES = LAYOUT_3_TABLES | {"prices", "price_reads", "settings"}
 # Layout 5 adds the owner's properties and their home values (docs/assets.md).
 LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index", "zip_metros"}
-LATEST = 5
+# Layout 6 adds only columns: each loan's original amount and term (docs/assets.md).
+LATEST = 6
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -302,4 +303,48 @@ def test_a_layout_4_profile_gains_the_real_estate_tables(store):
         values = list(good)
         values[column] = bad
         assert "CHECK" in _refused(profile, insert, values)
+    profile.close()
+
+
+def _layout_5_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 5, with a mortgage and its
+    details."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 5:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executescript(
+        "INSERT INTO accounts (id, name, kind, currency) VALUES (1, 'Home Loan', 'loan', 'USD');"
+        "INSERT INTO loan_details (account_id, interest_rate, next_payment_on,"
+        " next_payment_minor, maturity_on, currency)"
+        " VALUES (1, '3.25', '2027-01-02', 165000, NULL, 'USD');"
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def test_a_layout_5_profile_gains_the_loan_terms(store):
+    _layout_5_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_5_TABLES
+        loan = connection.execute("SELECT * FROM loan_details").fetchone()
+        kept = ("interest_rate", "next_payment_on", "next_payment_minor", "maturity_on")
+        assert tuple(loan[key] for key in kept) == ("3.25", "2027-01-02", 165000, None)
+        assert (loan["original_minor"], loan["term_months"]) == (None, None)
+
+    # The two are kept as whole numbers above 0.
+    with profile.change() as connection:
+        connection.execute("UPDATE loan_details SET original_minor = 30000000, term_months = 360")
+    for column, bad in (("term_months", 0), ("term_months", "30 year"), ("original_minor", 12.5)):
+        statement = f"UPDATE loan_details SET {column} = ?"  # noqa: S608 - fixed names
+        assert "CHECK" in _refused(profile, statement, (bad,))
     profile.close()

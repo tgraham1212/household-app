@@ -4,6 +4,7 @@ Decision 8; docs/assets.md, docs/local-api.md)."""
 import pytest
 from conftest import enter
 from household import demo
+from household.calculations import loans
 from protection_tools import make_profile, sign_in
 
 READS = ["/api/assets/net-worth", "/api/assets/debts", "/api/properties"]
@@ -110,6 +111,33 @@ def test_debts(shown):
         2500,
         "26.99",
     )
+
+
+def test_debts_with_no_maturity_date(app, store):
+    # A lender that gives no maturity date, but the original amount and term (13.20).
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    with profile.change() as connection:
+        connection.execute(
+            "UPDATE loan_details SET maturity_on = NULL, original_minor = 40000000,"
+            " term_months = 360"
+        )
+        rate = connection.execute("SELECT interest_rate FROM loan_details").fetchone()[0]
+    profile.close()
+    client = enter(app)
+    assert sign_in(client, demo.DEMO_NAME, demo.DEMO_PASSWORD).status_code == 200
+
+    (loan,) = client.get("/api/assets/debts").json()["loans"]
+    lender = loans.lender_payment(loans.Loan(rate, None, None, None, 40000000, 360))
+    assert _minor(loan["principal_and_interest"]) == lender
+    assert loan["paid_off"] is not None and loan["paid_off"] < "2056-12"
+    principal = sum(_minor(year["principal"]) for year in loan["years"])
+    assert principal == _minor(loan["owed"]), "the payments clear what is owed"
+    assert loan["years"][-1]["year"] == int(loan["paid_off"][:4])
+
+    # The loan is worked back on Net worth, not held at its earliest balance.
+    held = client.get("/api/assets/net-worth?period=all").json()["held"]
+    assert "loan" not in {part["kind"] for part in held}
 
 
 def test_properties(shown):

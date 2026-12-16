@@ -134,6 +134,7 @@ def test_a_card_and_a_mortgage(store, home, double):
     assert loan["account_id"] == _account_id(home, "Home Loan")
     assert (loan["interest_rate"], loan["next_payment_on"]) == ("3.375", "2027-02-01")
     assert loan["next_payment_minor"] == 183055
+    assert (loan["original_minor"], loan["term_months"]) == (33000000, 360)
     # What is owed is a positive figure, with the kind saying it is a debt.
     owed = _one(home, "SELECT kind, current_minor FROM accounts JOIN balances"
                       " ON balances.account_id = accounts.id WHERE name = 'Home Loan'")

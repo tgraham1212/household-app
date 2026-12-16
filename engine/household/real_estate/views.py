@@ -162,7 +162,7 @@ def debts(profile: OpenProfile) -> dict:
         found_loans = []
         for row in connection.execute(
             "SELECT accounts.id, accounts.name, interest_rate, next_payment_minor,"
-            " next_payment_on, maturity_on FROM accounts"
+            " next_payment_on, maturity_on, original_minor, term_months FROM accounts"
             " LEFT JOIN loan_details ON loan_details.account_id = accounts.id"
             " WHERE accounts.kind = 'loan' AND accounts.currency = ?",
             (CURRENCY,),
@@ -172,6 +172,8 @@ def debts(profile: OpenProfile) -> dict:
                 row["next_payment_minor"],
                 row["next_payment_on"],
                 row["maturity_on"],
+                row["original_minor"],
+                row["term_months"],
             )
             owed = _latest_balance(connection, row["id"])
             payment = loans.principal_and_interest(loan, owed)
@@ -188,7 +190,7 @@ def debts(profile: OpenProfile) -> dict:
                     "escrow": _money(loans.escrow(loan, payment)),
                     "payment": _money(row["next_payment_minor"]),
                     "next_due_on": row["next_payment_on"],
-                    "paid_off": loans.paid_off(loan) if payment is not None else None,
+                    "paid_off": loans.paid_off(loan, owed) if payment is not None else None,
                     "years": [
                         {
                             "year": year["year"],

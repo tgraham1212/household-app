@@ -178,13 +178,21 @@ def test_card_and_loan_details():
     mortgage = convert.loan_details(
         {"account_id": "a-4", "interest_rate": {"percentage": 3.375, "type": "fixed"},
          "next_monthly_payment": 1830.55, "next_payment_due_date": "2027-02-01",
-         "maturity_date": "2051-06-01"},
+         "maturity_date": "2051-06-01", "origination_principal_amount": 300000,
+         "loan_term": "30 year"},
         "USD",
     )
     assert mortgage["interest_rate"] == "3.375"
     assert mortgage["next_payment_minor"] == 183055
     assert mortgage["maturity_on"] == "2051-06-01"
     assert mortgage["last_payment_minor"] is None
+    # The original amount and the term, kept for a lender that gives no maturity date.
+    assert (mortgage["original_minor"], mortgage["term_months"]) == (30000000, 360)
+    for term, months in (
+        ("15 year", 180), ("180 month", 180), ("30 Years", 360), ("thirty years", None),
+        ("30", None), ("0 year", None), (None, None), (30, None),
+    ):
+        assert convert.term_months(term) == months, term
 
     student = convert.loan_details(
         {"account_id": "a-5", "interest_rate_percentage": 5.25, "minimum_payment_amount": 120,
@@ -193,6 +201,7 @@ def test_card_and_loan_details():
     )
     assert student["interest_rate"] == "5.25" and student["maturity_on"] == "2031-09-01"
     assert student["next_payment_minor"] is None, "no currency, so the amount is not given"
+    assert (student["original_minor"], student["term_months"]) == (None, None)
 
 
 def test_a_record_of_an_unknown_shape_is_refused():

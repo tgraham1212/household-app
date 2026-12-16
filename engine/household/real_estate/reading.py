@@ -105,7 +105,7 @@ def read_estimates(properties: list[dict], profiles: ProfileStore, today: date) 
             read["notes"].append(str(error))
             break
         except Refused as error:
-            if error.code in (rentcast.KEY_REFUSED, rentcast.OVER_LIMIT):
+            if error.code in (rentcast.KEY_REFUSED, rentcast.PLAN_INACTIVE, rentcast.OVER_LIMIT):
                 read["notes"].append(str(error))
                 break
             read["notes"].append(f"{error} {prop['name']} was not read.")

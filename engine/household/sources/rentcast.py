@@ -23,7 +23,10 @@ CURRENCY = "USD"
 
 # The codes a refusal carries, for the refresh to tell apart (design Decision 1).
 KEY_REFUSED = "KEY_REFUSED"
+PLAN_INACTIVE = "PLAN_INACTIVE"
 OVER_LIMIT = "OVER_LIMIT"
+# RentCast's own code for a key whose API plan is not turned on.
+_INACTIVE_PLAN = "billing/subscription-inactive"
 
 # The owner's details, by the names RentCast gives them.
 _DETAILS = {"beds": "bedrooms", "baths": "bathrooms", "square_feet": "squareFootage"}
@@ -39,8 +42,24 @@ def address_text(street: str, city: str, state: str, zip_code: str) -> str:
     return f"{street.strip()}, {city.strip()}, {state.strip().upper()} {zip_code.strip()}"
 
 
-def _refusal(status: int) -> Refused:
-    """What an answer that is not an estimate means. RentCast's own text is never kept."""
+def _error_code(body: bytes) -> str | None:
+    """RentCast's code for a refusal, such as "auth/api-key-invalid", when it gives one."""
+    try:
+        answer = json.loads(body)
+    except (ValueError, TypeError):
+        return None
+    code = answer.get("error") if isinstance(answer, dict) else None
+    return code if isinstance(code, str) else None
+
+
+def _refusal(status: int, body: bytes = b"") -> Refused:
+    """What an answer that is not an estimate means. Only RentCast's code is read; its own
+    text is never kept."""
+    if status == 403 and _error_code(body) == _INACTIVE_PLAN:
+        return Refused(
+            "RentCast's API plan is not active. Turn it on in RentCast's API dashboard.",
+            PLAN_INACTIVE,
+        )
     if status in (401, 403):
         return Refused("RentCast refused the key.", KEY_REFUSED)
     if status == 429:
@@ -68,7 +87,7 @@ class RentCastSource(HomeValueSource):
         except net.HttpError as error:
             if error.status == 404:
                 return None
-            raise _refusal(error.status) from None
+            raise _refusal(error.status, error.body) from None
         try:
             answer = json.loads(raw)
         except ValueError:

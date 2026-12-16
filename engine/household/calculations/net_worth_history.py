@@ -286,8 +286,8 @@ def load(
         if row["account_id"] in accounts:
             accounts[row["account_id"]].transactions.append((row["posted_on"], row["amount_minor"]))
     for row in connection.execute(
-        "SELECT account_id, interest_rate, next_payment_minor, next_payment_on, maturity_on"
-        " FROM loan_details"
+        "SELECT account_id, interest_rate, next_payment_minor, next_payment_on, maturity_on,"
+        " original_minor, term_months FROM loan_details"
     ):
         if row["account_id"] in accounts:
             accounts[row["account_id"]].loan = loans.Loan(
@@ -295,6 +295,8 @@ def load(
                 row["next_payment_minor"],
                 row["next_payment_on"],
                 row["maturity_on"],
+                row["original_minor"],
+                row["term_months"],
             )
     for account_id, history in histories.items():
         if account_id in accounts:

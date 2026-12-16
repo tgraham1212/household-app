@@ -190,7 +190,7 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `securities` | Ticker, name, kind | Once each |
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |
-| `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate | The latest only |
+| `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate; for a loan, also its maturity date, original amount and term | The latest only |
 
 ## From a terminal
 

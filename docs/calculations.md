@@ -667,6 +667,12 @@ from the next payment to the maturity date, both included:
 
 - **Principal and interest:** `P = B × r ÷ (1 − (1 + r)^−n)`, to the cent; `B ÷ n` at a
   rate of 0.
+- **With no maturity date given,** from the original amount `A` and the term of `m`
+  months: `P = A × r ÷ (1 − (1 + r)^−m)`, to the cent (`A ÷ m` at a rate of 0), the
+  payment the lender charges. The schedule below is run with it from today's balance until
+  the balance is cleared, and the last payment's month is when the loan is paid off; that
+  day stands in for the maturity date everywhere else. When a month's interest on the
+  balance is `P` or more, the payment never clears it, and the figures are not known.
 - **Escrow:** the next payment less `P`, when that is above 0.
 - **Schedule:** each month the interest is the balance × `r`, to the cent, the principal is
   `P` less the interest, and the last payment clears the balance; the months are summed by
@@ -679,8 +685,8 @@ Payment days fall on the day of the month of the next payment, clipped to the mo
 length (the 31st falls on the 30th in April). Every cent is rounded half to even (Calc 1).
 
 **Data sources:** each loan's details from its institution (`loan_details`: the rate,
-the next payment and its day, the maturity date) and its recorded balances
-(`docs/connected-accounts.md`).
+the next payment and its day, the maturity date, the original amount and the term) and its
+recorded balances (`docs/connected-accounts.md`).
 
 **Description:** A mortgage owing 186,411.00 at 3.25%, with 191 payments left from January
 2027 to November 2042, has a principal and interest of 1,251.36 a month. With a next
@@ -689,13 +695,21 @@ of principal and 5,923.70 of interest, and in 2042, its last year, 13,544.86 and
 Recorded at 186,411.00 on 13 December 2026, with payments on the 2nd, it owed 187,155.48
 at the end of 30 November: the December payment undone.
 
+The same mortgage from a lender that gives no maturity date, which began as 300,000.00
+over 30 years, pays the lender's 1,305.62 a month, so 344.38 of the 1,650.00 is escrow. At
+that payment it is paid off in January 2042, after 181 payments.
+
 **Assumptions:**
 
 - A loan is taken as fixed-rate and fully amortizing. An adjustable rate, an interest-only
   period or extra principal payments make the figures wrong between recorded balances;
   each recorded balance puts them right again.
-- Without a rate, a maturity date or a balance, the split, the schedule and the payoff are
-  not known, and the loan is held at its first recorded balance before it.
+- Without a rate or a balance, or without both a maturity date and the original amount
+  and term, the split, the schedule and the payoff are not known, and the loan is held at
+  its first recorded balance before it.
+- With no maturity date, the rate is taken as the one the loan began with. A loan whose
+  rate or terms changed since gets a payment from terms it no longer has; the payoff month
+  shown can be checked against a statement.
 - The loan account's own transactions are not used: institutions give few or none, and the
   payment seen in checking does not say how much was principal.
 

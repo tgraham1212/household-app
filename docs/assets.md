@@ -13,7 +13,8 @@ typical home values in your area. Nothing here can change anything at a bank or 
   `engine/household/real_estate/records.py` (adding, changing and removing a property),
   `engine/household/real_estate/reading.py` (home values in a refresh),
   `engine/household/real_estate/views.py` (the answers for Net worth, Debts and Real estate),
-  `engine/household/storage/migrations/005_real_estate.sql` (where it is stored),
+  `engine/household/storage/migrations/005_real_estate.sql` and
+  `engine/household/storage/migrations/006_loan_terms.sql` (where it is stored),
   `engine/household/calculations/loans.py` (a loan's payment, schedule and past balances,
   Calc 15), `engine/household/calculations/home_values.py` (home values and growth, Calc 16),
   `engine/household/calculations/net_worth_history.py` (net worth at each month end and what
@@ -28,7 +29,8 @@ typical home values in your area. Nothing here can change anything at a bank or 
 
 - **Your accounts,** from Plaid (`docs/connected-accounts.md`): each refresh records every
   account's balance, and brings in up to 24 months of transactions. A loan also gives its
-  rate, next payment and maturity date.
+  rate, next payment and maturity date, and its original amount and term. Some lenders give
+  no maturity date; the original amount and term then stand in for it.
 - **Your investments' values over time,** rebuilt from their trades and market prices
   (`docs/investments.md`).
 - **Each home's value today,** from RentCast's estimate for its address, at most once a month
@@ -43,7 +45,8 @@ Each figure is in `docs/calculations.md`:
 - **Net worth today** (Calc 9): every account's latest balance, cards and loans owed, plus
   each home's value. A home or account with no figure known is named, not counted as 0.
 - **A loan** (Calc 15): its monthly principal and interest from its balance, rate and
-  maturity; the rest of the payment is escrow; principal and interest by year until it is
+  maturity, or, when the lender gives no maturity date, the lender's payment from its
+  original amount and term; the rest of the payment is escrow; principal and interest by year until it is
   paid off; and its past balances, worked back one payment at a time.
 - **A home's past values** (Calc 16): today's value moved back along its area's index; and
   the slowest, typical and fastest 10-year growth the area has had.
@@ -51,6 +54,16 @@ Each figure is in `docs/calculations.md`:
   transactions, investments from their rebuilt values, loans and homes as above, at each
   month end; and each month's change split into saved, markets and home values. An account
   or home held at a fixed figure for part of the time is named.
+
+## Setting it up
+
+1. Make a free account at RentCast, create an API key on its Developer plan, and turn the
+   plan on in RentCast's API dashboard. RentCast asks for a card even for the free plan,
+   and refuses the key until the plan is on; a refresh then says "RentCast's API plan is
+   not active". The app stops at 10 requests a month, well inside the 50 free ones.
+2. Add the key with `uv run python -m tools.set_rentcast_key`. It asks for the key without
+   showing it and keeps it in Windows Credential Manager (`docs/privacy.md`).
+3. Add each home in Settings › Real estate, link its loan, and refresh.
 
 ## In a refresh
 
@@ -74,6 +87,7 @@ view or saving a property sends nothing.
 |---|---|---|
 | No RentCast key on this PC | Home values were not read: no RentCast key is held on this PC. | Nothing is sent to RentCast |
 | RentCast has no estimate for an address | RentCast has no estimate for <property>. | The next property is asked |
+| The key's API plan is not turned on | RentCast's API plan is not active. Turn it on in RentCast's API dashboard. | No more requests this refresh |
 | RentCast refuses the key | RentCast refused the key. | No more requests this refresh |
 | RentCast asks the app to slow down | RentCast asked the app to slow down. | No more requests this refresh |
 | RentCast cannot be reached | RentCast could not be reached. | No more requests this refresh |
@@ -84,7 +98,10 @@ view or saving a property sends nothing.
 ## Where it is stored
 
 Inside your encrypted profile, in the tables layout 5 adds (`005_real_estate.sql`). An
-address says where you live, so none of this is kept anywhere else.
+address says where you live, so none of this is kept anywhere else. Layout 6
+(`006_loan_terms.sql`) adds each loan's original amount (in whole cents) and its term (in
+months; "30 year" is kept as 360) to `loan_details`, the loan details Plaid gives
+(`docs/connected-accounts.md`).
 
 | Table | What it holds |
 |---|---|

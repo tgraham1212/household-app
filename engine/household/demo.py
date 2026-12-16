@@ -683,7 +683,10 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
                 "INSERT INTO card_details VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows["card_details"]
             )
             connection.execute(
-                "INSERT INTO loan_details VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows["loan_details"][0]
+                "INSERT INTO loan_details (account_id, interest_rate, next_payment_on,"
+                " next_payment_minor, maturity_on, last_payment_minor, last_payment_on,"
+                " currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                rows["loan_details"][0],
             )
             connection.executemany(
                 "INSERT INTO properties (id, name, use, street, city, state, zip, beds, baths,"
