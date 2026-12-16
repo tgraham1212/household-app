@@ -142,7 +142,7 @@ export const monthly: Monthly = {
 /** A loan whose payment was not found in spending, so it was added as a bill (14.5). */
 export const monthlyAddedLoan: Monthly = { ...monthly, added_loans: ["Home Mortgage"] };
 
-/** A new profile: not yet a whole month of history. */
+/** A new profile: not yet a whole month of history, so nothing is projected; only cash is known. */
 export const monthlyNoHistory: Monthly = {
   today: TODAY,
   months_used: 0,
@@ -150,7 +150,7 @@ export const monthlyNoHistory: Monthly = {
   set_aside: null,
   cushion: { cash: usd(CASH), months: null, line: null },
   months: [],
-  cash_ahead: [{ on: TODAY, cash: usd(CASH), bills: [] }],
+  cash_ahead: [],
   one_time: { rows: [], total: usd(0) },
   added_loans: [],
 };
