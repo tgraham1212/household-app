@@ -56,7 +56,8 @@ growth band, net worth history and loan schedules.
 - **Net worth over 2 years.** Each month end is worked out from:
   - **investment accounts:** the rebuilt history from change 2a;
   - **bank and card balances:** worked back from 24 months of transactions;
-  - **loans:** worked back from each loan's rate, payment and balance;
+  - **loans:** worked back from each loan's rate, payment and balance. When the lender gives
+    no maturity date, the payment comes from the loan's original amount and term;
   - **properties:** today's value, moved back along the Zillow index.
 - **Assets › Net worth:**
   - **Line chart:** net worth at each month end, on an axis close to the figures, so changes
@@ -124,6 +125,9 @@ Not in this change: rentals (issue #13), and the Projections views and their ass
     - properties;
     - RentCast estimates;
     - the Zillow index rows.
+
+    A second step, `006_loan_terms.sql`, keeps each loan's original amount and term. It
+    was added after the owner's demo found a lender that gives no maturity date.
   - **Calculations:**
     - Calc 9 (net worth) gains property values.
     - New sections Calc 15 (loans), Calc 16 (home values) and Calc 17 (net worth over

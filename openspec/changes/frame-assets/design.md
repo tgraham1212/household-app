@@ -12,7 +12,8 @@ See proposal.md for why. The state this design starts from (branch `frame-invest
   - `card_details`: statement balance and date, minimum payment, due date, last payment,
     purchase rate.
   - `loan_details`: rate (exact text, percent a year), next payment amount and date,
-    maturity date, last payment.
+    maturity date, last payment. Layout 6 adds the original amount and the term
+    (Decision 3).
   - `settings`: the owner's settings by name (layout 4), holding the tax rates.
   - Change 2a's rebuilt investment history: `holdings_history.rebuild` gives each
     investment account's value on each day; `returns.money_put_in` gives money put in.
@@ -102,7 +103,8 @@ See proposal.md for why. The state this design starts from (branch `frame-invest
 |---|---|
 | 200 with a price | Stores the estimate (13.17) |
 | 200 with no price, or 404 | "RentCast has no estimate for <property>"; earlier estimates kept |
-| 401 or 403 | "RentCast refused the key"; no more requests this refresh |
+| 403 with RentCast's code `billing/subscription-inactive` | "RentCast's API plan is not active. Turn it on in RentCast's API dashboard."; no more requests this refresh |
+| Any other 401 or 403 | "RentCast refused the key"; no more requests this refresh |
 | 429 | "RentCast asked the app to slow down"; no more requests this refresh |
 | Anything else | "Refused by RentCast (<status>)" for that property |
 | No answer | "RentCast could not be reached"; no more requests this refresh |
@@ -205,6 +207,14 @@ Two more things are added:
 
 All of this sits inside the encrypted profile: the address says where the owner lives.
 
+**Layout 6, `006_loan_terms.sql`** (added on 2026-12-15, after the owner's demo found a
+lender that gives Plaid no maturity date):
+- `loan_details` gains `original_minor` and `term_months`.
+- They are read from Plaid's `origination_principal_amount` and `loan_term`. A term reads
+  "N year" or "N month"; "30 year" becomes 360. Any other form is kept as not known.
+- It adds columns only, so no existing value changes.
+- The start date is not kept: nothing works from it.
+
 ### 4. Bank and card balances worked back (Calc 17, 13.18, 13.19)
 
 `calculations/net_worth_history.py` finds each account's balance at the end of a day D
@@ -234,6 +244,16 @@ as in Calc 1:
   both included.
 - **Principal and interest:** `P = B·r ÷ (1 − (1+r)^−n)`, to the cent. At a rate of 0 it
   is `B ÷ n`.
+- **With no maturity date, but the original amount A and the term m in months:**
+  - `P = A·r ÷ (1 − (1+r)^−m)` to the cent, the lender's own payment; `A ÷ m` at a rate of 0.
+  - The payments left are counted by running the schedule below with that P from today's
+    balance until the balance is cleared. The last one's month is the payoff month, and
+    stands in for `maturity_on` in the schedule and the working back.
+  - When a month's interest on the balance is P or more, the figures are not known: the
+    original terms do not fit the balance, for example after a rate change.
+  - *Why not the start date plus the term:* the first payment falls a month or two after
+    the start, so that end date can be a month off, which puts P off by a few dollars. The
+    original terms give the payment the lender actually charges.
 - **Escrow:** `next_payment − P`, when that is above 0.
 - **Schedule:** each month, the interest is `B·r` to the cent, the principal is `P` less
   the interest, and the last payment clears the balance. The months are then summed by
@@ -243,9 +263,9 @@ as in Calc 1:
   to the cent.
 - **Payment days** fall on the day of the month of `next_payment_on`, clipped to the
   month's length.
-- **Without a rate, a maturity date or a balance,** the payment split, the schedule and the
-  working back are "not known". Before its first record, the loan is held at its first
-  recorded balance and named (13.28).
+- **Without a rate or a balance, or without both a maturity date and the original terms,**
+  the payment split, the schedule and the working back are "not known". Before its first
+  record, the loan is held at its first recorded balance and named (13.28).
 
 *Why not work back from the loan account's own transactions:* Plaid gives loan accounts
 few or none. The payment shows in checking as a transfer that does not say how much was
@@ -387,7 +407,7 @@ refresh sends 0 requests (13.8).
   It is registered in `docs/feature-docs.toml` with:
   - `net_worth.py`, `net_worth_history.py`, `loans.py` and `home_values.py`;
   - `sources/rentcast.py` and `sources/zillow.py`;
-  - `real_estate/`, the three screens and `005_real_estate.sql`.
+  - `real_estate/`, the three screens, `005_real_estate.sql` and `006_loan_terms.sql`.
 - **`docs/calculations.md`:** Calc 9 is updated, and Calc 15 (Loans), 16 (Home values) and
   17 (Net worth over time) are added.
 - **`docs/privacy.md`:** what RentCast is sent (the address), that Zillow is sent nothing,
@@ -396,7 +416,7 @@ refresh sends 0 requests (13.8).
 - **The other docs:**
   - `docs/connected-accounts.md`: the refresh's new steps.
   - `docs/local-api.md`: the new requests.
-  - `docs/profiles.md`: layout 5.
+  - `docs/profiles.md`: layouts 5 and 6.
   - `docs/style-guide.md`: the home values chart colour.
   - `docs/screen-map.md`: Net worth, Debts and Real estate rows, with their rounds and
     dates.
@@ -416,6 +436,10 @@ refresh sends 0 requests (13.8).
 - **[A loan that is not fixed-rate]** An adjustable rate or extra payments make the
   worked-back balances wrong. → They are put right at each recorded balance. The past
   balances are worked out, not stored, so a corrected rule changes them all.
+- **[Original terms that no longer hold]** With no maturity date, a loan whose rate or
+  terms were changed after it began gets a payment from terms it no longer has. → A
+  payment that cannot cover a month's interest is shown as not known. A smaller mismatch
+  shows as a payoff month the owner can check against a statement (task 10.4).
 - **[Zillow moves or renames its files]** Zillow has changed these paths before.
   → The address is one constant.
   → A 404 reads "Zillow's file was not found" and leaves the index as it is, with past
@@ -438,14 +462,18 @@ refresh sends 0 requests (13.8).
 
 ## Migration Plan
 
-1. Layout 5 is applied when a profile at layout 4 is opened, inside the usual safety copy.
-   It adds tables only, so no existing value changes. `tests/test_layout.py` checks that a
-   layout 4 profile keeps every value.
+1. Layouts 5 and 6 are applied when an older profile is opened, inside the usual safety
+   copy. They add tables and columns only, so no existing value changes.
+   `tests/test_layout.py` checks that a layout 4 profile, and a layout 5 one, keep every
+   value. The owner's profile is already at layout 5 from the demo, so it takes layout 6
+   alone.
 2. The owner's steps, written in `docs/assets.md`:
-   - Create a free RentCast account and an API key on its Developer plan.
+   - Create a free RentCast account and an API key on its Developer plan, and turn the
+     plan on. RentCast asks for a card even for the free plan; the key is refused until
+     the plan is on.
    - Run `uv run python -m tools.set_rentcast_key`.
    - Add the home in Settings › Real estate, link the mortgage, and refresh.
-3. **Rollback:** a profile at layout 5 does not open in an older build, as with every
+3. **Rollback:** a profile at layout 5 or 6 does not open in an older build, as with every
    layout step. The safety copy taken before the layout step is the way back.
 4. Merge order: change 2a's pull request merges and is archived first. This branch is then
    moved onto `main`. Its deltas for 2.6 and 7.19 replace 2a's wording.

@@ -33,7 +33,7 @@ The app SHALL take a bank, other or credit card account's balance on a day befor
 - **THEN** its balance at every month end before 2025-12-15 is 9,000.00 USD
 
 ### Requirement: 13.20 A loan's monthly payment is split into principal and interest
-The app SHALL take a loan's monthly principal and interest as the payment that pays off its balance by its maturity month at its rate: P = B × r ÷ (1 − (1 + r)^−n), with r the yearly rate ÷ 12 and n the payments left, to the nearest cent.
+The app SHALL take a loan's monthly principal and interest as P = B × r ÷ (1 − (1 + r)^−n) to the nearest cent, with B its balance, r the yearly rate ÷ 12 and n the payments left to its maturity month; or, with no maturity date given, as P = A × r ÷ (1 − (1 + r)^−m) from its original amount A and term of m months, paid off in the month of the last payment its balance needs.
 
 **Traces to:** 13, 4
 **Verified by:** Test: `tests/test_loans.py::test_principal_and_interest`
@@ -42,8 +42,16 @@ The app SHALL take a loan's monthly principal and interest as the payment that p
 - **WHEN** a mortgage owes 186,411.00 USD at 3.25% a year, with 191 monthly payments left from January 2027 to November 2042
 - **THEN** its principal and interest are 1,251.36 USD a month
 
+#### Scenario: A mortgage with no maturity date given
+- **WHEN** a mortgage owes 186,411.00 USD at 3.25% a year, with its next payment in January 2027 and no maturity date given, and it began as 300,000.00 USD over 30 years
+- **THEN** its principal and interest are 1,305.62 USD a month, and it is paid off in January 2042, after 181 payments
+
 #### Scenario: No rate or maturity given
-- **WHEN** a loan's rate or maturity date was not given
+- **WHEN** a loan's rate was not given, or neither its maturity date nor its original amount and term were
+- **THEN** its principal and interest are not known
+
+#### Scenario: Original terms that do not fit the balance
+- **WHEN** a loan with no maturity date given owes so much that a month's interest is the payment from its original terms or more
 - **THEN** its principal and interest are not known
 
 ### Requirement: 13.21 The rest of a loan payment is escrow
@@ -62,7 +70,7 @@ The app SHALL take the part of a loan's next payment above its principal and int
 - **THEN** it shows no escrow
 
 ### Requirement: 13.22 A loan's payments are split by year until it is paid off
-The app SHALL split a loan's payments, from the next one to its maturity, into principal and interest for each calendar year, each month's interest being the balance times r to the nearest cent, and the last payment clearing the balance.
+The app SHALL split a loan's payments, from the next one to the month it is paid off (13.20), into principal and interest for each calendar year, each month's interest being the balance times r to the nearest cent, and the last payment clearing the balance.
 
 **Traces to:** 13, 13.20
 **Verified by:** Test: `tests/test_loans.py::test_yearly_schedule`

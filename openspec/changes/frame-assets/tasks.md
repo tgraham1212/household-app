@@ -66,16 +66,23 @@
   - the owner's entries in Credential Manager are as they were;
   - `settings.json` was not written by any test outside a temporary folder;
   - `git status` lists no data file.
-- [ ] 10.4 Demonstrate with the owner on the real profile and the branch's build:
+- [ ] 10.4 After group 11, demonstrate with the owner on the real profile and the branch's build:
   - the owner makes a free RentCast account and adds the key with `tools/set_rentcast_key.py`;
   - the profile upgrades to layout 5 after a safety copy;
   - the owner adds the home in Settings › Real estate and links the mortgage;
   - a refresh reads one estimate and Zillow's file, and Status reads "RentCast this month: 1 of 50";
   - a second refresh sends 0 requests to RentCast or Zillow;
+  - the profile upgrades to layout 6 after a safety copy, and a refresh keeps the mortgage's original amount and term;
   - the owner opens Net worth and Debts and checks the mortgage's payment and payoff month against a statement.
 
   Add the row "Assets on real data" to `docs/inspection-checklist.md` with the date and counts only: properties, estimates read, RentCast requests this month, months of index held, accounts held at an earliest balance, and loans whose payment split is known. Verify the row is present.
-- [ ] 10.5 Run `openspec validate frame-assets --strict`, push the branch and open the pull request, linking issue #14; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+- [ ] 10.5 Run 10.2's checks again after group 11, then run `openspec validate frame-assets --strict`, push the branch and open the pull request, linking issue #14; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+
+## 11. Found in the owner's demo (2026-12-15)
+
+- [ ] 11.1 Write `engine/household/storage/migrations/006_loan_terms.sql` (design Decision 3: `loan_details` gains `original_minor` and `term_months`); read `origination_principal_amount` and `loan_term` in `convert.loan_details` and store them in the refresh; extend `tests/test_layout.py` for layout 6 (a layout 5 profile keeps every value and gains the empty columns), `tests/test_convert.py::test_card_and_loan_details` (terms of "30 year", "15 year" and "180 month", and a form that cannot be read), and `tests/test_refresh.py` (the two kept); add layout 6 to `docs/profiles.md` and register the file in `docs/feature-docs.toml`; verify `uv run pytest tests/test_layout.py tests/test_convert.py tests/test_plaid_source.py tests/test_refresh.py tests/test_feature_docs.py` passes
+- [ ] 11.2 Add the original-terms case to `engine/household/calculations/loans.py` (design Decision 5: the lender's payment, the payoff month from the schedule run from today's balance, not known when a month's interest is the payment or more) and pass the two figures through `real_estate/views.py` and `net_worth_history.load`; extend `tests/test_loans.py::test_principal_and_interest` to the four scenarios of 13.20 (and a rate of 0 with original terms), `::test_yearly_schedule` with the payoff in January 2042, and `::test_past_balance` with a loan that has no maturity date; update "Calc 15: Loans" in `docs/calculations.md`; verify `uv run pytest tests/test_loans.py tests/test_assets_api.py tests/test_net_worth_history.py tests/test_calculations_doc.py` passes
+- [ ] 11.3 Read RentCast's error code on a 403 in `engine/household/sources/rentcast.py`, giving "RentCast's API plan is not active. Turn it on in RentCast's API dashboard." for `billing/subscription-inactive` (design Decision 1's table); extend `tests/test_real_estate.py` with that answer and its message in the refresh, keeping the "refused the key" case; add the plan step to the owner's steps in `docs/assets.md`; verify `uv run pytest tests/test_real_estate.py` passes
 
 ## Workflow follow-up
 
