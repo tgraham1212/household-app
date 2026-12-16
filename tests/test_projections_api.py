@@ -1,9 +1,9 @@
 """The projections' requests, against the demo profile (docs/projections.md,
-docs/local-api.md). This file holds the settings piece's test; the other pieces add theirs."""
+docs/local-api.md)."""
 
 import pytest
 from conftest import enter
-from household import demo
+from household import demo, net
 from protection_tools import make_profile, sign_in
 
 DEFAULTS = {
@@ -114,3 +114,39 @@ def test_a_category_changes_through_the_request(shown):
     kept = next(c for g in again for c in g["categories"] if c["id"] == vet["id"])
     assert (kept["essential"], kept["everyday"]) == (False, True)
     assert shown.put("/api/categories/9999", json={"essential": True}).status_code == 404
+
+
+def _held(folder):
+    """Every file in the data folder with its bytes."""
+    files = [path for path in folder.rglob("*") if path.is_file()]
+    return {path.relative_to(folder): path.read_bytes() for path in files}
+
+
+def test_projections_stay_local(app, store, data_dir, monkeypatch):
+    # Requirement 14.20: both views are worked out on the PC from the open profile; nothing is
+    # written and nothing outside the PC is contacted.
+    tried = []
+
+    def refuse(request, timeout):
+        tried.append(request.full_url)
+        raise AssertionError(f"The projections tried to contact {request.full_url}.")
+
+    monkeypatch.setattr(net, "send", refuse)
+    monkeypatch.setattr(net, "open_stream", refuse)
+    demo.build(store)
+    client = enter(app)
+    assert sign_in(client, demo.DEMO_NAME, demo.DEMO_PASSWORD).status_code == 200
+    before = _held(data_dir)
+
+    answers = []
+    for path in ("/api/projections/monthly", "/api/projections/long-term") * 2:
+        answer = client.get(path)
+        assert answer.status_code == 200, answer.text
+        assert answer.headers["cache-control"] == "no-store"
+        answers.append(answer.json())
+
+    # Asked twice, each view answers the same: nothing it worked out was kept to change it.
+    assert answers[0] == answers[2] and answers[1] == answers[3]
+    assert answers[0]["usual"] is not None and len(answers[1]["points"]) == 21
+    assert _held(data_dir) == before, "the projections wrote to the data folder"
+    assert tried == []
