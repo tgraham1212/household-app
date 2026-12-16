@@ -13,6 +13,8 @@ code = [
     ".gitignore",
     ".pre-commit-config.yaml",
     "tools/hooks/no_push_to_main.py",
+    "tools/checks/repository.py",
+    "tools/real_data_scan.py",
     "engine/household/config.py",
     "engine/household/backup.py",
     "engine/household/secrets.py",
