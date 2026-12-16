@@ -130,6 +130,27 @@ test("an opened holding shows its lots and price", () => {
   expect(onOpen).toHaveBeenLastCalledWith(1);
 });
 
+test("a click anywhere in a holding's row opens it, once", () => {
+  const onOpen = vi.fn();
+  render(<HoldingsScreen holdings={holdingsView} openedId={2} opened={holdingOpened} onOpen={onOpen} />);
+
+  // The Share figure is far from the symbol button.
+  const row = screen.getByRole("button", { name: "Open NFTSX" }).closest("tr")!;
+  fireEvent.click(row.lastElementChild!);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenLastCalledWith(1);
+
+  // A click on the button itself still counts once, not twice.
+  onOpen.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Open NFTSX" }));
+  expect(onOpen).toHaveBeenCalledTimes(1);
+
+  // A click on the opened holding's row closes it.
+  onOpen.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Close AAPL" }).closest("tr")!.lastElementChild!);
+  expect(onOpen).toHaveBeenCalledWith(null);
+});
+
 test("filters by account type and groups by account", () => {
   // The views row: All, Retirement or Brokerage, and By holding or By account.
   const onAccounts = vi.fn();
