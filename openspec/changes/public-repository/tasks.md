@@ -34,7 +34,7 @@ files live in the session's scratch folder only.
 
 ## 4. The rewritten history
 
-- [ ] 4.1 Owner: turn on "Keep my email addresses private" and "Block command line pushes that expose my email" in GitHub's email settings; verify the owner confirms both
+- [x] 4.1 Owner: turn on "Keep my email addresses private" and "Block command line pushes that expose my email" in GitHub's email settings; verify the owner confirms both
 - [ ] 4.2 Make a fresh clone of `main` and `public-repository` in the scratch folder, and run `git filter-repo` with the email map and the replacement list (design decision 3); verify the commit count on each branch is unchanged
 - [ ] 4.3 Check the copy:
   - every file version holds 0 institution names and 0 copies of the personal address;
