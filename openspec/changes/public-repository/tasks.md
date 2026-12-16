@@ -43,7 +43,7 @@ files live in the session's scratch folder only.
   - the icons are unchanged.
 
   Verify all four checks report as stated.
-- [ ] 4.4 Run `uv run pytest tests/test_privacy.py tests/test_requirements.py` in the copy, and have the owner run `tools/real_data_scan.py --repo <copy>` from it; verify 2.15's test passes and the scan reports 0 for every kind but fund symbols
+- [x] 4.4 Run `uv run pytest tests/test_privacy.py tests/test_requirements.py` in the copy, and have the owner run `tools/real_data_scan.py --repo <copy>` from it; verify 2.15's test passes and the scan reports 0 for every kind but fund symbols
 
 ## 5. The new repository
 
