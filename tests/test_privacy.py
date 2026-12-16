@@ -1,5 +1,6 @@
-"""Requirements 2.1, 2.2, 2.6 and 2.8: data stays outside the project and on this PC."""
+"""Requirements 2.1, 2.2, 2.6, 2.8, 2.15 and 2.17: data stays outside the project and on this PC."""
 
+import os
 import subprocess
 
 import pytest
@@ -9,7 +10,7 @@ from household.allowed_hosts import ALLOWED_HOSTS
 from household.profiles import ProfileStore
 from protection_tools import PASSWORD, WRONG_PASSWORD
 
-from tools.checks import ENGINE, ROOT, read_only
+from tools.checks import ENGINE, ROOT, read_only, repository
 
 DATA_FILE_NAMES = [
     "home.household",
@@ -86,6 +87,58 @@ def test_host_check_names_an_unlisted_host(tmp_path):
     assert len(findings) == 1
     assert "api.example-bank.test" in findings[0]
     assert read_only.scan_hosts(tmp_path, allowed={"api.example-bank.test"}) == []
+
+
+def _commit(repo, address: str) -> None:
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Someone",
+        "GIT_AUTHOR_EMAIL": address,
+        "GIT_COMMITTER_NAME": "Someone",
+        "GIT_COMMITTER_EMAIL": address,
+    }
+    (repo / "note.txt").write_text(address, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "note.txt"], check=True, env=env)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "--no-verify", "-m", "note"],
+        check=True,
+        env=env,
+    )
+
+
+def test_commits_carry_no_reply_addresses(tmp_path):
+    # A commit with a personal address is found, and the finding does not repeat it.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _commit(tmp_path, "12345+someone@users.noreply.github.com")
+    assert repository.commit_address_findings(tmp_path) == []
+    _commit(tmp_path, "someone@example.com")
+    findings = repository.commit_address_findings(tmp_path)
+    assert findings == [
+        "1 of 2 commits carry an author or committer address that is not a GitHub"
+        " no-reply address."
+    ]
+    assert "example.com" not in findings[0]
+    # The project's own history.
+    assert repository.commit_address_findings(ROOT) == []
+
+
+def test_ci_runs_on_github_hosted_machines(tmp_path):
+    assert repository.runs_on_findings() == []
+    (tmp_path / "planted.yml").write_text(
+        "on: push\n"
+        "jobs:\n"
+        "  build:\n"
+        "    runs-on: windows-latest\n"
+        "  at-home:\n"
+        "    runs-on: self-hosted\n"
+        "  matrix:\n"
+        "    runs-on: ${{ matrix.os }}\n",
+        encoding="utf-8",
+    )
+    findings = repository.runs_on_findings(tmp_path)
+    assert len(findings) == 2
+    assert "'at-home'" in findings[0] and "self-hosted" in findings[0]
+    assert "'matrix'" in findings[1]
 
 
 def test_default_store_uses_the_data_folder(data_dir):

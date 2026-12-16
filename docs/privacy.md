@@ -1,18 +1,20 @@
 # Privacy: Keeping Personal Data Off GitHub
 
-The app's code is stored on GitHub. Your financial data and credentials never are. This is
-not left to care and memory: several independent safeguards each block a leak on their own,
-so one mistake is not enough.
+The app's code is stored in a public repository on GitHub, where anyone can read it. Your
+financial data and credentials never are. This is not left to care and memory: several
+independent safeguards each block a leak on their own, so one mistake is not enough.
 
 - **Code:** `engine/household/config.py` (where data lives), `engine/household/backup.py`
   (where copies may be kept), `engine/household/secrets.py`
   (secrets), `engine/household/allowed_hosts.py` (outside connections),
   `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
-  `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`, `tools/set_tiingo_key.py`
+  `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`, `tools/checks/repository.py`
+  (commit addresses and CI machines), `tools/real_data_scan.py` (the scan for your
+  details), `tools/set_tiingo_key.py`
   (adding the Tiingo key), `tools/set_rentcast_key.py` (adding the RentCast key)
 - **Runs:** before every commit and push on your PC, and on GitHub for every push and pull
   request (`.github/workflows/ci.yml`)
-- **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`
+- **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`, `tests/test_real_data_scan.py`
 
 ## The safeguards, from strongest to weakest
 
@@ -22,7 +24,7 @@ so one mistake is not enough.
 | 2 | `.gitignore` lists profile, database, statement and export file types | A profile file (`*.household`), a bank statement or a database copied into the project folder by hand is ignored. | 2.2 |
 | 3 | A secret scan (gitleaks) runs before every commit | A pasted token or key is caught before it is recorded, on your PC. One line is let through by a mark on the line itself: the recovery key of the invented profile in `tests/fixtures/profile-format-1.txt`, which the tests open as a file from another PC. It opens invented data only. The rest of that file is still scanned. | 2.3 |
 | 4 | The same scan runs on GitHub over the full history on every push | Catches a secret if the scan on the PC was skipped. | 2.7 |
-| 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |
+| 5 | Nothing that identifies you is in the repository, and every commit carries GitHub's no-reply address | Before the repository became public, a scan of every version of every file, every commit message and every issue and pull request found none of your institution names, account names, account-number endings, addresses, ZIP codes or amounts (see "Writing about your real accounts" below). A test fails if any commit carries an email address other than a GitHub no-reply one. | 2.14, 2.15 |
 | 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
 | 7 | Outside connections are limited to an allow list, which holds four hosts, `production.plaid.com`, `api.tiingo.com`, `api.rentcast.io` and `files.zillowstatic.com` | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
 | 13 | Each connection's access token is kept in Windows Credential Manager alone, and a test searches the decrypted profile and every file in the data folder for one | A copy of a profile (a safety copy, a backup, a file moved to another PC) carries no credential that could read your accounts. See `docs/connected-accounts.md`. | 2.13 |
@@ -31,6 +33,9 @@ so one mistake is not enough.
 | 10 | The window's browser part is started with its own connections to Microsoft switched off, and a test watches real starts for any connection | Left to itself, Microsoft's WebView2 contacts Microsoft at every start (a configuration service, a sign-in library, an updater). In the window it makes no connection to another computer. See "Connections to other computers" in `docs/desktop-window.md`. | 2.10 |
 | 11 | The backup folder is refused if it is inside the project folder | Backup copies are profile files. The rule that keeps profiles out of version control's reach applies to them too. See `docs/backups.md`. | 2.11 |
 | 12 | The window's browser part is told to remember nothing typed into a form, and a test types into the real window and searches its files | Left to itself, the browser part kept typed recovery keys in plain text, and a fingerprint of each password, in a file of its own outside the encrypted profile. In the window it keeps neither. See "What is typed is not kept" in `docs/desktop-window.md`. | 2.12 |
+| 14 | GitHub's push protection is on | GitHub refuses a push that holds a token or key before it is stored, even if the scans on your PC were skipped. | 2.16 |
+| 15 | CI runs on GitHub's machines only, and a test checks every job | Anyone can open a pull request on a public repository, and that starts CI. CI never runs on your PC, so a stranger's code never runs beside your data. | 2.17 |
+| 16 | A pull request from anyone else runs CI only after you approve it | A stranger cannot use the repository's CI unseen. | 2.18 |
 
 ## Where your data is
 
@@ -101,9 +106,10 @@ for your properties' ZIP codes and areas. Zillow cannot tell which rows were kep
 
 ## Limits you should know about
 
-- **GitHub's own secret scanning, push protection and branch protection** are offered on
-  free personal accounts for public repositories only. This repository must be private, so
-  safeguards 3 and 4 and the push hook below stand in for them.
+- **What is public stays public.** Anyone can copy a public repository (forks, archives,
+  search engines), and making it private again does not call those copies back. A mistake
+  must be caught before it is pushed: safeguards 3 and 14 for secrets, and the habit in
+  "Writing about your real accounts" for personal details.
 - **The checks on your PC can be bypassed** by adding `--no-verify` to a git command. Do not
   use that flag. Safeguard 4 exists in case it is ever used anyway.
 - **The window's browser part is Microsoft's, not the app's.** Its connections are
@@ -145,7 +151,8 @@ for your properties' ZIP codes and areas. Zillow cannot tell which rows were kep
 ## What runs on GitHub
 
 `.github/workflows/ci.yml` runs three jobs for every push and pull request. A pull request
-is merged only when all three are green.
+is merged only when all three are green, and GitHub enforces this (next section). A pull
+request from anyone else waits for your approval before the jobs run (safeguard 16).
 
 | Job | What it does |
 |---|---|
@@ -153,19 +160,43 @@ is merged only when all three are green.
 | Checks | Code style, the screen's tests and builds, and the engine's tests and project-standard checks, the privacy tests among them. |
 | Window | Builds the window program and runs its rules and the real-window tests, among them the watch for connections to other computers (safeguards 9 and 10). See `docs/desktop-window.md`. |
 
-The jobs run on GitHub's machines with the project's code and invented data only. No
-profile, secret or figure of yours is there to be used.
+The jobs run on GitHub's machines (safeguard 15) with the project's code and invented data
+only. No profile, secret or figure of yours is there to be used.
 
 ## Pushing straight to main is refused
 
 Changes reach the `main` branch through a pull request whose checks have passed
 (requirement 6.6). A hook on your PC, `tools/hooks/no_push_to_main.py`, refuses a push to
 `main` before it leaves the PC. The one exception is the very first push, which creates
-`main` on GitHub.
+`main` on GitHub. GitHub's branch protection refuses such a push too, and will not merge a
+pull request until its three jobs are green.
+
+## Writing about your real accounts
+
+Documents, plans, issues, pull requests and commit messages are all public. When they
+record what one of your real institutions or accounts did, they use a neutral label
+instead of its name: Bank A, Bank B, Brokerage A, and so on ("Bank C gives about 2 months
+of history"). They never hold an account's name, the last digits of its number, an
+address, a ZIP code or an amount from your profile.
+
+The repository's earlier history was rewritten this way before it became public. The
+labels stand for the same institution wherever they appear.
+
+To check the repository, run the scan with the app closed:
+
+```
+uv run python -m tools.real_data_scan
+```
+
+It asks for your profile's password, reads every version of every file, every commit
+message, and every issue and pull request with its edit history, and prints counts and
+places only, never a value. Run it after a change that recorded findings from your real
+accounts.
 
 ## If a secret is ever committed
 
-Treat the secret as exposed from that moment, even though the repository is private.
+Treat the secret as exposed from that moment: the repository is public, and copies of it
+can be made within minutes.
 
 1. **Revoke it first.** Sign in to the service that issued it and cancel or regenerate it.
    This is what makes the leaked copy harmless; everything else is tidying up.

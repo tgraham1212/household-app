@@ -10,9 +10,9 @@ files live in the session's scratch folder only.
 
 ## 2. Privacy documents and checks
 
-- [ ] 2.1 Add `tests/test_privacy.py::test_ci_runs_on_github_hosted_machines` (requirement 2.17, both scenarios, including a planted `self-hosted` job read from a throwaway workflow file); verify `uv run pytest tests/test_privacy.py -k github_hosted` passes on the current `.github/workflows/ci.yml`
-- [ ] 2.2 Add `tests/test_privacy.py::test_commits_carry_no_reply_addresses` (requirement 2.15: every commit reachable from `HEAD`; on failure, the number of commits and never the address), with a throwaway repository holding one commit by `someone@example.com` for the failing scenario; verify that scenario passes, and record that the history scenario fails here as expected until task 4.4 (design, migration step 1)
-- [ ] 2.3 Rewrite `docs/privacy.md`:
+- [x] 2.1 Add `tests/test_privacy.py::test_ci_runs_on_github_hosted_machines` (requirement 2.17, both scenarios, including a planted `self-hosted` job read from a throwaway workflow file); verify `uv run pytest tests/test_privacy.py -k github_hosted` passes on the current `.github/workflows/ci.yml`
+- [x] 2.2 Add `tests/test_privacy.py::test_commits_carry_no_reply_addresses` (requirement 2.15: every commit reachable from `HEAD`; on failure, the number of commits and never the address), with a throwaway repository holding one commit by `someone@example.com` for the failing scenario; verify that scenario passes, and record that the history scenario fails here as expected until task 4.4 (design, migration step 1)
+- [x] 2.3 Rewrite `docs/privacy.md`:
   - safeguard 5 becomes "nothing identifying is in the repository, checked by a scan of the whole history and every issue" (2.14, 2.15);
   - new rows for push protection (2.16), CI on GitHub's machines (2.17) and approval for outside pull requests (2.18);
   - the "Limits" paragraph on public-only GitHub features becomes what the public repository now has;
@@ -20,17 +20,17 @@ files live in the session's scratch folder only.
   - a new section, "Writing about your real accounts", covers neutral labels (Bank A, Brokerage A) and where the scan tool is.
 
   Verify `uv run pytest tests/test_feature_docs.py` passes and the safeguards table lists every requirement numbered 2.x in the specs as changed.
-- [ ] 2.4 Add the inspection rows "Real data in the repository" (2.14), "GitHub push protection" (2.16), "Outside pull requests wait for approval" (2.18) and "Branch protection on main" (6.6) to `docs/inspection-checklist.md`, each with its read-back command and "Not yet checked: after the move (task 5.x)". Mark the row "GitHub repository visibility" as covering retired requirement 2.4, to be removed at archive. Verify `uv run pytest tests/test_requirements.py` passes
+- [x] 2.4 Add the inspection rows "Real data in the repository" (2.14), "GitHub push protection" (2.16), "Outside pull requests wait for approval" (2.18) and "Branch protection on main" (6.6) to `docs/inspection-checklist.md`, each with its read-back command and "Not yet checked: after the move (task 5.x)". Mark the row "GitHub repository visibility" as covering retired requirement 2.4, to be removed at archive. Verify `uv run pytest tests/test_requirements.py` passes
 
 ## 3. The scan tool
 
-- [ ] 3.1 Write `tools/real_data_scan.py` from the session's `public_scan.py` (design decision 6):
+- [x] 3.1 Write `tools/real_data_scan.py` from the session's `public_scan.py` (design decision 6):
   - `--repo <folder>` and `--github <owner/name>`;
   - every file version on every branch and tag, commit messages, and issue and pull request text with edit histories;
   - counts, file names and numbers only.
 
   Add `tests/test_real_data_scan.py`, which builds an invented profile and a throwaway repository with one planted institution name, one account-number ending and one amount (current and history-only), and checks the counts and places reported and that none of the planted values appears in the output. Register the tool in `docs/privacy.md` and `docs/feature-docs.toml`. Verify `uv run pytest tests/test_real_data_scan.py tests/test_feature_docs.py` passes, with 0 calls to GitHub in the test.
-- [ ] 3.2 Run the full set of checks on the PC (ruff, `npm test`, screen build, style guide build, `cargo fmt`, `cargo clippy`, `cargo test`, `uv run pytest` with the window tests, pre-commit), and commit; verify every check passes except the history scenario of 2.2, as expected
+- [x] 3.2 Run the full set of checks on the PC (ruff, `npm test`, screen build, style guide build, `cargo fmt`, `cargo clippy`, `cargo test`, `uv run pytest` with the window tests, pre-commit), and commit; verify every check passes except the history scenario of 2.2, as expected
 
 ## 4. The rewritten history
 
