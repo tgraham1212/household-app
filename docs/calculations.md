@@ -798,3 +798,76 @@ investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: mark
   first month.
 - Interest and dividends left in a bank account count in saved; in an investment account,
   in markets.
+
+## Calc 18: A usual month and cash ahead
+
+**Module:** `engine/household/calculations/usual_month.py`
+
+**Formula:**
+
+- **Kind** of a spending entry: Scheduled when its vendor's money out is recurring (Calc 6,
+  the owner's marks included); otherwise Everyday when its category is Everyday; otherwise
+  One-time. Spending with no category is Discretionary.
+- **Months used:** the whole months of history, up to 12.
+- **Income** = Σ recurring money in, each `a year ÷ 12`. **Scheduled** = Σ recurring money
+  out, each `a year ÷ 12`, split by its category's Essential setting.
+- **Everyday** = Σ over Everyday categories of the usual month (Calc 7) of their Everyday
+  entries.
+- **Set-aside** = Σ One-time spending in the months used ÷ their number.
+- **Left over** = income − (scheduled + everyday + set-aside). **To investments** = money put
+  into Brokerage accounts (Calc 11) ÷ months used, never below 0. **Cash grows by** = left
+  over − to investments.
+- **Cushion** = checking and savings balances ÷ the Essential part of a usual month, to 0.1
+  months.
+- **Cash ahead:** today's cash, then at each of the next 12 month ends the one before, plus
+  income due and less bills due, less everyday + set-aside + to investments (the first month
+  × days left ÷ days in the month).
+
+Piece B of #15 completes this entry.
+
+**Data sources:** posted transactions and their categories (`transactions`, `categories`),
+the recurring items (Calc 6), the latest balances of checking and savings accounts, the money
+put into Brokerage accounts (Calc 11), and each loan's next payment (Calc 15). Nothing worked
+out here is stored.
+
+**Description:** A household with 6,240.00 of recurring pay a month, 2,760.00 of recurring
+bills, 1,281.00 of usual everyday spending and 5,880.00 of one-time costs over 12 months has
+a set-aside of 490.00 and 1,709.00 left over each month.
+
+**Assumptions:**
+
+- The months ahead repeat the usual month; a bill or pay rise not yet seen is not foreseen.
+- A loan payment not found among the recurring bills is added as one (requirement 14.5).
+
+## Calc 19: The long term
+
+**Module:** `engine/household/calculations/long_term.py`
+
+**Formula:**
+
+- The model steps one month at a time for 240 months from today's month end; `y` is the
+  whole years passed, `m = (1 + R)^(1/12) − 1` for a yearly return `R`, and `k` the steps.
+- **Cash:** + income × (1 + raise)^y − other spending × (1 + inflation)^y − escrow ×
+  (1 + inflation)^y − principal and interest while the loan runs − to investments.
+- **Investments and retirement:** × (1 + m) + the money put in each month.
+- **Homes:** today's value × (1 + g)^(k ÷ 12), from each home's yearly growth (Calc 16).
+- **Debts:** a loan follows its schedule (Calc 15) to 0; cards and loans without a schedule
+  hold.
+- **Range:** low uses the low return and slowest growth, high the high return and fastest
+  growth.
+- **Today's dollars:** figure ÷ (1 + inflation)^(k ÷ 12).
+
+Piece C of #15 completes this entry.
+
+**Data sources:** the usual month (Calc 18), today's balances (Calc 9), the money put into
+investment accounts (Calc 11), each loan's schedule (Calc 15), each home's value and growth
+(Calc 16), and the assumptions in Settings › Assumptions. Nothing worked out here is stored.
+
+**Description:** 10,000.00 invested at 7.5% a year with 100.00 put in each month is
+21,562.82 after 60 steps; with 2.5% inflation that is 19,058.39 in today's dollars.
+
+**Assumptions:**
+
+- Returns and growth are steady from year to year; markets that rise and fall are shown
+  only by the low and high range.
+- Figures are before tax.

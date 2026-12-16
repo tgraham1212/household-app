@@ -65,7 +65,7 @@ export const Changing: Story = {
           setChoices({
             ...choices,
             groups: groups.map((group) =>
-              group.id === groupId ? { ...group, categories: [...group.categories, { id: next++, name }] } : group,
+              group.id === groupId ? { ...group, categories: [...group.categories, { id: next++, name, essential: false, everyday: false }] } : group,
             ),
           });
         }}

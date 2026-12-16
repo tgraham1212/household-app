@@ -447,7 +447,7 @@ test("lists every section and view, and unbuilt views say so", async () => {
   expect(viewsOf("Cash flow")).toEqual(["Year grid", "Calendar", "By category", "Income", "Recurring", "Register"]);
   expect(viewsOf("Investments")).toEqual(["Holdings", "Performance", "Trades"]);
   expect(viewsOf("Assets")).toEqual(["Accounts", "Net worth", "Debts"]);
-  expect(viewsOf("Projections")).toEqual([]);
+  expect(viewsOf("Projections")).toEqual(["Monthly", "Long term"]);
   expect(screen.getByText("Not built yet.")).toBeTruthy();
   await openSettings("Categories");
   const settingsViews = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");

@@ -107,7 +107,7 @@ test("lists groups, categories, vendor rules and bank labels", { timeout: 30000 
   const withGrooming: Categories = {
     ...CHOICES,
     groups: CHOICES.groups.map((group) =>
-      group.id === pets.id ? { ...group, categories: [...group.categories, { id: 78, name: "Grooming" }] } : group,
+      group.id === pets.id ? { ...group, categories: [...group.categories, { id: 78, name: "Grooming", essential: false, everyday: false }] } : group,
     ),
   };
   view.rerender(<CategoriesScreen {...props} choices={withGrooming} />);

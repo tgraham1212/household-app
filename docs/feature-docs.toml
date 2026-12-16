@@ -224,6 +224,17 @@ code = [
     "engine/household/calculations/net_worth.py",
 ]
 
+[docs."projections.md"]
+code = [
+    "engine/household/projections/__init__.py",
+    "engine/household/projections/settings.py",
+    "engine/household/projections/views.py",
+    "engine/household/calculations/usual_month.py",
+    "engine/household/calculations/long_term.py",
+    "ui/src/screens/MonthlyScreen.tsx",
+    "ui/src/screens/LongTermScreen.tsx",
+]
+
 [docs."investments.md"]
 code = [
     "engine/household/sources/tiingo.py",

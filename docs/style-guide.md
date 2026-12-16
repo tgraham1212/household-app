@@ -103,6 +103,14 @@ never the only sign.
 Gains are teal and losses red-orange, not green and red, because that pair stays apart for
 the commonest form of colour blindness. A gain or loss always carries a sign as well.
 
+Projections colour spending by its kind, not its category: `kind-scheduled`,
+`kind-everyday` and `kind-one-time` take the hues of categories 1 to 3, and each has a
+lighter `-light` step for the Discretionary part (`kindColors` and `kindOrder` in
+`ui/src/tokens/tokens.ts`). The six stay apart for colour-blind readers in the order the
+usual month shows them, Essential then Discretionary, and a test checks it. A projection's
+range is a `range-band` fill between low and high, with the low and high lines in
+`range-edge` and the expected line in the accent colour over the band.
+
 ## How to add or change a token
 
 1. Edit `ui/src/tokens/tokens.ts`. For a colour, derive it from an existing hue where you can.

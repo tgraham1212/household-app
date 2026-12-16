@@ -549,6 +549,137 @@ export function setTaxRates(rates: NewTaxRates | "defaults"): Promise<TaxRates> 
   return send<TaxRates>("PUT", "settings/tax-rates", rates === "defaults" ? { defaults: true } : rates);
 }
 
+// -- projections (docs/projections.md) ------------------------------------------
+
+/** The projections' assumptions, each a percent a year as exact text (requirement 14.19). */
+export interface AssumptionValues {
+  return_low: string;
+  return_expected: string;
+  return_high: string;
+  raise: string;
+  inflation: string;
+  /** Where a usual month's cash growth goes in the long term. */
+  left_over: "cash" | "investments";
+}
+
+export interface Assumptions extends AssumptionValues {
+  defaults: AssumptionValues;
+}
+
+export function getAssumptions(): Promise<Assumptions> {
+  return request<Assumptions>("settings/assumptions");
+}
+
+/** Keep new assumptions, or with "defaults" put back 4.5, 7.5, 9.5, 3.5, 2.5 and cash. */
+export function setAssumptions(values: AssumptionValues | "defaults"): Promise<Assumptions> {
+  return send<Assumptions>("PUT", "settings/assumptions", values === "defaults" ? { defaults: true } : values);
+}
+
+/** A spending transaction's kind (requirement 14.1). */
+export type SpendingKind = "scheduled" | "everyday" | "one_time";
+
+/** One of the six kinds of a usual month's spending. */
+export interface UsualPart {
+  kind: SpendingKind;
+  essential: boolean;
+  amount: Amount;
+}
+
+/** Projections › Monthly (Calc 18). */
+export interface Monthly {
+  today: string;
+  /** The whole months the usual month rests on, 0 to 12. */
+  months_used: number;
+  /** Null when there is not yet a whole month of history. */
+  usual: null | {
+    income: Amount;
+    spending: Amount;
+    essential: Amount;
+    left_over: Amount;
+    /** Left over as a percent of income, to 0.1; null when there is no income. */
+    left_over_percent: number | null;
+    to_investments: Amount;
+    cash_growth: Amount;
+    /** Scheduled, everyday and one-time Essential, then the same Discretionary. */
+    parts: UsualPart[];
+  };
+  set_aside: Amount | null;
+  cushion: {
+    cash: Amount;
+    /** Cash over a month of essential spending, to 0.1. */
+    months: number | null;
+    /** 3 months of essential spending, the line on the cash chart. */
+    line: Amount | null;
+  };
+  /** The last 12 whole months as posted, then this month and the 5 after it ahead. */
+  months: {
+    month: string;
+    ahead: boolean;
+    income: Amount;
+    scheduled: Amount;
+    everyday: Amount;
+    one_time: Amount;
+  }[];
+  /** Today, then each of the next 12 month ends, with the bills less often than monthly. */
+  cash_ahead: { on: string; cash: Amount; bills: { name: string; amount: Amount }[] }[];
+  /** One-time costs of 250.00 or more one by one, largest first, then the rest by category. */
+  one_time: {
+    rows: {
+      /** Null for a row of smaller costs grouped by category. */
+      on: string | null;
+      name: string;
+      category: string | null;
+      essential: boolean;
+      count: number;
+      amount: Amount;
+    }[];
+    total: Amount;
+  };
+  /** Loans whose payment was not found in spending and was added as a bill (14.5). */
+  added_loans: string[];
+}
+
+export function getMonthly(): Promise<Monthly> {
+  return request<Monthly>("projections/monthly");
+}
+
+export type LongTermPart = "cash" | "investments" | "retirement" | "homes" | "debts" | "other";
+
+export const LONG_TERM_PARTS: LongTermPart[] = ["cash", "investments", "retirement", "homes", "debts", "other"];
+
+/** A figure ahead: expected, low and high, and the expected in today's dollars. */
+export interface Projected {
+  expected: Amount;
+  low: Amount;
+  high: Amount;
+  today_dollars: Amount;
+}
+
+/** Projections › Long term (Calc 19). */
+export interface LongTerm {
+  today: string;
+  /** The assumptions these figures used. */
+  assumptions: AssumptionValues;
+  /** A usual month today; null when there is not yet a whole month of history. */
+  usual: { income: Amount; spending: Amount } | null;
+  /** Money put in a year, continuing at the last 12 months' level. */
+  contributions: { investments: Amount; retirement: Amount };
+  /** Today (years 0) and each year after, to 20. */
+  points: { years: number; on: string; net_worth: Projected; parts: Record<LongTermPart, Projected> }[];
+  /** YYYY-MM, or null with no loan on a schedule. */
+  mortgage_paid_off: string | null;
+  /** The first year, counted from today, whose cash is below 0. */
+  cash_below_zero: number | null;
+  /** Parts held at today's value, by name. */
+  held: { name: string; why: "no_schedule" | "no_growth" }[];
+  /** A home's growth comes from Zillow's index, so Zillow is named. */
+  zillow: boolean;
+}
+
+export function getLongTerm(): Promise<LongTerm> {
+  return request<LongTerm>("projections/long-term");
+}
+
 // -- assets and real estate ---------------------------------------------------
 
 export type NetWorthPeriod = "1Y" | "2Y" | "All";
@@ -914,7 +1045,8 @@ export interface CategoryGroup {
   id: number;
   name: string;
   counts_as: CountsAs;
-  categories: { id: number; name: string }[];
+  /** Each category with its settings (requirement 11.28). */
+  categories: { id: number; name: string; essential: boolean; everyday: boolean }[];
 }
 
 export interface VendorRule {
@@ -1011,6 +1143,14 @@ export function addCategory(groupId: number, name: string): Promise<number> {
 
 export function renameCategory(categoryId: number, name: string): Promise<void> {
   return send<void>("PUT", `categories/${categoryId}`, { name });
+}
+
+/** Mark a category Essential or Discretionary, and Everyday or not (requirement 11.28). */
+export function setCategorySettings(
+  categoryId: number,
+  settings: { essential?: boolean; everyday?: boolean },
+): Promise<void> {
+  return send<void>("PUT", `categories/${categoryId}`, settings);
 }
 
 export function removeVendorRule(ruleId: number): Promise<void> {

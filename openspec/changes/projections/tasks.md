@@ -8,18 +8,18 @@ ticks only its own group's boxes.
 
 ## 1. Branch and plan
 
-- [ ] 1.1 Commit this change's planning files on the branch `projections`, started from an up-to-date `main`; verify `git log origin/main..HEAD` lists only this change's commits, `git status` is clean and `openspec validate projections --strict` passes
-- [ ] 1.2 Open the five sub-issues of #15 (pieces A to E), each written to the card rule from its group below and design Decisions 1 and 11, labelled and on the board; verify each shows under #15's sub-issues and on the board in Next
+- [x] 1.1 Commit this change's planning files on the branch `projections`, started from an up-to-date `main`; verify `git log origin/main..HEAD` lists only this change's commits, `git status` is clean and `openspec validate projections --strict` passes
+- [x] 1.2 Open the five sub-issues of #15 (pieces A to E), each written to the card rule from its group below and design Decisions 1 and 11, labelled and on the board; verify each shows under #15's sub-issues and on the board in Next
 
 ## 2. Wave 1: the shared files
 
-- [ ] 2.1 Add `engine/household/projections/` with `settings.py` (`assumptions(profile)` and `category_flags(profile)` answering the defaults and the written list of design Decision 2, matched by category name) and `views.py` (`monthly(profile, today)` and `long_term(profile, today)` answering the sample answers), and empty `calculations/usual_month.py` and `calculations/long_term.py` with their docstrings; verify `uv run ruff check` passes
-- [ ] 2.2 Add the requests of design Decision 6 to `engine/household/api/__init__.py` (the four new routes; the categories body taking optional `essential` and `everyday`, passed to a function piece A fills in), and their rows in `docs/local-api.md`; verify `uv run pytest tests/test_app_shell.py` passes, with `test_changing_routes_are_local_only` counting the new PUT as local
-- [ ] 2.3 Add every type and request function of design Decision 7 to `ui/src/api/client.ts`, extend `CategoryGroup`, and write `ui/src/fixtures/projections.ts` with sample `Monthly`, `LongTerm` and `Assumptions` answers from the round 5 B mock-ups' invented figures; extend `ui/src/api/client.test.ts` with the four new paths; verify `npm --prefix ui test -- src/api` and `npm --prefix ui run build` pass
-- [ ] 2.4 Add the colour tokens of design Decision 8 to `ui/src/tokens/tokens.ts` with their pairings, and name them in `docs/style-guide.md`; verify `npm --prefix ui test -- src/tokens` passes (contrast, sRGB range, colour blindness)
-- [ ] 2.5 Replace Outlook with Monthly and Long term (`built: false`) in `ui/src/menu.ts`; add `MonthlyScreen.tsx` and `LongTermScreen.tsx` taking their answer and showing their title, and wire both in `ui/src/SignedIn.tsx` to their requests; update `ui/src/App.test.tsx::lists every section and view, and unbuilt views say so` to requirement 7.19 as modified; verify `npm --prefix ui test` passes
-- [ ] 2.6 Write the skeleton of `docs/projections.md` (what it does; Code, Runs, Tests; one section per view and one for the settings) and the headings and Module lines of "Calc 18: A usual month and cash ahead" and "Calc 19: The long term" in `docs/calculations.md`; register `docs/projections.md` in `docs/feature-docs.toml`; verify `uv run pytest tests/test_feature_docs.py tests/test_calculations_doc.py` passes
-- [ ] 2.7 Run every check (`npm --prefix ui test`, `npm --prefix ui run build`, `uv run ruff check`, `uv run pytest`) and commit; verify all pass and the commit is the one the helpers start from
+- [x] 2.1 Add `engine/household/projections/` with `settings.py` (`assumptions(profile)` and `category_flags(profile)` answering the defaults and the written list of design Decision 2, matched by category name) and `views.py` (`monthly(profile, today)` and `long_term(profile, today)` refusing with 501, not built), and empty `calculations/usual_month.py` and `calculations/long_term.py` with their docstrings; verify `uv run ruff check` passes
+- [x] 2.2 Add the requests of design Decision 6 to `engine/household/api/__init__.py` (the four new routes; the categories body taking optional `essential` and `everyday`, passed to a function piece A fills in), and their rows in `docs/local-api.md`; verify `uv run pytest tests/test_app_shell.py` passes, with `test_changing_routes_are_local_only` counting the new PUT as local
+- [x] 2.3 Add every type and request function of design Decision 7 to `ui/src/api/client.ts`, extend `CategoryGroup`, and write `ui/src/fixtures/projections.ts` with sample `Monthly`, `LongTerm` and `Assumptions` answers from the round 5 B mock-ups' invented figures; extend `ui/src/api/client.test.ts` with the four new paths; verify `npm --prefix ui test -- src/api` and `npm --prefix ui run build` pass
+- [x] 2.4 Add the colour tokens of design Decision 8 to `ui/src/tokens/tokens.ts` with their pairings, and name them in `docs/style-guide.md`; verify `npm --prefix ui test -- src/tokens` passes (contrast, sRGB range, colour blindness)
+- [x] 2.5 Replace Outlook with Monthly and Long term (`built: false`) in `ui/src/menu.ts`; add `MonthlyScreen.tsx` and `LongTermScreen.tsx` taking their answer and showing their title, and wire both in `ui/src/SignedIn.tsx` to their requests; update `ui/src/App.test.tsx::lists every section and view, and unbuilt views say so` to requirement 7.19 as modified; verify `npm --prefix ui test` passes
+- [x] 2.6 Write the skeleton of `docs/projections.md` (what it does; Code, Runs, Tests; one section per view and one for the settings) and the headings and Module lines of "Calc 18: A usual month and cash ahead" and "Calc 19: The long term" in `docs/calculations.md`; register `docs/projections.md` in `docs/feature-docs.toml`; verify `uv run pytest tests/test_feature_docs.py tests/test_calculations_doc.py` passes
+- [x] 2.7 Run every check (`npm --prefix ui test`, `npm --prefix ui run build`, `uv run ruff check`, `uv run pytest`) and commit; verify all pass and the commit is the one the helpers start from
 
 ## 3. Piece A: the stored settings and the two Settings screens
 
@@ -64,7 +64,7 @@ ticks only its own group's boxes.
 
 ## 8. Wave 3: join, check and demonstrate
 
-- [ ] 8.1 Merge the five piece branches into `projections`, resolving any conflict in shared files, and remove the sample answers from `projections/views.py`; verify every check passes on the joined branch
+- [ ] 8.1 Merge the five piece branches into `projections`, resolving any conflict in shared files, with `projections/views.py` answering from pieces B and C; verify every check passes on the joined branch
 - [ ] 8.2 Add `tests/test_projections_api.py::test_projections_stay_local` (14.20: both views answered, nothing written, nothing contacted outside the PC); verify it passes
 - [ ] 8.3 Open both views and both Settings screens on the demo profile, screenshot them, and compare with the round 5 B mock-ups; add a yearly bill to `demo.py` if a figure has nothing to show (design Decision 9); verify every figure shows and `uv run pytest tests/test_demo_profile.py` passes
 - [ ] 8.4 Update `docs/screen-map.md` (Projections' two views and their mock-ups, built; the Assumptions row) and `openspec validate projections --strict`; verify `uv run pytest tests/test_feature_docs.py tests/test_requirements.py` passes

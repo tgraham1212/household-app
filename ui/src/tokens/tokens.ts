@@ -38,6 +38,16 @@ export const colors = {
   "category-5": [0.62, 0.105, 95],
   "category-6": [0.53, 0.105, 340],
   "category-7": [0.694, 0.105, 24.5],
+  // Kinds of spending (Projections): the hues of categories 1 to 3; a lighter step for Discretionary
+  "kind-scheduled": [0.56, 0.106, 250.2],
+  "kind-scheduled-light": [0.74, 0.07, 250.2],
+  "kind-everyday": [0.681, 0.105, 190],
+  "kind-everyday-light": [0.83, 0.06, 190],
+  "kind-one-time": [0.5592, 0.1046, 69.9],
+  "kind-one-time-light": [0.75, 0.075, 69.9],
+  // A projection's range: the band between low and high, and the low and high lines
+  "range-band": [0.24, 0.03, 92],
+  "range-edge": [0.6, 0.045, 92],
 } as const satisfies Record<string, Oklch>;
 
 export type ColorToken = keyof typeof colors;
@@ -74,6 +84,22 @@ export const loanPartColors = {
   principal: "category-2",
   interest: "mark-muted",
 } as const satisfies Record<string, ColorToken>;
+
+// The kinds of spending, Essential then Discretionary, in the order the usual month shows them.
+export const kindColors = {
+  scheduled: { essential: "kind-scheduled", discretionary: "kind-scheduled-light" },
+  everyday: { essential: "kind-everyday", discretionary: "kind-everyday-light" },
+  one_time: { essential: "kind-one-time", discretionary: "kind-one-time-light" },
+} as const satisfies Record<string, { essential: ColorToken; discretionary: ColorToken }>;
+
+export const kindOrder: readonly ColorToken[] = [
+  "kind-scheduled",
+  "kind-everyday",
+  "kind-one-time",
+  "kind-scheduled-light",
+  "kind-everyday-light",
+  "kind-one-time-light",
+];
 
 // Table cells are shaded by mixing this much of a diverging colour into the
 // surface, from the faintest shading to the strongest.
@@ -132,6 +158,13 @@ export const pairings = {
       foreground,
       on: ["surface", "surface-band"] as const,
     })),
+    ...kindOrder.map((foreground) => ({
+      foreground,
+      on: ["surface", "surface-band"] as const,
+    })),
+    // A projection: the expected line over its range band, the low and high lines beside it.
+    { foreground: "accent", on: ["range-band"] },
+    { foreground: "range-edge", on: ["surface", "surface-band", "range-band"] },
   ],
   // Outlines of fields and buttons: at least 3 to 1 (requirement 7.18).
   outlines: [

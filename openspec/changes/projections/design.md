@@ -80,7 +80,7 @@ of the menu, the client and the routes would conflict on the same lines).
 | Shared file | Wave 1 puts in | Filled in by |
 |---|---|---|
 | `engine/household/projections/settings.py` | `assumptions(profile)` and `category_flags(profile)`, answering the defaults | A, which reads them from the profile |
-| `engine/household/projections/views.py` | `monthly(profile, today)`, `long_term(profile, today)`, answering the sample answers | B (monthly), C (long_term) |
+| `engine/household/projections/views.py` | `monthly(profile, today)`, `long_term(profile, today)`, refusing with 501 ("not built") until their piece is merged | B (monthly), C (long_term) |
 | `engine/household/calculations/usual_month.py`, `long_term.py` | module docstrings only | B, C |
 | `engine/household/api/__init__.py` | the four new routes and the wider category body | (no piece edits routes) |
 | `docs/local-api.md` | the four new rows, the categories rows updated | (none) |
@@ -227,7 +227,7 @@ decided on 2026-12-16).
 | GET | `/api/projections/monthly` | `Monthly` |
 | GET | `/api/projections/long-term` | `LongTerm` (all 20 years; the screen cuts it to 5 or 10) |
 | GET | `/api/settings/assumptions` | `Assumptions` |
-| PUT | `/api/settings/assumptions` | the fields of `Assumptions` without `defaults`, or `{defaults: true}`; answers `Assumptions`. Refuses with 422 and a plain message when a value is out of range, has more than 2 decimal places, or low > expected or expected > high |
+| PUT | `/api/settings/assumptions` | the fields of `Assumptions` without `defaults`, or `{defaults: true}`; answers `Assumptions`. Refuses with 400 and a plain message when a value is out of range, has more than 2 decimal places, or low > expected or expected > high |
 | GET | `/api/categories` | each category gains `essential` and `everyday` |
 | PUT | `/api/categories/{id}` | the body may carry `name`, `essential`, `everyday`, each optional |
 

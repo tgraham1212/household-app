@@ -4,7 +4,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 
-import { type NewTaxRates, Refusal, type TaxRates } from "../api/client";
+import { type AssumptionValues, type Assumptions, type NewTaxRates, Refusal, type TaxRates } from "../api/client";
 import { Button } from "../components/Button";
 import { Notice } from "../components/Notice";
 import { Panel } from "../components/Panel";
@@ -13,9 +13,13 @@ import styles from "./AssumptionsScreen.module.css";
 
 export interface AssumptionsScreenProps {
   rates: TaxRates;
+  /** The projections' assumptions (requirement 14.19); piece A of #15 shows them. */
+  assumptions?: Assumptions;
   /** Keep new rates; the promise fails when the engine refuses them. */
   onSave: (rates: NewTaxRates) => Promise<unknown>;
-  /** Put back 22, 15 and 5. */
+  /** Keep new assumptions; the promise fails when the engine refuses them. */
+  onSaveAssumptions?: (values: AssumptionValues) => Promise<unknown>;
+  /** Put back 22, 15 and 5, and the assumptions' defaults. */
   onDefaults: () => Promise<unknown>;
 }
 

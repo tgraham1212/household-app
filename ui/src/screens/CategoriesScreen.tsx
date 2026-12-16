@@ -46,6 +46,8 @@ export interface CategoriesScreenProps {
   onChangeGroup: (groupId: number, change: GroupChange) => Promise<unknown>;
   onAddCategory: (groupId: number, name: string) => Promise<unknown>;
   onRenameCategory: (categoryId: number, name: string) => Promise<unknown>;
+  /** Mark a category Essential or Discretionary, Everyday or not (11.28); piece A of #15 shows it. */
+  onSetCategorySettings?: (categoryId: number, settings: { essential?: boolean; everyday?: boolean }) => Promise<unknown>;
   onRemoveRule: (ruleId: number) => Promise<unknown>;
   /** Send a label to a category, or with null to To sort. */
   onMatchLabel: (label: string, categoryId: number | null) => Promise<unknown>;
