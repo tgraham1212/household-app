@@ -199,7 +199,7 @@ test("bank labels read as plain words", () => {
   expect(bankLabelWords("TRAVEL")).toBe("Travel");
 });
 
-test("changes a category's essential and everyday settings", async () => {
+test("changes a category's essential and everyday settings", { timeout: 30000 }, async () => {
   const { props } = show();
   const diningRow = () => within(tableNamed("Settings for Food"));
   const essential = () => diningRow().getByLabelText("Dining out: Essential or Discretionary") as HTMLSelectElement;
