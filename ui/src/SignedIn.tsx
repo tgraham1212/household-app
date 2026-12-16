@@ -172,6 +172,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     setProblem(error instanceof Refusal ? error.message : "The engine did not answer. Try again.");
   }, []);
 
+  // Moving to another screen, by a tab or by the mouse's back and forward buttons,
+  // clears the last problem. A view's own loading comes after, so its problem stays.
+  useEffect(() => setProblem(null), [place.section, place.view]);
+
   const loadAccounts = useCallback(() => listAccounts().then(setAccounts, failed), [failed]);
   const loadConnections = useCallback(() => listConnections().then(setConnections, failed), [failed]);
 

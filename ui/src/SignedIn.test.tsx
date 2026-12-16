@@ -155,6 +155,17 @@ test("choosing the screen already shown adds nothing to go back to", async () =>
   expect(shown()).toBe("Overview / Overview");
 });
 
+test("going back clears the last problem, as a tab does", async () => {
+  engine.getYearGrid.mockRejectedValue(new Error("no answer"));
+  await openApp();
+  visitTab("Cash flow");
+  expect((await screen.findByRole("alert")).textContent).toContain("The engine did not answer.");
+
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("the other mouse buttons do nothing", async () => {
   await openApp();
   visitTab("Cash flow");
