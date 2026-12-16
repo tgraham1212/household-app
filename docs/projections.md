@@ -54,6 +54,26 @@ months hold. It is worked out from the open profile each time (Calc 18,
 
 Amounts are whole minor units with a currency, and percents and months are rounded to 0.1.
 
+On the screen (Projections › Monthly), from the top:
+
+- Five figures: income in a usual month, spending with its Essential part, what is left over
+  with its percent of income, the one-time set-aside a month, and the cushion in months.
+- **Each month:** a column for each of the last 12 whole months and this month with the 5 after
+  it, split into Scheduled bills, Everyday and One-time, with income as a line across them. The
+  months ahead are fainter and marked "ahead".
+- **A usual month:** steps from income down to what the cash grows by: the three essential
+  kinds, what that leaves ("Essentials covered"), the three discretionary kinds, "Left over",
+  "Moved to investments" and "Cash grows by". Steps or Table switches between the chart and
+  the same rows as a table. A loan whose payment was added as a bill is named under it.
+- **Cash, the next 12 months:** a line from today, a dashed line at 3 months of essentials, and
+  the bills paid every three months or every year named where they fall due.
+- **Cushion:** a bar of the months cash covers against the usual 3 to 6 months. Past 9 months
+  the scale grows in steps of 3, so a large cushion is not cut short.
+- **One-time costs:** each cost of 250.00 or more, largest first, then the smaller ones grouped
+  by category with their count, and the total.
+
+With no whole month of history the view says so in one line and shows nothing else.
+
 ## Long term
 
 Long term answers where net worth is heading: its value today and at the end of each of the
@@ -128,7 +148,11 @@ tax rates' own defaults do not touch these. Both views read them through `assump
 
 ## Where it shows on the screen
 
-To be written by pieces D and E of #15.
+| View | What it shows |
+|---|---|
+| Projections › Monthly | A usual month's income, spending, left over, set-aside and cushion; each month by kind against income, with 5 months ahead; the usual month as steps or a table; cash for the next 12 months with a line at 3 months of essentials; the cushion against the usual 3 to 6 months; and the one-time costs of the last 12 months with their total |
+
+Piece E of #15 adds the Long term row.
 
 ## Keeping This Document Current
 

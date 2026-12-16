@@ -142,6 +142,21 @@ export const monthly: Monthly = {
 /** A loan whose payment was not found in spending, so it was added as a bill (14.5). */
 export const monthlyAddedLoan: Monthly = { ...monthly, added_loans: ["Home Mortgage"] };
 
+/** Three whole months of history: the usual month rests on 3, and only 3 past months are drawn. */
+export const monthlyThreeMonths: Monthly = {
+  ...monthly,
+  months_used: 3,
+  months: monthly.months.slice(9),
+  one_time: {
+    rows: [
+      { on: "2026-11-12", name: "Brightway Appliances", category: "Furniture & household", essential: false, count: 1, amount: usd(64500) },
+      { on: null, name: "Gifts", category: "Gifts", essential: false, count: 6, amount: usd(37000) },
+      { on: null, name: "Doctor & dentist", category: "Doctor & dentist", essential: true, count: 3, amount: usd(45500) },
+    ],
+    total: usd(147000),
+  },
+};
+
 /** A new profile: not yet a whole month of history, so nothing is projected; only cash is known. */
 export const monthlyNoHistory: Monthly = {
   today: TODAY,

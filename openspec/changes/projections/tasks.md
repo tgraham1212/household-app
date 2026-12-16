@@ -50,10 +50,10 @@ ticks only its own group's boxes.
 
 ## 6. Piece D: the Monthly screen
 
-- [ ] 6.1 Build the `UsualSteps` and `CushionBar` charts, and whatever `StackedColumns` needs for income as a line and months ahead, each with stories and with every series named (7.13); verify `npm --prefix ui test -- src/charts src/stories` passes
-- [ ] 6.2 Build `MonthlyScreen` from round 5 B (design Decision 8) against `ui/src/fixtures/projections.ts`, with stories for a full year, 3 months of history, no whole month, and an added loan payment; add `ui/src/screens/MonthlyScreen.test.tsx::shows the usual month, the cushion, cash ahead and one-time costs` (the three scenarios of 14.10, the steps switched to Table); mark Monthly built in `ui/src/menu.ts`; verify `npm --prefix ui test` passes
-- [ ] 6.3 Name the new charts in `docs/style-guide.md` and describe the Monthly view in `docs/projections.md`'s Monthly section (where it shows on the screen); verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
-- [ ] 6.4 Run every check in the piece's copy and commit on branch `projections-d-monthly-screen`; verify all pass
+- [x] 6.1 Build the `UsualSteps` and `CushionBar` charts, and whatever `StackedColumns` needs for income as a line and months ahead, each with stories and with every series named (7.13); verify `npm --prefix ui test -- src/charts src/stories` passes
+- [x] 6.2 Build `MonthlyScreen` from round 5 B (design Decision 8) against `ui/src/fixtures/projections.ts`, with stories for a full year, 3 months of history, no whole month, and an added loan payment; add `ui/src/screens/MonthlyScreen.test.tsx::shows the usual month, the cushion, cash ahead and one-time costs` (the three scenarios of 14.10, the steps switched to Table); mark Monthly built in `ui/src/menu.ts`; verify `npm --prefix ui test` passes
+- [x] 6.3 Name the new charts in `docs/style-guide.md` and describe the Monthly view in `docs/projections.md`'s Monthly section (where it shows on the screen); verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
+- [x] 6.4 Run every check in the piece's copy and commit on branch `projections-d-monthly-screen`; verify all pass
 
 ## 7. Piece E: the Long term screen
 
