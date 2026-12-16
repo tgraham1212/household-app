@@ -19,8 +19,39 @@ when a view is opened, and nothing here can change anything at a bank or lender
 
 ## Monthly
 
-To be written by piece B of #15: the kinds of spending, a usual month, the set-aside, the
-cushion, months by kind and cash ahead (Calc 18).
+`GET /api/projections/monthly` answers what a usual month looks like and what the next 12
+months hold. It is worked out from the open profile each time (Calc 18,
+`calculations/usual_month.py`; the answer is put together in `projections/views.py`).
+
+- **Kinds.** Each posted spending transaction is Scheduled when its vendor's money out is
+  recurring (Calc 6, the owner's marks included), otherwise Everyday when its category is
+  Everyday, otherwise One-time. A payment with no category yet is One-time and Discretionary.
+  Essential or Discretionary comes from the category's setting in Settings › Categories.
+- **A usual month.** Income is the recurring money in and Scheduled spending the recurring
+  money out, each at its amount over a year divided by 12. Everyday is each Everyday
+  category's usual month (the median of up to 12 whole months, as on the Overview). The
+  set-aside for one-time costs is the One-time spending of those months divided by their
+  number. Left over is income less all three; to investments is the money put into Brokerage
+  accounts over the same months (Retirement contributions do not count), and cash grows by
+  what is left after that. `months_used` says how many whole months all this rests on; with
+  none, these figures are not known and the answer leaves them empty.
+- **Loan payments.** A loan whose payment matches no recurring money out to within 1% is
+  added as a monthly Scheduled Essential bill, and named in `added_loans`, so a payment
+  counted twice or missed can be seen.
+- **Cushion.** The checking and savings balances divided by a usual month's Essential
+  spending, in months; `line` is three months of it.
+- **Each month.** The 12 whole months before this one (fewer when history is shorter) with
+  their Scheduled, Everyday and One-time spending and income as posted, then this month and
+  the next 5 with the bills and income due, the usual everyday spending and the set-aside,
+  marked as ahead.
+- **Cash ahead.** Cash today, then at each of the next 12 month ends: the one before plus
+  income due and less bills due after today, less everyday spending, set-aside and money to
+  investments (the first month's share is the days left over the days in the month). Bills
+  every three months or every year are named where they fall.
+- **One-time costs.** Each One-time cost of 250.00 or more, then the smaller ones grouped by
+  category, with a total that equals all the One-time spending of the months used.
+
+Amounts are whole minor units with a currency, and percents and months are rounded to 0.1.
 
 ## Long term
 

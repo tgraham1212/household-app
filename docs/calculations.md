@@ -821,9 +821,22 @@ investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: mark
   months.
 - **Cash ahead:** today's cash, then at each of the next 12 month ends the one before, plus
   income due and less bills due, less everyday + set-aside + to investments (the first month
-  × days left ÷ days in the month).
-
-Piece B of #15 completes this entry.
+  × days left ÷ days in the month). Each bill falls on the days found by stepping on from its
+  next date by its rhythm (Calc 6); only bills after today count in the first month. Bills
+  every three months or every year are named at the month they fall due.
+- **Loan payments** (Calc 15): a loan with a known next payment whose payment has no
+  recurring money out within 1% of it (the recurring item's usual amount against the
+  payment) is added as a Scheduled Essential bill of the payment every month, named after
+  the loan and due from its next payment day. A recurring payment settles one loan only.
+- **Each month:** for each of the whole months used, the Scheduled, Everyday and One-time
+  spending and the income as posted. Then this month, counted whole (days already gone
+  included, so its bar compares with the past months), and the 5 after it: the bills and
+  income falling due in the month, a usual month's everyday spending and the set-aside.
+- **One-time costs list:** each One-time entry of 250.00 or more, largest first, then the
+  smaller ones grouped by category (count and total, largest first). The rows add up to all
+  the One-time spending of the months used.
+- **No whole month of history:** the usual month, set-aside, cushion, months and cash ahead
+  are not known, and the answer says so.
 
 **Data sources:** posted transactions and their categories (`transactions`, `categories`),
 the recurring items (Calc 6), the latest balances of checking and savings accounts, the money
@@ -838,6 +851,11 @@ a set-aside of 490.00 and 1,709.00 left over each month.
 
 - The months ahead repeat the usual month; a bill or pay rise not yet seen is not foreseen.
 - A loan payment not found among the recurring bills is added as one (requirement 14.5).
+- A loan whose next payment day is not known is added from the 1st of next month.
+- Money taken out of Brokerage accounts over the months used counts as nothing put in
+  (money to investments is never below 0); Retirement contributions come from pay before it
+  reaches the bank and do not change the cash.
+- A recurring item that has ended is not projected, but its old payments stay Scheduled.
 
 ## Calc 19: The long term
 
