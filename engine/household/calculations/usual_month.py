@@ -100,14 +100,16 @@ class LoanPayment:
     name: str
     payment_minor: int
     next_on: date
+    account_id: int | None = None
 
 
-def unmatched_loans(loan_payments: Iterable[LoanPayment], bills_out: Iterable[Bill]) -> list[Bill]:
-    """A Scheduled Essential monthly bill, named after the loan, for each loan whose payment
-    is within 1% of no recurring money out (14.5). A recurring payment is the payment of one
-    loan only: the nearest."""
+def match_loans(
+    loan_payments: Iterable[LoanPayment], bills_out: Iterable[Bill]
+) -> list[tuple[LoanPayment, Bill | None]]:
+    """Each loan with the recurring money out that is its payment, within 1% (14.5), or None.
+    A recurring payment is the payment of one loan only: the nearest."""
     free = list(bills_out)
-    added = []
+    found: list[tuple[LoanPayment, Bill | None]] = []
     for loan in loan_payments:
         near = [
             bill
@@ -115,12 +117,23 @@ def unmatched_loans(loan_payments: Iterable[LoanPayment], bills_out: Iterable[Bi
             if abs(bill.amount_minor - loan.payment_minor) <= LOAN_MATCH * loan.payment_minor
         ]
         if near:
-            free.remove(min(near, key=lambda b: abs(b.amount_minor - loan.payment_minor)))
-            continue
-        added.append(
-            Bill(loan.name, recurring.MONTHLY, loan.payment_minor, loan.next_on, loan.next_on, True)
-        )
-    return added
+            bill = min(near, key=lambda b: abs(b.amount_minor - loan.payment_minor))
+            free.remove(bill)
+            found.append((loan, bill))
+        else:
+            found.append((loan, None))
+    return found
+
+
+def loan_bill(loan: LoanPayment) -> Bill:
+    """A Scheduled Essential monthly bill named after a loan whose payment was not found."""
+    return Bill(loan.name, recurring.MONTHLY, loan.payment_minor, loan.next_on, loan.next_on, True)
+
+
+def unmatched_loans(loan_payments: Iterable[LoanPayment], bills_out: Iterable[Bill]) -> list[Bill]:
+    """A Scheduled Essential monthly bill, named after the loan, for each loan whose payment
+    is within 1% of no recurring money out (14.5)."""
+    return [loan_bill(loan) for loan, bill in match_loans(loan_payments, bills_out) if bill is None]
 
 
 # -- the usual month (14.3, 14.4, 14.6, 14.7) ------------------------------------------------
