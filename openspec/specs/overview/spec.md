@@ -53,10 +53,10 @@ For MTD the Overview SHALL list the recurring items whose next date falls after 
 - **THEN** it is listed in Coming up and counted in neither still-to-come figure
 
 ### Requirement: 11.26 Net worth is what is held less what is owed
-The app SHALL take net worth on a day as the sum of each account's latest balance on or before that day, counting credit cards and loans as owed and every other kind as held, and name any account left out because its balance was not given.
+The app SHALL take net worth today as the sum of each account's latest balance, counting credit cards and loans as owed and every other kind as held, plus each property's value, and name any account or property left out because its balance or value is not known.
 
-**Rationale:** Net worth is the one figure that sums up every account.
-**Traces to:** 11, 10, 4
+**Rationale:** Net worth is the one figure that sums up every account; the home is most of it.
+**Traces to:** 11, 10, 4, 13
 **Verified by:** Test: `tests/test_overview.py::test_net_worth`
 
 #### Scenario: Five accounts
@@ -66,6 +66,14 @@ The app SHALL take net worth on a day as the sum of each account's latest balanc
 #### Scenario: A balance not given
 - **WHEN** an account's latest balance was not given
 - **THEN** net worth leaves that account out and the Overview names it
+
+#### Scenario: A home and its mortgage
+- **WHEN** checking holds 2,000.00 USD, the home is valued at 431,500.00 USD and the mortgage owes 186,411.00 USD
+- **THEN** net worth is 247,089.00 USD
+
+#### Scenario: A property with no value yet
+- **WHEN** a property takes its value from RentCast and holds no estimate
+- **THEN** net worth leaves it out and the Overview names it
 
 ### Requirement: 11.27 The Overview shows the period at a glance
 The Overview SHALL show, for the chosen period, figures across the top, net worth over time, spending by group against the usual period, and the 10 latest transactions, with Coming up for MTD and, for longer periods, spending in each month against a usual month.
