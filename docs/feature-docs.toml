@@ -37,6 +37,7 @@ code = [
 [docs."screen-map.md"]
 code = [
     "ui/src/menu.ts",
+    "ui/src/placeHistory.ts",
     "ui/src/App.tsx",
     "ui/src/SignedIn.tsx",
     "ui/src/components/AppHeader.tsx",

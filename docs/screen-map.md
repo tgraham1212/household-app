@@ -30,6 +30,12 @@ round 5 of the look). Its right side shows the refresh line, the open profile, "
 the Settings and Lock buttons (requirement 7.10). Every tab and view is shown, built or not; a
 view not built yet opens on "Not built yet." (requirement 7.19). The app opens on the Overview.
 
+The mouse's back and forward buttons move between the screens shown, as in a browser: back
+returns to the tab and view shown before, forward goes again to the one left, and this works
+across the tabs and Settings. Choosing somewhere new after going back drops the screens that
+lay ahead. Only the tab and the view are remembered, not an opened row or a page of the
+register. The list is kept in memory only, and it is gone when the profile is locked.
+
 | Part | Decided in | State |
 |---|---|---|
 | Five tabs, views under the current one | Look, rounds 4 and 5, 2026-12-12; restyled in the frame, round 3, 2026-12-13 | Built (`AppHeader`); every tab shown by frame-cash-flow |

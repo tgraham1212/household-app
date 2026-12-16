@@ -106,14 +106,10 @@ import { TradesChoice, TradesScreen } from "./screens/TradesScreen";
 import { StatusScreen } from "./screens/StatusScreen";
 import { AccountPicker, RegisterFilters, TransactionsScreen } from "./screens/TransactionsScreen";
 import { FIRST_PLACE, firstView, isBuilt, SECTIONS, SETTINGS } from "./menu";
+import { usePlaceHistory } from "./placeHistory";
 
 /** How often the connections are asked about while a refresh or a link is under way. */
 export const WORK_EVERY_MS = 2000;
-
-interface Place {
-  section: string;
-  view: string;
-}
 
 function busy(state: Connections | null): boolean {
   return state !== null && (state.refresh.state === "running" || state.linking.state === "waiting");
@@ -125,7 +121,8 @@ export interface SignedInProps {
 }
 
 export function SignedIn({ status, onLock }: SignedInProps) {
-  const [place, setPlace] = useState<Place>(FIRST_PLACE);
+  // The places visited, for the mouse's back and forward buttons. Only section and view.
+  const { place, go: goTo } = usePlaceHistory(FIRST_PLACE);
   const [problem, setProblem] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [connections, setConnections] = useState<Connections | null>(null);
@@ -174,6 +171,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const failed = useCallback((error: unknown) => {
     setProblem(error instanceof Refusal ? error.message : "The engine did not answer. Try again.");
   }, []);
+
+  // Moving to another screen, by a tab or by the mouse's back and forward buttons,
+  // clears the last problem. A view's own loading comes after, so its problem stays.
+  useEffect(() => setProblem(null), [place.section, place.view]);
 
   const loadAccounts = useCallback(() => listAccounts().then(setAccounts, failed), [failed]);
   const loadConnections = useCallback(() => listConnections().then(setConnections, failed), [failed]);
@@ -303,7 +304,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
 
   const go = (section: string, view?: string) => {
     setProblem(null);
-    setPlace({ section, view: view ?? firstView(section) });
+    goTo({ section, view: view ?? firstView(section) });
   };
 
   const list = connections?.connections ?? [];
