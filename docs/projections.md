@@ -24,8 +24,48 @@ cushion, months by kind and cash ahead (Calc 18).
 
 ## Long term
 
-To be written by piece C of #15: each part's growth, the range, today's dollars and the parts
-held level (Calc 19).
+Long term answers where net worth is heading: its value today and at the end of each of the
+next 20 years (21 points), and each of its parts (cash, investments, retirement, homes,
+debts and other). Every figure comes in three runs, expected, low and high, and with its
+value in today's dollars. It is worked out when the view is opened (Calc 19) and nothing is
+kept.
+
+**Where each part starts.** Cash is the checking and savings balances, investments the
+Brokerage accounts and retirement the Retirement accounts (as set in Settings), other the
+accounts that are none of these, and debts the loans and cards owed, shown as negative.
+Today's figures are those of net worth (Calc 9), so the first point equals the Assets view.
+
+**How each part moves, month by month.**
+
+- *Investments and retirement* grow at the yearly market return, taken as a monthly rate, and
+  the money put in each month is added: the Brokerage money comes out of cash, the
+  Retirement money does not, as it comes straight from pay. Both continue at the level of
+  the usual month (the last 12 whole months).
+- *Cash* adds the usual month's income, raised by the yearly raise, and takes away its
+  other spending and each loan's escrow, raised by inflation, each for every whole year
+  passed. Each loan's principal and interest are fixed and stop when it is paid off; the
+  escrow goes on. If Settings › Assumptions says money left over goes to investments, each
+  month's growth in cash goes to Brokerage instead.
+- *Homes* grow at the typical yearly growth of their area (Calc 16).
+- *Loans* follow their schedule (Calc 15) to nothing. *Cards*, *other accounts*, and any
+  loan without a schedule stay at today's figure.
+
+**The range.** Low uses the low market return and each area's slowest growth; high the high
+return and fastest growth. Income, spending, cash, debts and other are the same in all
+three, so the range is the market's and the housing market's alone.
+
+**Today's dollars.** A figure ahead is shown in the dollars of its day, and beside it its
+value in today's dollars: the figure divided by (1 + inflation) for each year ahead.
+
+**What the answer also holds.** The assumptions used, the usual month's income and spending,
+what goes into investments and retirement in a year, the month the mortgage is paid off, the
+first year cash falls below zero, and the parts held level and why: a loan without a
+schedule, or a home whose area has no growth figures. With no whole month of history there is
+no usual month: cash is held and nothing is put into investments, and the answer's usual
+month is empty.
+
+Figures are before tax, and steady from year to year, so the range is the only sign that
+markets rise and fall.
 
 ## The settings
 

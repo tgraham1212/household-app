@@ -41,12 +41,12 @@ ticks only its own group's boxes.
 
 ## 5. Piece C: the long term (Calc 19)
 
-- [ ] 5.1 Write the monthly steps of `calculations/long_term.py` for investments, retirement, homes, debts and other (design Decision 5); add `tests/test_long_term.py::test_investments_grow` (14.11), `::test_homes_grow` (14.12) and `::test_loans_and_cards` (14.13); verify `uv run pytest tests/test_long_term.py` passes
-- [ ] 5.2 Add cash, with raises, inflation, P&I until payoff, escrow and the left-over choice; add `::test_cash_carried_forward` (the three scenarios of 14.14); verify it passes
-- [ ] 5.3 Add the three runs, today's dollars, the parts held level, the mortgage payoff and cash below zero; add `::test_low_and_high` (14.15), `::test_todays_dollars` (14.16) and `::test_parts_held_level` (14.17); verify they pass
-- [ ] 5.4 Make `projections/views.py::long_term` answer the `LongTerm` shape of design Decision 7 from the demo profile through `projections/settings.py`, taking the usual month from piece B's functions or, until B is merged, from the inputs it needs passed in; add a test in `tests/test_projections_api.py` that `GET /api/projections/long-term` on the demo answers 21 points with low ≤ expected ≤ high; verify it passes
-- [ ] 5.5 Write Calc 19 in `docs/calculations.md` and the Long term section of `docs/projections.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
-- [ ] 5.6 Run every check in the piece's copy and commit on branch `projections-c-long-term`; verify all pass
+- [x] 5.1 Write the monthly steps of `calculations/long_term.py` for investments, retirement, homes, debts and other (design Decision 5); add `tests/test_long_term.py::test_investments_grow` (14.11), `::test_homes_grow` (14.12) and `::test_loans_and_cards` (14.13); verify `uv run pytest tests/test_long_term.py` passes
+- [x] 5.2 Add cash, with raises, inflation, P&I until payoff, escrow and the left-over choice; add `::test_cash_carried_forward` (the three scenarios of 14.14); verify it passes
+- [x] 5.3 Add the three runs, today's dollars, the parts held level, the mortgage payoff and cash below zero; add `::test_low_and_high` (14.15), `::test_todays_dollars` (14.16) and `::test_parts_held_level` (14.17); verify they pass
+- [x] 5.4 Make `projections/views.py::long_term` answer the `LongTerm` shape of design Decision 7 from the demo profile through `projections/settings.py`, taking the usual month from piece B's functions or, until B is merged, from the inputs it needs passed in; add a test in `tests/test_projections_api.py` that `GET /api/projections/long-term` on the demo answers 21 points with low ≤ expected ≤ high; verify it passes
+- [x] 5.5 Write Calc 19 in `docs/calculations.md` and the Long term section of `docs/projections.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
+- [x] 5.6 Run every check in the piece's copy and commit on branch `projections-c-long-term`; verify all pass
 
 ## 6. Piece D: the Monthly screen
 

@@ -845,23 +845,46 @@ a set-aside of 490.00 and 1,709.00 left over each month.
 
 **Formula:**
 
-- The model steps one month at a time for 240 months from today's month end; `y` is the
-  whole years passed, `m = (1 + R)^(1/12) − 1` for a yearly return `R`, and `k` the steps.
-- **Cash:** + income × (1 + raise)^y − other spending × (1 + inflation)^y − escrow ×
-  (1 + inflation)^y − principal and interest while the loan runs − to investments.
-- **Investments and retirement:** × (1 + m) + the money put in each month.
-- **Homes:** today's value × (1 + g)^(k ÷ 12), from each home's yearly growth (Calc 16).
-- **Debts:** a loan follows its schedule (Calc 15) to 0; cards and loans without a schedule
-  hold.
-- **Range:** low uses the low return and slowest growth, high the high return and fastest
-  growth.
-- **Today's dollars:** figure ÷ (1 + inflation)^(k ÷ 12).
+- The model steps one month at a time for 240 months; step `k` ends on the last day of the
+  month `k` months after this one. `y` is the whole years passed (0 for steps 1 to 12),
+  `m = (1 + R)^(1/12) − 1` for a yearly return `R`. Every rate is an exact decimal and each
+  balance is rounded half to even to the cent after each step. A "year" is 12 steps; the
+  answer has today and every 12th step after it (21 points).
+- **Cash** (checking and savings): + income × (1 + raise)^y − other spending ×
+  (1 + inflation)^y − each loan's escrow × (1 + inflation)^y − principal and interest while
+  the loan runs − to investments. **Other spending** is the usual month's spending less the
+  payment of each loan carried on its schedule; that payment is taken back as principal and
+  interest (fixed, until the payoff month) plus escrow (raised by inflation, for as long as
+  the projection runs). A loan without a schedule keeps its whole payment inside other
+  spending.
+- **Left over:** when the owner chose that money left over goes to investments, a step's cash
+  growth (income − spending − escrow − principal and interest − to investments) above 0 is
+  added to Brokerage instead of cash.
+- **Investments (Brokerage):** × (1 + m) + to investments (+ the cash growth above).
+  **Retirement:** × (1 + m) + the Retirement money put in a month. Brokerage contributions
+  come out of cash; Retirement contributions do not, as they come straight from pay.
+- **Homes:** today's value × (1 + g)^(k ÷ 12), from each home's yearly growth (Calc 16),
+  not compounded on rounded values.
+- **Debts** (negative): a loan follows Calc 15's schedule: each payment's interest is the
+  balance × the monthly rate, the last payment clears the balance, and a payment falls in the
+  step of its month (a payment still to come this month falls in step 1). After the payoff
+  the loan owes 0. Cards and loans without a schedule hold at what they owe. **Other** (the
+  accounts that are neither bank, investment, card nor loan) holds.
+- **Range:** expected uses the expected return and each home's typical growth; low the low
+  return and slowest growth; high the high return and fastest growth. Cash, debts and other
+  are the same in all three. A home without growth figures is held in all three.
+- **Today's dollars:** figure ÷ (1 + inflation)^(k ÷ 12), to the cent.
+- **Mortgage paid off:** the payoff month (Calc 15) of the loan linked to the primary
+  residence, else of the largest loan with a schedule. **Cash below zero:** the first year
+  whose point has cash below 0.
+- **With no whole month of history** there is no usual month: cash is held, nothing is put
+  into investments, and the loans still follow their schedules.
 
-Piece C of #15 completes this entry.
-
-**Data sources:** the usual month (Calc 18), today's balances (Calc 9), the money put into
-investment accounts (Calc 11), each loan's schedule (Calc 15), each home's value and growth
-(Calc 16), and the assumptions in Settings › Assumptions. Nothing worked out here is stored.
+**Data sources:** the usual month (Calc 18: its income, its spending, the loan payments it
+holds, and the money put into Brokerage and Retirement accounts), today's balances (Calc 9),
+the money put into investment accounts (Calc 11), each loan's schedule (Calc 15), each home's
+value and growth (Calc 16), and the assumptions in Settings › Assumptions. Nothing worked out
+here is stored.
 
 **Description:** 10,000.00 invested at 7.5% a year with 100.00 put in each month is
 21,562.82 after 60 steps; with 2.5% inflation that is 19,058.39 in today's dollars.
