@@ -32,12 +32,12 @@ ticks only its own group's boxes.
 
 ## 4. Piece B: a usual month and cash ahead (Calc 18)
 
-- [ ] 4.1 Write the kinds, income, scheduled, everyday, set-aside and loan-payment match in `calculations/usual_month.py` (design Decision 3); add `tests/test_usual_month.py::test_spending_kinds` (14.1), `::test_usual_income_and_scheduled` (14.2), `::test_usual_everyday` (14.3), `::test_one_time_set_aside` (14.4) and `::test_unmatched_loan_payment` (14.5), each with its requirement's scenarios; verify `uv run pytest tests/test_usual_month.py` passes
-- [ ] 4.2 Add left over, to investments, cash growth and the cushion; add `::test_left_over` (14.6) and `::test_cushion` (14.7); verify they pass
-- [ ] 4.3 Add the months by kind, cash ahead with its named bills and the one-time costs list (design Decision 4); add `::test_months_by_kind` (14.9) and `::test_cash_ahead` (14.8, all three scenarios); verify they pass
-- [ ] 4.4 Make `projections/views.py::monthly` answer the `Monthly` shape of design Decision 7 from the demo profile through `projections/settings.py`; add a test in `tests/test_projections_api.py` that `GET /api/projections/monthly` on the demo answers every field with amounts as whole minor units; verify it passes
-- [ ] 4.5 Write Calc 18 in `docs/calculations.md` (module, formula, data sources, description with a worked example, assumptions) and the Monthly section of `docs/projections.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
-- [ ] 4.6 Run every check in the piece's copy and commit on branch `projections-b-monthly`; verify all pass
+- [x] 4.1 Write the kinds, income, scheduled, everyday, set-aside and loan-payment match in `calculations/usual_month.py` (design Decision 3); add `tests/test_usual_month.py::test_spending_kinds` (14.1), `::test_usual_income_and_scheduled` (14.2), `::test_usual_everyday` (14.3), `::test_one_time_set_aside` (14.4) and `::test_unmatched_loan_payment` (14.5), each with its requirement's scenarios; verify `uv run pytest tests/test_usual_month.py` passes
+- [x] 4.2 Add left over, to investments, cash growth and the cushion; add `::test_left_over` (14.6) and `::test_cushion` (14.7); verify they pass
+- [x] 4.3 Add the months by kind, cash ahead with its named bills and the one-time costs list (design Decision 4); add `::test_months_by_kind` (14.9) and `::test_cash_ahead` (14.8, all three scenarios); verify they pass
+- [x] 4.4 Make `projections/views.py::monthly` answer the `Monthly` shape of design Decision 7 from the demo profile through `projections/settings.py`; add a test in `tests/test_projections_api.py` that `GET /api/projections/monthly` on the demo answers every field with amounts as whole minor units; verify it passes
+- [x] 4.5 Write Calc 18 in `docs/calculations.md` (module, formula, data sources, description with a worked example, assumptions) and the Monthly section of `docs/projections.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
+- [x] 4.6 Run every check in the piece's copy and commit on branch `projections-b-monthly`; verify all pass
 
 ## 5. Piece C: the long term (Calc 19)
 
