@@ -44,6 +44,21 @@ Fees & other, then Income (counted as income) and Transfers (not counted). You c
 rename groups and categories, move a group up or down, and change what a group counts as.
 Two groups, or two categories, cannot share a name, with capital letters ignored.
 
+Each category of a spending group also has two settings of its own, which Projections reads
+(`docs/projections.md`):
+
+- **Essential or Discretionary.** Essential is spending that must be paid, such as the
+  mortgage or groceries; Discretionary is spending that could be cut, such as dining out.
+- **Everyday or not.** Everyday spending comes all month, such as groceries and fuel, rather
+  than as a bill or an occasional cost.
+
+A new profile starts from a written list: of the 68 spending categories, 38 are Essential,
+30 are Discretionary and 10 are Everyday. A profile made earlier takes the same list when it
+is first opened, matched by name. A category you add starts Discretionary and not Everyday,
+and a category you rename keeps its settings. You change either setting for a category in
+Settings › Categories; it is kept at once. The categories of Income and Transfers show
+neither setting.
+
 ## How a transaction gets its category
 
 The first of these that applies:
@@ -111,7 +126,7 @@ Your changes are made through the requests that change local records, listed in
 | Table | Holds |
 |---|---|
 | `category_groups` | Each group's name, what it counts as, and its place in your order |
-| `categories` | Each category's name, its group and its place in the group |
+| `categories` | Each category's name, its group, its place in the group, and whether it is Essential and whether it is Everyday |
 | `vendor_rules` | Your "every time" rules: the vendor, its category and the day it was set |
 | `label_matches` | The bank's labels matched to a category; an empty category means "To sort" |
 | `vendor_repeats` | Your Recurring or One-time mark for a vendor, and the day it was set |

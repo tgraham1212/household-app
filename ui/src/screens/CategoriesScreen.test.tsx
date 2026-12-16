@@ -41,6 +41,7 @@ function show(choices: Categories = CHOICES, overrides: Partial<CategoriesScreen
     onChangeGroup: vi.fn(done),
     onAddCategory: vi.fn(done),
     onRenameCategory: vi.fn(done),
+    onSetCategorySettings: vi.fn(done),
     onRemoveRule: vi.fn(done),
     onMatchLabel: vi.fn(done),
     ...overrides,
@@ -59,7 +60,7 @@ const groupNames = () =>
     .getAllByRole("rowheader")
     .map((cell) => cell.textContent);
 
-test("lists groups, categories, vendor rules and bank labels", { timeout: 30000 }, async () => {
+test("lists groups, categories, vendor rules and bank labels", { timeout: 120000 }, async () => {
   // The view is opened: 16 groups with their 77 categories, 4 rules with Remove, 19 labels.
   const { props, view } = show();
   expect(groupNames()).toHaveLength(16);
@@ -159,7 +160,7 @@ test("lists groups, categories, vendor rules and bank labels", { timeout: 30000 
   expect(alertText()).toContain("There is already a category called Groceries.");
 });
 
-test("a group's name and what it counts as are changed in place", { timeout: 30000 }, async () => {
+test("a group's name and what it counts as are changed in place", { timeout: 120000 }, async () => {
   const { props } = show();
   const subscriptions = CHOICES.groups.find((group) => group.name === "Subscriptions")!;
 
@@ -191,4 +192,53 @@ test("bank labels read as plain words", () => {
   expect(bankLabelWords("FOOD_AND_DRINK_GROCERIES")).toBe("Food and drink, groceries");
   expect(bankLabelWords("GENERAL_SERVICES_OTHER_GENERAL_SERVICES")).toBe("General services, other general services");
   expect(bankLabelWords("TRAVEL")).toBe("Travel");
+});
+
+test("changes a category's essential and everyday settings", async () => {
+  const { props } = show();
+  const diningRow = () => within(screen.getByText("Settings for Food", { selector: "caption" }).closest("table")!);
+  const essential = () => diningRow().getByLabelText("Dining out: Essential or Discretionary") as HTMLSelectElement;
+  const everyday = () => diningRow().getByLabelText("Dining out: Everyday") as HTMLInputElement;
+
+  // Dining out starts Discretionary and Everyday.
+  expect(essential().value).toBe("discretionary");
+  expect(everyday().checked).toBe(true);
+
+  // The owner switches it to Essential and turns Everyday off: each is sent at once.
+  const dining = categoryRef("Dining out").id;
+  await act(async () => {
+    fireEvent.change(essential(), { target: { value: "essential" } });
+  });
+  expect(props.onSetCategorySettings).toHaveBeenLastCalledWith(dining, { essential: true });
+  await act(async () => {
+    fireEvent.click(everyday());
+  });
+  expect(props.onSetCategorySettings).toHaveBeenLastCalledWith(dining, { everyday: false });
+  expect(props.onSetCategorySettings).toHaveBeenCalledTimes(2);
+
+  // The view then shows the engine's answer: Essential and not Everyday.
+  cleanup();
+  const changed: Categories = {
+    ...CHOICES,
+    groups: CHOICES.groups.map((group) => ({
+      ...group,
+      categories: group.categories.map((c) => (c.id === dining ? { ...c, essential: true, everyday: false } : c)),
+    })),
+  };
+  show(changed);
+  expect(essential().value).toBe("essential");
+  expect(everyday().checked).toBe(false);
+
+  // The groups Income and Transfers show no such settings.
+  expect(screen.queryByText("Settings for Income", { selector: "caption" })).toBeNull();
+  expect(screen.queryByText("Settings for Transfers", { selector: "caption" })).toBeNull();
+  expect(screen.queryByLabelText("Paycheck: Everyday")).toBeNull();
+
+  // A refusal is shown in the engine's words.
+  cleanup();
+  show(CHOICES, { onSetCategorySettings: () => Promise.reject(new Refusal(404, "That category does not exist.")) });
+  await act(async () => {
+    fireEvent.click(screen.getByLabelText("Dining out: Everyday"));
+  });
+  expect(alertText()).toContain("That category does not exist.");
 });

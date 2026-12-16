@@ -107,3 +107,25 @@
   gap: var(--space-6) 30px;
   align-items: start;
 }
+
+/* Essential and everyday: each spending group's categories with their two settings. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settingsTitle {
+  margin: 0;
+  color: var(--color-text-quiet);
+  font: inherit;
+  font-weight: 600;
+}
+
+.tick {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
