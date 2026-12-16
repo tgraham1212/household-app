@@ -52,8 +52,8 @@ view not built yet opens on "Not built yet." (requirement 7.19). The app opens o
 | Investments | Performance | Value, gain, return, the S&P 500 and dividends for a period and a choice of accounts; each account's return against the S&P 500 as a line chart, with a switch to value; the change in value on one line over a thin bar; each account against the S&P 500 | Frame, round 7, 2026-12-14 (round 6's option A, with an "Against S&P 500" column) | Built by frame-investments |
 | Investments | Trades | Each trade sold, filtered by account type, term and year: the figures across the top, a dot for each trade by days held and return, the estimated taxes, lots soon long term, the trades by group, and the list | Frame, round 7, 2026-12-14 (round 6's option A, tidied) | Built by frame-investments |
 | Assets | Accounts | Every account by kind with its balance; the chosen account's latest transactions or positions beside it | Accounts, round 2 (layout B of round 1), 2026-12-13 | Built by connected-accounts |
-| Assets | Net worth | Net worth over time | Not drawn | Not built yet |
-| Assets | Debts | Cards and loans | Not drawn | Not built yet |
+| Assets | Net worth | Net worth over time for 1 year, 2 years or all of it: the figure, its change, and how much was saved, came from markets and came from home values; a line with its axis near the figures; bars of each month's parts; a table of the parts at month ends | Frame, round 5, option A, 2026-12-14 | Built by frame-assets |
+| Assets | Debts | Each loan, the home's first, with what is owed, its rate, its payment split and its payoff by year; the cards below with their statement, minimum and due day | Frame, round 4, option B, 2026-12-14 | Built by frame-assets |
 | Projections | Outlook | Where net worth is heading | Not drawn | Not built yet |
 
 ## Settings
@@ -66,6 +66,7 @@ its own views.
 | Connections | Each connected institution, its last refresh and what needs attention; connecting a new one | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
 | Categories | The owner's groups and categories with what each counts as, the vendor rules, and which category each bank label goes to | Frame, rounds 2 and 3, 2026-12-13 | Built by frame-cash-flow |
 | Account kinds | Each account's kind, as the institution reports it or as the owner sets it; an investment account's type, Retirement or Brokerage | Accounts, round 2, 2026-12-13; the type added by frame-investments | Built by connected-accounts; extended by frame-investments |
+| Real estate | Each property: its address and details, its value from RentCast or the owner's own figure, the loan linked to it, its equity and its ZIP code's growth; adding, changing and removing a property | Frame, round 6, option B without rentals, 2026-12-14 | Built by frame-assets |
 | Assumptions | The tax rates for the estimated tax on trades; later the market, income and savings assumptions of the projections | Frame, round 6, 2026-12-14 (the tax rates only) | Tax rates built by frame-investments; the rest waits for change 2b |
 | Status | The app's version, the open profile and the newest backup | Accounts, round 2, 2026-12-13 | Moved here by connected-accounts |
 

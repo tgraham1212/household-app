@@ -45,12 +45,17 @@ test("shows each connection with its last refresh and what needs attention", () 
   );
   expect(screen.getByRole("status").textContent).toBe("Refreshing Lakeshore Bank.");
   rerender(
+    <ConnectionsScreen state={{ ...state, refresh: { state: "running", institution: null, step: "Reading Zillow's home values" } }} onTakeOver={onTakeOver} onConnect={onConnect} onRenew={onRenew} />,
+  );
+  expect(screen.getByRole("status").textContent).toBe("Reading Zillow's home values.");
+  rerender(
     <ConnectionsScreen state={{ ...state, refresh: { state: "finished", result: refreshResult } }} onTakeOver={onTakeOver} onConnect={onConnect} onRenew={onRenew} />,
   );
   expect(screen.getByText("3 of 4 connections were read.")).toBeTruthy();
   expect(screen.getByText("6 new transactions.")).toBeTruthy();
   expect(screen.getByText("Summit Card Services asks you to sign in again.")).toBeTruthy();
   expect(screen.getByText("Market prices: 11 symbols read, 1 not known to Tiingo (NFSCV).")).toBeTruthy();
+  expect(screen.getByText("1 home value was read. Zillow could not be reached.")).toBeTruthy();
 });
 
 test("offers to add the logins already on this PC, and reports what was added", () => {

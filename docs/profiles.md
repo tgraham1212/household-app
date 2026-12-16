@@ -9,8 +9,10 @@ trying things out.
   `engine/household/storage/__init__.py` (the profile's database, held in memory),
   `engine/household/storage/migrations/001_initial.sql`,
   `engine/household/storage/migrations/002_connected_accounts.sql`,
-  `engine/household/storage/migrations/003_cash_flow.sql` and
-  `engine/household/storage/migrations/004_investments.sql` (the database layout),
+  `engine/household/storage/migrations/003_cash_flow.sql`,
+  `engine/household/storage/migrations/004_investments.sql`,
+  `engine/household/storage/migrations/005_real_estate.sql` and
+  `engine/household/storage/migrations/006_loan_terms.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
 - **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
@@ -76,6 +78,20 @@ The demo profile is invented data, down to the names of its institutions and sec
 | Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |
 | Home Loan | loan | Lakeshore Bank | A mortgage that is paid down each month; its rate and next payment |
 | Brokerage Account | investment, reported as `brokerage` | Northfield Investments | 7 positions (`NFTSX`, 5 invented stocks and the money market fund); a deposit each month, 12 buys of 6 stocks and 14 sales |
+| Store Card | credit card | Pine Credit | 186.40 owed at every month's record, with no transactions; its own due date (8 January) and statement details, so Debts lists two cards |
+
+It also holds two homes, in Settings › Real estate (`docs/assets.md`), in the invented ZIP
+code `00000` of the invented city Exampleton, state `ZZ`:
+
+| Property | Use | Value | Loan |
+|---|---|---|---|
+| Home | primary residence, bought May 2018 | RentCast's estimate of 431,500.00 from 1 December 2026, 12 days before the last day, so a refresh would not ask again | Home Loan |
+| Cabin | second home, bought March 2026 | Its own value of 245,000.00; RentCast estimates of 232,000.00 (June 2026) and 238,000.00 (November 2026) beside it | None |
+
+The ZIP code's home value index runs monthly from November 2014 to November 2026, 145
+months: an invented walk from the seed, rising 8% a year to 2016, about 4 1/2% after, and
+falling in 2023, so its 10-year stretches differ. The demo has never sent a request to
+RentCast, so its count on Settings › Status stays as it is.
 
 Every transaction has a bank label. The shops have detailed labels (hardware, books,
 pharmacy, sporting goods), Fit Club is labelled a gym, and one superstore has a label with no
@@ -138,6 +154,8 @@ that needs new tables adds the next numbered file; existing files are never edit
 | 2 | `002_connected_accounts.sql` | Adds `connections`, `balances`, `securities`, `positions`, `investment_activity`, `card_details` and `loan_details`. `accounts` gains the kinds investment, loan and other, and columns for the connection it came from. `transactions` gains pending, merchant, category and the institution's own id. |
 | 3 | `003_cash_flow.sql` | Adds `category_groups`, `categories`, `vendor_rules`, `label_matches` and `vendor_repeats`, with the 16 starting groups, their 77 categories and the starting bank-label matches. `transactions` gains `owner_category_id`, the owner's own category for it. |
 | 4 | `004_investments.sql` | Adds `prices` (one market price per symbol per trading day), `price_reads` (when each symbol was last asked for) and `settings` (the owner's settings, starting with the tax rates 22%, 15% and 5%). `accounts` gains `investment_type`, Retirement or Brokerage as the owner set it. |
+| 5 | `005_real_estate.sql` | Adds `properties` (the homes the owner records, with their addresses), `home_estimates` (each RentCast estimate, with the address it was for), `home_index` (Zillow's typical home value of a ZIP code or metro area, one per month) and `zip_metros` (the metro area chosen for each ZIP code). |
+| 6 | `006_loan_terms.sql` | `loan_details` gains `original_minor` and `term_months`, each loan's original amount and term. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
@@ -150,6 +168,12 @@ tables hold is described in `docs/cash-flow.md`.
 
 Layout 4 also only adds tables, one empty column and the starting tax rates. What its
 tables hold is described in `docs/investments.md`.
+
+Layout 5 only adds tables, so every row is kept as it was. What its tables hold is
+described in `docs/assets.md`.
+
+Layout 6 only adds two empty columns, so every row is kept as it was. What they hold is
+described in `docs/assets.md`.
 
 ## How amounts are stored
 

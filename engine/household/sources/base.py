@@ -2,9 +2,11 @@
 
 A data source can only fetch. There is no operation here that could change
 an account, so no data source can offer one. `DataSource` is a place accounts
-are read from; `PriceSource` is a place market prices are read from. A check
-(tests/test_read_only.py) fails if either definition, or any class built on
-one, gains a public operation whose name does not begin with `fetch_`.
+are read from; `PriceSource` is a place market prices are read from;
+`HomeValueSource` estimates a home's value; `IndexSource` gives an area's typical
+home values month by month. A check (tests/test_read_only.py) fails if any of these
+definitions, or any class built on one, gains a public operation whose name does not
+begin with `fetch_`.
 """
 
 from __future__ import annotations
@@ -81,4 +83,37 @@ class PriceSource(ABC):
 
         Each record is {"on": ISO date, "close", "adj_close", "split_factor"}, the last three
         as exact decimal text.
+        """
+
+
+class HomeValueSource(ABC):
+    """A place a home's estimated value is read from. It can only fetch."""
+
+    @abstractmethod
+    def fetch_value_estimate(self, address: str, details: dict) -> dict | None:
+        """Today's estimate for the home at `address` ("street, city, state ZIP").
+
+        `details` may give "beds", "baths" and "square_feet". The answer is
+        {"value_minor", "low_minor", "high_minor", "currency"}, or None when the source
+        has no estimate for the address.
+        """
+
+
+class IndexSource(ABC):
+    """A place an area's typical home value is read from, month by month. It can only fetch."""
+
+    @abstractmethod
+    def fetch_zip_index(self, zips: set[str], places: set[tuple[str, str]]) -> dict:
+        """The monthly values of the ZIP codes asked for, and which metro area names each
+        ZIP code and each (city, state) place asked for.
+
+        The answer is {"zips": {zip: {"metro": name or None, "values": {month end: exact
+        decimal text}}}, "place_metros": {(city, state): name}, "first_month": the file's
+        earliest month end, or None}.
+        """
+
+    @abstractmethod
+    def fetch_metro_index(self, names: set[str]) -> dict:
+        """The monthly values of the metro areas asked for, by the name they were asked by:
+        {name: {"metro": the file's own name, "values": {month end: exact decimal text}}}.
         """

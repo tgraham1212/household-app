@@ -60,6 +60,21 @@ export function categoryColor(position: number): ColorToken {
   return categoryColors[position] ?? "mark-muted";
 }
 
+// The parts of a month's change in net worth, each in a fixed category colour. Saved and
+// markets are as in the chosen mock-up; home values takes category 6, which keeps apart from
+// both for colour-blind readers (the palette validator passes the three on both surfaces).
+export const netWorthPartColors = {
+  saved: "category-5",
+  markets: "category-2",
+  home_values: "category-6",
+} as const satisfies Record<string, ColorToken>;
+
+// A loan's payments by year: principal in category 2, interest quiet, as in the mock-up.
+export const loanPartColors = {
+  principal: "category-2",
+  interest: "mark-muted",
+} as const satisfies Record<string, ColorToken>;
+
 // Table cells are shaded by mixing this much of a diverging colour into the
 // surface, from the faintest shading to the strongest.
 export const shading = { minPercent: 10, maxPercent: 40 } as const;
@@ -108,6 +123,8 @@ export const pairings = {
     { foreground: "loss", on: ["surface", "surface-band"] },
     { foreground: "mark-muted", on: ["surface", "surface-band"] },
     { foreground: "text", on: ["surface", "surface-band"] }, // a holding's price line
+    // A month's net change is a text line too. Where it crosses the bars of its parts it is
+    // ringed in the surface colour, so it is always seen against the surface.
     { foreground: "text-quiet", on: ["surface", "surface-band"] }, // the S&P 500, dashed, beside the accounts
     { foreground: "diverge-cool", on: ["surface"] },
     { foreground: "diverge-warm", on: ["surface"] },

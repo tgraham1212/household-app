@@ -52,7 +52,7 @@ export function ConnectionsScreen({ state, takenOver = null, onTakeOver, onConne
 
       {refresh.state === "running" && (
         <p role="status" className={styles.quiet}>
-          {refresh.institution ? `Refreshing ${refresh.institution}.` : "Refreshing."}
+          {refresh.step ? `${refresh.step}.` : refresh.institution ? `Refreshing ${refresh.institution}.` : "Refreshing."}
         </p>
       )}
       {refresh.state === "finished" && (
@@ -60,6 +60,7 @@ export function ConnectionsScreen({ state, takenOver = null, onTakeOver, onConne
           <div className={styles.stack}>
             <p role="status">{refresh.result.message}</p>
             {refresh.result.prices && <p>{refresh.result.prices}</p>}
+            {refresh.result.home_values && <p>{refresh.result.home_values}</p>}
             {refresh.result.connections.length > 0 && (
               <DataTable
                 caption="What the last refresh read"

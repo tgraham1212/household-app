@@ -16,16 +16,22 @@ import {
   getByCategory,
   getCalendar,
   getCategories,
+  getDebts,
   getHolding,
   getIncome,
   getInvestmentHoldings,
+  getNetWorth,
   getOverview,
   getPerformance,
+  getProperties,
   getTaxRates,
   getTrades,
   getRecurring,
   getYearGrid,
   markVendor,
+  addProperty,
+  changeProperty,
+  removeProperty,
   matchBankLabel,
   removeVendorRule,
   renameCategory,
@@ -49,13 +55,17 @@ import {
   type CalendarMonth,
   type Categories,
   type Connections,
+  type Debts,
   type Holding,
   type Holdings,
   type HoldingsBy,
+  type NetWorth,
+  type NetWorthPeriod,
   type Income,
   type InvestmentPeriod,
   type InvestmentType,
   type Performance,
+  type Properties,
   type Overview,
   type Recurring,
   type Show,
@@ -80,9 +90,12 @@ import { AssumptionsScreen } from "./screens/AssumptionsScreen";
 import { ByCategoryChoice, ByCategoryScreen, type ByCategoryPick } from "./screens/ByCategoryScreen";
 import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
+import { DebtsScreen } from "./screens/DebtsScreen";
 import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
+import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
 import { OverviewScreen } from "./screens/OverviewScreen";
+import { RealEstateScreen } from "./screens/RealEstateScreen";
 import { RecurringScreen } from "./screens/RecurringScreen";
 import { YearGridScreen } from "./screens/YearGridScreen";
 import { AccountsScreen, type AccountDetail } from "./screens/AccountsScreen";
@@ -149,6 +162,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     period: "2Y",
     accounts: "all",
   });
+  // Assets › Net worth opens on 2 years (requirement 13.26).
+  const [netWorthPeriod, setNetWorthPeriod] = useState<NetWorthPeriod>("2Y");
   const [tradesAt, setTradesAt] = useState<{ accounts: AccountChoice; term: TermChoice; sold: SoldChoice }>({
     accounts: "all",
     term: "any",
@@ -222,6 +237,13 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     [tradesAt.accounts, tradesAt.term, tradesAt.sold, asked],
     failed,
   );
+  const netWorth = useEngine<NetWorth>(
+    shown === "assets/net-worth" ? () => getNetWorth(netWorthPeriod) : null,
+    [netWorthPeriod, asked],
+    failed,
+  );
+  const debts = useEngine<Debts>(shown === "assets/debts" ? getDebts : null, [asked], failed);
+  const properties = useEngine<Properties>(shown === "settings/real-estate" ? getProperties : null, [asked], failed);
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
@@ -294,6 +316,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         refreshedAt={refreshedAt}
         running={refresh?.state === "running"}
         reading={refresh?.state === "running" ? refresh.institution : null}
+        step={refresh?.state === "running" ? (refresh.step ?? null) : null}
         toFix={list.filter((connection) => connection.attention.length > 0).length}
         onRefresh={() => act(refreshConnections())}
         onFix={() => go("settings", "connections")}
@@ -318,6 +341,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onConnect={() => go("settings", "connections")}
       />
     );
+  } else if (shown === "assets/net-worth" && netWorth) {
+    view = <NetWorthScreen netWorth={netWorth} />;
+  } else if (shown === "assets/debts" && debts) {
+    view = <DebtsScreen debts={debts} />;
   } else if (shown === "overview/overview" && overview) {
     view = (
       <OverviewScreen
@@ -431,6 +458,16 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onDefaults={() => setTaxRates("defaults").then(changed)}
       />
     );
+  } else if (shown === "settings/real-estate" && properties) {
+    // A refused property is shown by the screen beside its fields.
+    view = (
+      <RealEstateScreen
+        properties={properties}
+        onAdd={(fields) => addProperty(fields).then(changed)}
+        onChange={(id, fields) => changeProperty(id, fields).then(changed)}
+        onRemove={(id) => removeProperty(id).then(changed)}
+      />
+    );
   } else if (shown === "settings/status") {
     view = <StatusScreen status={status} />;
   }
@@ -450,6 +487,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         {tableOrCharts}
       </>
     );
+  } else if (shown === "assets/net-worth") {
+    controls = <NetWorthChoice value={netWorthPeriod} onChange={setNetWorthPeriod} />;
   } else if (shown === "investments/holdings") {
     controls = (
       <HoldingsChoice

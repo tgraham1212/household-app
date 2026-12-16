@@ -153,8 +153,10 @@ One refresh runs at a time, in the background. For each connection in turn:
 
 When every connection has been tried, daily market prices are read from Tiingo for the
 days no one priced: a symbol's first 2 years, `SPY`, and the trading days a holding has no
-price from Tiingo or the broker (`docs/investments.md`). A failure at Tiingo never
-stops the refresh: the result names what was not read, and the rest is stored as usual.
+price from Tiingo or the broker (`docs/investments.md`). Then home values: RentCast is
+asked for each property due for an estimate, and Zillow's home value index is read when
+it is due (`docs/assets.md`). A failure at Tiingo, RentCast or Zillow never stops the
+refresh: the result names what was not read, and the rest is stored as usual.
 
 Everything read is held in memory until then. Then:
 
@@ -164,7 +166,7 @@ Everything read is held in memory until then. Then:
 - A connection that failed contributes nothing. Its earlier data and its bookmark stay, so
   the next refresh picks up where the last good one ended.
 - If Plaid could not be reached for any connection, or the profile was locked during the
-  refresh, nothing at all is written, and no prices are asked for.
+  refresh, nothing at all is written, and no prices or home values are asked for.
 
 Step 4 or 5 may be refused on its own: the institution does not offer it, or Plaid is still
 collecting it. That part is then noted in the result and the rest of the connection is
@@ -188,7 +190,7 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `securities` | Ticker, name, kind | Once each |
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |
-| `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate | The latest only |
+| `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate; for a loan, also its maturity date, original amount and term | The latest only |
 
 ## From a terminal
 

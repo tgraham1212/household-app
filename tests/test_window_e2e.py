@@ -527,7 +527,7 @@ def test_typed_values_are_not_kept(start, data_dir):
     assert _saved_passwords(browser_folder) == 0
 
 
-# -- requirements 10.13, 7.19, 11.23 and 12.29 ------------------------------------
+# -- requirements 10.13, 7.19, 11.23, 12.29 and 13.8 -------------------------------
 
 
 def _open(page, nav: str, name: str) -> None:
@@ -540,7 +540,8 @@ def _open(page, nav: str, name: str) -> None:
 
 def test_demo_profile_opens_on_the_overview(start):
     """A real start and sign-in to the demo shows the Overview for the month to date, then
-    its accounts and its investments, and nothing leaves this PC."""
+    its accounts, its investments, its net worth and debts and its real estate, and nothing
+    leaves this PC."""
     demo.build(ProfileStore())
     shown = [name for _, name, *_ in demo.generate()["accounts"]]
     running = start()
@@ -601,6 +602,21 @@ def test_demo_profile_opens_on_the_overview(start):
         page.wait_for("Trades sold", seconds=30)
         for words in ("Taxes on trades", "Long term soon", "By group"):
             assert page.says(words), f"Trades shows {words!r}"
+
+        # Assets has Net worth and Debts, and Settings has Real estate, all worked out on
+        # this PC: opening them asks RentCast and Zillow nothing (requirement 13.8).
+        _open(page, "Sections", "Assets")
+        _open(page, "Views", "Net worth")
+        page.wait_for("What moved it", seconds=30)
+        for words in ("By kind", "Home values: Zillow"):
+            assert page.says(words), f"Net worth shows {words!r}"
+        _open(page, "Views", "Debts")
+        page.wait_for("Paid off", seconds=30)
+        assert page.says("Credit cards"), "Debts lists the cards"
+        page.evaluate('document.querySelector("button[aria-label=Settings]").click()')
+        _open(page, "Views", "Real estate")
+        page.wait_for("Add a property", seconds=30)
+        assert page.says("Grows, typical"), "Real estate shows each property's figures"
         time.sleep(5)  # a few seconds on the screen, still watched
         page.close()
     finally:

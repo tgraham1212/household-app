@@ -13,6 +13,7 @@ nothing else knows the outside service's field names. The rules, in short:
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -240,6 +241,18 @@ def card_details(record: dict, currency: str | None) -> dict:
     }
 
 
+_TERM = re.compile(r"\s*(\d+)\s*(year|month)s?\s*", re.IGNORECASE)
+
+
+def term_months(value) -> int | None:
+    """A loan's term in months, from Plaid's "30 year" or "180 month"; None for any other
+    form, which is kept as not known rather than guessed at."""
+    found = _TERM.fullmatch(value) if isinstance(value, str) else None
+    if found is None or int(found.group(1)) == 0:
+        return None
+    return int(found.group(1)) * (12 if found.group(2).lower() == "year" else 1)
+
+
 def loan_details(record: dict, currency: str | None) -> dict:
     """A mortgage's or a student loan's details. The amounts are in the account's currency."""
     rate = record.get("interest_rate")
@@ -259,5 +272,7 @@ def loan_details(record: dict, currency: str | None) -> dict:
         "maturity_on": day(maturity),
         "last_payment_minor": minor(record.get("last_payment_amount"), currency),
         "last_payment_on": day(record.get("last_payment_date")),
+        "original_minor": minor(record.get("origination_principal_amount"), currency),
+        "term_months": term_months(record.get("loan_term")),
         "currency": currency,
     }

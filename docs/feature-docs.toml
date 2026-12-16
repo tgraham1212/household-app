@@ -57,6 +57,8 @@ code = [
     "engine/household/storage/migrations/002_connected_accounts.sql",
     "engine/household/storage/migrations/003_cash_flow.sql",
     "engine/household/storage/migrations/004_investments.sql",
+    "engine/household/storage/migrations/005_real_estate.sql",
+    "engine/household/storage/migrations/006_loan_terms.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -201,6 +203,22 @@ code = [
     "ui/src/screens/CategoriesScreen.tsx",
     "ui/src/screens/cashFlowParts.tsx",
     "ui/src/screens/cashFlowColours.ts",
+]
+
+[docs."assets.md"]
+code = [
+    "engine/household/sources/rentcast.py",
+    "engine/household/sources/zillow.py",
+    "tools/set_rentcast_key.py",
+    "engine/household/real_estate/records.py",
+    "engine/household/real_estate/reading.py",
+    "engine/household/real_estate/views.py",
+    "engine/household/storage/migrations/005_real_estate.sql",
+    "engine/household/storage/migrations/006_loan_terms.sql",
+    "engine/household/calculations/loans.py",
+    "engine/household/calculations/home_values.py",
+    "engine/household/calculations/net_worth_history.py",
+    "engine/household/calculations/net_worth.py",
 ]
 
 [docs."investments.md"]

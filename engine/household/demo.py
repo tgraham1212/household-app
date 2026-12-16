@@ -8,6 +8,7 @@ outside service and can take none.
 
 from __future__ import annotations
 
+import calendar
 import random
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
@@ -50,6 +51,9 @@ _SUBSCRIPTIONS = [
 _MARKET = "Saturday Farmers Market"
 
 CHECKING, SAVINGS, CARD, INVESTMENT, LOAN, BROKERAGE = 1, 2, 3, 4, 5, 6
+# A second card, with its own due date, so that Debts lists two (design Decision 10).
+STORE_CARD = 7
+_STORE_CARD_OWED = 18640
 BANK, CARD_ISSUER, BROKER = "Lakeshore Bank", "Summit Card Services", "Northfield Investments"
 # The day of each month on which a balance and the positions are recorded.
 RECORD_DAY = 20
@@ -452,6 +456,44 @@ def _investments(rng: random.Random) -> dict[str, list]:
             "prices": price_rows}  # fmt: skip
 
 
+# The homes (design Decision 10). The ZIP code 00000 and the state ZZ are not real ones.
+HOME, CABIN = 1, 2
+DEMO_ZIP = "00000"
+_CITY, _STATE = "Exampleton", "ZZ"
+_HOMES = [
+    # id, name, use, street, beds, baths, square feet, bought in, value source, own value, loan
+    (HOME, "Home", "primary", "100 Demo Lane", 3, "2", 1850, "2018-05", "rentcast", None, LOAN),
+    (CABIN, "Cabin", "second", "8 Sample Pond Road", 2, "1", 900, "2026-03", "own", 24500000,
+     None),
+]  # fmt: skip
+# RentCast estimates: Home's is 12 days before the last day, so a refresh would not ask.
+_ESTIMATES = [
+    (HOME, "2026-12-01", 43150000, 39500000, 46800000),
+    (CABIN, "2026-06-15", 23200000, 21000000, 25500000),
+    (CABIN, "2026-11-20", 23800000, 21500000, 26000000),
+]
+INDEX_FROM, INDEX_TO = date(2014, 11, 30), date(2026, 11, 30)
+
+
+def _address(street: str) -> str:
+    return f"{street}, {_CITY}, {_STATE} {DEMO_ZIP}"
+
+
+def _home_index(rng: random.Random) -> list[tuple[str, str, str, str]]:
+    """Invented monthly values for the ZIP code, from November 2014: 8% a year to 2016, then
+    about 4 1/2%, with a dip in 2023, so that its 10-year stretches differ."""
+    rows, value = [], Decimal(255000)
+    year, month = INDEX_FROM.year, INDEX_FROM.month
+    while (year, month) <= (INDEX_TO.year, INDEX_TO.month):
+        end = date(year, month, calendar.monthrange(year, month)[1])
+        rows.append(("zip", DEMO_ZIP, end.isoformat(), str(value.quantize(Decimal("0.0001")))))
+        yearly = {2015: "0.08", 2016: "0.08", 2023: "-0.02"}.get(year, "0.045")
+        wobble = Decimal(rng.randint(-40, 40)) / 10000
+        value *= 1 + Decimal(yearly) / 12 + wobble
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return rows
+
+
 def _shares(cents: int, price: Decimal) -> Decimal:
     """The shares a sum buys, to a thousandth."""
     return (Decimal(cents) / 100 / price).quantize(Decimal("0.001"))
@@ -472,6 +514,7 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
         (INVESTMENT, "Retirement Account", "investment", "USD", BROKER, "0934"),
         (LOAN, "Home Loan", "loan", "USD", BANK, "5561"),
         (BROKERAGE, "Brokerage Account", "investment", "USD", BROKER, "2217"),
+        (STORE_CARD, "Store Card", "credit_card", "USD", "Pine Credit", "3381"),
     ]
     # The investment accounts' types and subtypes, as Plaid would report them.
     reported = {INVESTMENT: ("investment", "ira"), BROKERAGE: ("investment", "brokerage")}
@@ -497,6 +540,7 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
             (SAVINGS, on.isoformat(), held[SAVINGS], held[SAVINGS], None),
             (CARD, on.isoformat(), -held[CARD], 800000 + held[CARD], 800000),
             (LOAN, on.isoformat(), owed, None, None),
+            (STORE_CARD, on.isoformat(), _STORE_CARD_OWED, 300000 - _STORE_CARD_OWED, 300000),
         ]
 
     # A second generator, so that the investments leave the spending above as it was.
@@ -525,7 +569,18 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
                 paid[1].isoformat(),
                 "22.49",
                 "USD",
-            )
+            ),
+            (
+                STORE_CARD,
+                _STORE_CARD_OWED,
+                last.isoformat(),
+                2500,
+                "2027-01-08",
+                _STORE_CARD_OWED,
+                "2026-12-08",
+                "26.99",
+                "USD",
+            ),
         ],
         "loan_details": [
             (
@@ -539,6 +594,32 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
                 "USD",
             )
         ],
+        "properties": [
+            (
+                number,
+                name,
+                use,
+                street,
+                _CITY,
+                _STATE,
+                DEMO_ZIP,
+                beds,
+                baths,
+                feet,
+                bought,
+                source,
+                own,
+                loan,
+                "USD",
+            )
+            for number, name, use, street, beds, baths, feet, bought, source, own, loan in _HOMES
+        ],  # fmt: skip
+        "home_estimates": [
+            (number, on, _address(_HOMES[number - 1][3]), value, low, high, "USD")
+            for number, on, value, low, high in _ESTIMATES
+        ],
+        # A third generator, so that the homes leave everything above as it was.
+        "home_index": _home_index(random.Random(seed + 104729)),  # noqa: S311
     }
 
 
@@ -598,12 +679,24 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
                 " VALUES (?, ?, ?, ?, ?)",
                 rows["prices"],
             )
-            connection.execute(
-                "INSERT INTO card_details VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                rows["card_details"][0],
+            connection.executemany(
+                "INSERT INTO card_details VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows["card_details"]
             )
             connection.execute(
-                "INSERT INTO loan_details VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows["loan_details"][0]
+                "INSERT INTO loan_details (account_id, interest_rate, next_payment_on,"
+                " next_payment_minor, maturity_on, last_payment_minor, last_payment_on,"
+                " currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                rows["loan_details"][0],
             )
+            connection.executemany(
+                "INSERT INTO properties (id, name, use, street, city, state, zip, beds, baths,"
+                " square_feet, bought_in, value_source, own_value_minor, loan_account_id,"
+                " currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows["properties"],
+            )
+            connection.executemany(
+                "INSERT INTO home_estimates VALUES (?, ?, ?, ?, ?, ?, ?)", rows["home_estimates"]
+            )
+            connection.executemany("INSERT INTO home_index VALUES (?, ?, ?, ?)", rows["home_index"])
     finally:
         profile.close()

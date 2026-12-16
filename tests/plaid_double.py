@@ -408,7 +408,8 @@ def card_and_mortgage(institution="Example Credit Union", prefix="c1") -> Login:
                 {"account_id": mortgage, "interest_rate": {"percentage": 3.375, "type": "fixed"},
                  "next_monthly_payment": 1830.55, "next_payment_due_date": "2027-02-01",
                  "maturity_date": "2051-06-01", "last_payment_amount": 1830.55,
-                 "last_payment_date": "2027-01-01"}
+                 "last_payment_date": "2027-01-01", "origination_principal_amount": 330000,
+                 "loan_term": "30 year"}
             ],
             "student": [],
         },

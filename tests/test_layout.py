@@ -1,4 +1,4 @@
-"""The database layout: layout 4 (investments), and the steps up from layouts 1 to 3."""
+"""The database layout: layout 6 (loan terms), and the steps up from layouts 1 to 5."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -25,7 +25,10 @@ LAYOUT_3_TABLES = LAYOUT_2_TABLES | {
 }
 # Layout 4 adds market prices and the owner's settings (docs/investments.md).
 LAYOUT_4_TABLES = LAYOUT_3_TABLES | {"prices", "price_reads", "settings"}
-LATEST = 4
+# Layout 5 adds the owner's properties and their home values (docs/assets.md).
+LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index", "zip_metros"}
+# Layout 6 adds only columns: each loan's original amount and term (docs/assets.md).
+LATEST = 6
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -68,7 +71,7 @@ def test_a_new_profile_is_made_at_the_latest_layout(store):
     profile, _ = store.create("home", PASSWORD)
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_4_TABLES
+        assert _tables(connection) == LAYOUT_5_TABLES
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     profile.close()
 
@@ -85,7 +88,7 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
 
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_4_TABLES
+        assert _tables(connection) == LAYOUT_5_TABLES
         accounts = connection.execute(
             "SELECT id, name, kind, currency FROM accounts ORDER BY id"
         ).fetchall()
@@ -160,7 +163,7 @@ def test_a_layout_3_profile_gains_prices_and_the_starting_tax_rates(store):
     assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_4_TABLES
+        assert _tables(connection) == LAYOUT_5_TABLES
         position = connection.execute(
             "SELECT quantity, price, value_minor FROM positions"
         ).fetchone()
@@ -186,4 +189,162 @@ def test_a_layout_3_profile_gains_prices_and_the_starting_tax_rates(store):
         assert "CHECK" in str(error)
     else:
         raise AssertionError("an unknown type was accepted")
+    profile.close()
+
+
+def _layout_4_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 4, with an account, a price,
+    a price read and a changed tax rate."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 4:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executescript(
+        "INSERT INTO accounts (id, name, kind, currency) VALUES (1, 'Home Loan', 'loan', 'USD');"
+        "INSERT INTO prices (symbol, on_date, close, adj_close, split_factor)"
+        " VALUES ('EXIDX', '2026-12-11', '200.01', '199.5', '1');"
+        "INSERT INTO price_reads (symbol, read_on, outcome) VALUES ('EXIDX', '2026-12-14', 'read');"
+        "UPDATE settings SET value = '24' WHERE key = 'tax.income';"
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def _refused(profile, statement: str, parameters=()) -> str:
+    try:
+        with profile.change() as connection:
+            connection.execute(statement, parameters)
+    except Exception as error:  # noqa: BLE001 - sqlite's own error
+        return str(error)
+    raise AssertionError(f"accepted: {statement} {parameters}")
+
+
+def test_a_layout_4_profile_gains_the_real_estate_tables(store):
+    _layout_4_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_5_TABLES
+        price = connection.execute("SELECT close, adj_close, split_factor FROM prices").fetchone()
+        assert tuple(price) == ("200.01", "199.5", "1")
+        read = connection.execute("SELECT symbol, read_on, outcome FROM price_reads").fetchone()
+        assert tuple(read) == ("EXIDX", "2026-12-14", "read")
+        rates = dict(connection.execute("SELECT key, value FROM settings").fetchall())
+        assert rates == {**STARTING_RATES, "tax.income": "24"}
+        for table in ("properties", "home_estimates", "home_index", "zip_metros"):
+            count = connection.execute(f"SELECT COUNT(*) FROM {table}")  # noqa: S608 - fixed names
+            assert count.fetchone()[0] == 0
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # A property is kept as given, with its estimate and its area's index.
+    insert = (
+        "INSERT INTO properties (name, use, street, city, state, zip, baths, value_source,"
+        " own_value_minor, loan_account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    with profile.change() as connection:
+        connection.execute(
+            insert,
+            (
+                "Home",
+                "primary",
+                "12 Example Lane",
+                "Springfield",
+                "IL",
+                "00000",
+                "2.5",
+                "rentcast",
+                None,
+                1,
+            ),
+        )
+        connection.execute(
+            "INSERT INTO home_estimates (property_id, on_date, address, value_minor, low_minor,"
+            " high_minor, currency) VALUES (1, '2026-12-14', ?, 43150000, 39500000, 46800000,"
+            " 'USD')",
+            ("12 Example Lane, Springfield, IL 00000",),
+        )
+        connection.execute(
+            "INSERT INTO home_index (area, region, month_end, value)"
+            " VALUES ('zip', '00000', '2026-11-30', '412345.6789')"
+        )
+    with profile.read() as connection:
+        assert connection.execute("SELECT baths FROM properties").fetchone()[0] == "2.5"
+        assert connection.execute("SELECT value FROM home_index").fetchone()[0] == "412345.6789"
+
+    # A ZIP code of 4 digits, a state of 3 letters, an unknown use or source, and an own
+    # value missing when the source is the owner's own are each refused.
+    good = [
+        "Cabin",
+        "second",
+        "1 Lake Road",
+        "Example Falls",
+        "IL",
+        "00002",
+        None,
+        "own",
+        24500000,
+        None,
+    ]
+    for column, bad in (
+        (5, "1234"),
+        (5, "0000A"),
+        (4, "ILL"),
+        (1, "rental"),
+        (7, "zillow"),
+        (8, None),
+    ):
+        values = list(good)
+        values[column] = bad
+        assert "CHECK" in _refused(profile, insert, values)
+    profile.close()
+
+
+def _layout_5_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 5, with a mortgage and its
+    details."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 5:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executescript(
+        "INSERT INTO accounts (id, name, kind, currency) VALUES (1, 'Home Loan', 'loan', 'USD');"
+        "INSERT INTO loan_details (account_id, interest_rate, next_payment_on,"
+        " next_payment_minor, maturity_on, currency)"
+        " VALUES (1, '3.25', '2027-01-02', 165000, NULL, 'USD');"
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def test_a_layout_5_profile_gains_the_loan_terms(store):
+    _layout_5_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LAYOUT_5_TABLES
+        loan = connection.execute("SELECT * FROM loan_details").fetchone()
+        kept = ("interest_rate", "next_payment_on", "next_payment_minor", "maturity_on")
+        assert tuple(loan[key] for key in kept) == ("3.25", "2027-01-02", 165000, None)
+        assert (loan["original_minor"], loan["term_months"]) == (None, None)
+
+    # The two are kept as whole numbers above 0.
+    with profile.change() as connection:
+        connection.execute("UPDATE loan_details SET original_minor = 30000000, term_months = 360")
+    for column, bad in (("term_months", 0), ("term_months", "30 year"), ("original_minor", 12.5)):
+        statement = f"UPDATE loan_details SET {column} = ?"  # noqa: S608 - fixed names
+        assert "CHECK" in _refused(profile, statement, (bad,))
     profile.close()

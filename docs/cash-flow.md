@@ -84,7 +84,9 @@ The Overview's periods all start on the 1st of a month and run through today: MT
 6M, YTD and 1Y. A category's usual month is the median of its spending in up to 12 whole
 months before this one. For a period, the usual month is scaled by the whole months in it
 plus the share of this month gone. Net worth is every account's latest balance, with cards
-and loans counted as owed. The rules are Calcs 7 to 9 in `docs/calculations.md`.
+and loans counted as owed, plus each home's value today. The rules are Calcs 7 to 9 in
+`docs/calculations.md`. Its line, and the figure its change is from, are the month ends of
+Assets › Net worth (Calc 17, `docs/assets.md`), so the two views agree.
 
 ## Where each figure shows
 

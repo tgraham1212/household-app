@@ -9,6 +9,7 @@ const STATUS = {
   locked: null,
   recovery_key_waiting: false,
   backup: { newest: "2026-12-13T12:41:00Z", missed: null },
+  rentcast: { this_month: 1, free: 50, stop_at: 10 },
 };
 
 const meta = {

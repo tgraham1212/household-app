@@ -7,9 +7,14 @@ from household.api import create_app
 from household.profiles import ProfileStore
 from plaid_double import CLIENT_ID, SECRET, PlaidDouble
 from protection_tools import TEST_COST, Clock
+from rentcast_double import HOST as RENTCAST_HOST
+from rentcast_double import KEY as RENTCAST_KEY
+from rentcast_double import RentCastDouble
 from tiingo_double import HOST as TIINGO_HOST
 from tiingo_double import KEY as TIINGO_KEY
 from tiingo_double import TiingoDouble
+from zillow_double import HOST as ZILLOW_HOST
+from zillow_double import ZillowDouble
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +47,7 @@ def no_outside_network(monkeypatch):
         )
 
     monkeypatch.setattr(net, "send", refuse)
+    monkeypatch.setattr(net, "open_stream", refuse)
 
 
 @pytest.fixture
@@ -68,6 +74,39 @@ def tiingo(monkeypatch, credentials, double):
 
     monkeypatch.setattr(net, "send", send)
     credentials["tiingo-key"] = TIINGO_KEY
+    return stand_in
+
+
+@pytest.fixture
+def rentcast(monkeypatch, credentials, tiingo):
+    """The stand-in for RentCast beside those for Plaid and Tiingo, each answering its own
+    host, with the app's RentCast key in place."""
+    stand_in = RentCastDouble()
+    others = net.send
+
+    def send(request, timeout):
+        if urlsplit(request.full_url).hostname == RENTCAST_HOST:
+            return stand_in.send(request, timeout)
+        return others(request, timeout)
+
+    monkeypatch.setattr(net, "send", send)
+    credentials["rentcast-key"] = RENTCAST_KEY
+    return stand_in
+
+
+@pytest.fixture
+def zillow(monkeypatch):
+    """The stand-in for Zillow's files, read a line at a time; any other long read is
+    still refused."""
+    stand_in = ZillowDouble()
+    others = net.open_stream
+
+    def open_stream(request, timeout):
+        if urlsplit(request.full_url).hostname == ZILLOW_HOST:
+            return stand_in.open_stream(request, timeout)
+        return others(request, timeout)
+
+    monkeypatch.setattr(net, "open_stream", open_stream)
     return stand_in
 
 

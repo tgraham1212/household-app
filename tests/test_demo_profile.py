@@ -6,10 +6,12 @@ from decimal import Decimal
 
 import pytest
 from household import demo
-from household.calculations import categories, lots, prices, recurring, taxes
+from household.calculations import categories, home_values, lots, prices, recurring, taxes
 from household.calculations import holdings_history as hh
+from household.calculations import net_worth_history as nw
 from household.calculations.recurring import Visit
 from household.cashflow import records
+from household.connections.refresh import refresh
 from household.protection import WrongSecret, format
 
 TABLES = (
@@ -22,6 +24,10 @@ TABLES = (
     "card_details",
     "loan_details",
     "connections",
+    "properties",
+    "home_estimates",
+    "home_index",
+    "zip_metros",
 )
 
 
@@ -30,13 +36,13 @@ def _contents(store) -> dict[str, list[tuple]]:
     profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
     try:
         with profile.read() as connection:
-            return {
-                table: [
-                    tuple(row)
-                    for row in connection.execute(f"SELECT * FROM {table} ORDER BY 1, 2, 3")  # noqa: S608
-                ]
-                for table in TABLES
-            }
+            found = {}
+            for table in TABLES:
+                columns = len(connection.execute(f"SELECT * FROM {table} LIMIT 0").description)  # noqa: S608
+                order = ", ".join(str(number) for number in range(1, min(columns, 3) + 1))
+                rows = connection.execute(f"SELECT * FROM {table} ORDER BY {order}")  # noqa: S608
+                found[table] = [tuple(row) for row in rows]
+            return found
     finally:
         profile.close()
 
@@ -106,7 +112,8 @@ def test_demo_has_accounts_and_history(store):
     # The investment accounts are reported as a retirement and a brokerage account.
     reported = [row[-2:] for row in demo.generate()["accounts"] if row[2] == "investment"]
     assert reported == [("investment", "ira"), ("investment", "brokerage")]
-    assert len(held["card_details"]) == 1 and len(held["loan_details"]) == 1
+    assert len(held["card_details"]) == 2 and len(held["loan_details"]) == 1
+    assert len({row[4] for row in held["card_details"]}) == 2, "two cards, two due dates"
 
 
 def test_demo_card_is_paid_in_full(store):
@@ -169,6 +176,34 @@ def test_demo_shows_cash_flow(store):
     assert any(item.next_on > demo.LAST_DAY for item in coming)
 
 
+def test_demo_has_homes(store, rentcast, zillow):
+    """Design Decision 10: Home and Cabin in an invented ZIP code, with an index long enough
+    for 10-year stretches, and a refresh that sends nothing (13.8)."""
+    demo.build(store)
+    held = _contents(store)
+    assert {row[6] for row in held["properties"]} == {"00000"}, "no real ZIP code"
+    assert {row[5] for row in held["properties"]} == {"ZZ"}, "no real state"
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    try:
+        with profile.read() as connection:
+            _, homes = nw.load(connection, {})
+        assert [(home.name, home.bought_in) for home in homes] == [
+            ("Home", "2018-05"),
+            ("Cabin", "2026-03"),
+        ]
+        assert all(home.today_minor for home in homes), "each property has a value"
+        (index,) = {tuple(home.index) for home in homes}
+        assert len(index) > 120 and index[0] == "2014-11-30"
+        assert home_values.growth(homes[0].index) is not None
+
+        result = refresh(profile, store, demo.LAST_DAY, "2026-12-13T15:00:00Z")
+        assert result["message"] == "There are no connections to refresh."
+        assert (rentcast.requests, zillow.requests) == ([], [])
+    finally:
+        profile.close()
+    assert _contents(store) == held
+
+
 def test_demo_opens_with_the_published_password(store, credentials):
     demo.build(store)
     assert demo.DEMO_PASSWORD == "household-demo"
@@ -177,7 +212,7 @@ def test_demo_opens_with_the_published_password(store, credentials):
 
     profile = store.open("demo", "household-demo")
     with profile.read() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 6
+        assert connection.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 7
     profile.close()
     with pytest.raises(WrongSecret):
         store.open("demo", "household-demo ")

@@ -1,0 +1,42 @@
+/* Settings, Real estate: each property's figures, then its fields and buttons. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-6);
+}
+
+.fields > div {
+  flex: 0 1 180px;
+}
+
+.fields > .wide {
+  flex-basis: 280px;
+}
+
+.fields > .narrow {
+  flex-basis: 90px;
+}
+
+/* The value source keeps its words on one line. */
+.fields > .choice {
+  flex: 0 0 auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+}
+
+.sure {
+  margin: 0;
+}

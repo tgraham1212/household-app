@@ -96,7 +96,7 @@ logs warnings only, and never the body of a request.
 | Method | Path | Changes data | What it does |
 |---|---|---|---|
 | GET | `/enter` | no | Exchanges the start-up key for the session key, once, and sends the caller on to the screen. |
-| GET | `/api/status` | no | Reports the app name, the version, the name of the open profile or of the locked one, whether a new recovery key is waiting to be saved, and when the newest backup copy was made or why this sign-in made none. |
+| GET | `/api/status` | no | Reports the app name, the version, the name of the open profile or of the locked one, whether a new recovery key is waiting to be saved, when the newest backup copy was made or why this sign-in made none, and how many requests this PC sent to RentCast this month, beside RentCast's 50 free and the app's stop at 10 (read from this PC's settings, so it shows signed out too). |
 | GET | `/api/profiles` | no | Lists the profile names, says which was used last, and gives the demo profile's published password. |
 | POST | `/api/profiles` | yes | Creates a profile from a name and a password, opens it, and answers with its recovery key. |
 | PUT | `/api/profiles/open` | yes | Signs in: opens the named profile with its password. Any other open profile is closed. |
@@ -124,6 +124,12 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/categories/vendor-rules/{rule_id}` | yes | Removes a vendor rule. |
 | PUT | `/api/categories/bank-labels/{label}` | yes | Matches a bank label to a category, or with null sends it to "To sort". |
 | PUT | `/api/recurring/vendors` | yes | Marks a vendor Recurring or One-time, or with null forgets the mark. |
+| GET | `/api/assets/net-worth` | no | Net worth for `?period=1Y`, `2Y` or `All` (2Y when none is given): today's figure, its change over the period and its percent, the period's saved, markets and home values, each month end of the line, each month's parts, a table of each kind at 5 month ends with its change, the parts held at an earliest balance or today's value, and whether Zillow is named as the source (`docs/assets.md`). |
+| GET | `/api/assets/debts` | no | Each loan, the one linked to a primary residence first and the rest by amount owed, with what is owed, its rate, its payment split into principal and interest and escrow, its next due date, the month it is paid off and its principal and interest for each year; then each card with what is owed, its statement, minimum, due date and rate, and the cards' total. |
+| GET | `/api/properties` | no | Each property with its address and details, its value, latest RentCast estimate, what is owed on its loan, its equity and its area's slowest, typical and fastest yearly growth; the loan accounts a property can be linked to; and whether Zillow is named as the source. |
+| POST | `/api/properties` | yes | Adds a property: a name, a use (`primary` or `second`), the street, city, 2-letter state and 5-digit ZIP code, optional beds, baths, square feet and month bought (`YYYY-MM`), a value source (`rentcast` or `own`, with `own_value_minor` for the latter), and a loan account or null. Answers its id. |
+| PUT | `/api/properties/{property_id}` | yes | Replaces a property's record with the same fields. Its estimates are kept. |
+| DELETE | `/api/properties/{property_id}` | yes | Removes a property and its estimates. A linked loan account is not changed. |
 | GET | `/api/holdings` | no | The latest positions of each investment account, with each account's total value. |
 | GET | `/api/investments/holdings` | no | Holdings: every holding of `?accounts=all`, `retirement` or `brokerage`, rolled up `?by=holding` or grouped `?by=account`, with the value, what was paid, the gain, today's change and the largest holding (`docs/investments.md`). |
 | GET | `/api/investments/holdings/{security_id}` | no | One holding opened, for the same `?accounts=`: the average paid, the gain by term, 24 months of closes with each buy, and its lots by account. |
@@ -142,7 +148,7 @@ logs warnings only, and never the body of a request.
 engine's own description of itself. It fails if a request is added without being listed
 here, if the "Changes data" column is wrong, or if a request that changes data touches
 anything other than the owner's local records: profiles, accounts, connections and the
-data read through them, categories and settings (requirement 5.3). No request reaches a
+data read through them, categories, settings and properties (requirement 5.3). No request reaches a
 financial account. See `docs/read-only.md`.
 
 The four `/api/connections` requests that change data are the only ones that make the engine

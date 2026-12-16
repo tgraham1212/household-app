@@ -1,14 +1,16 @@
 // Requirement 7.13: a chart with 2 or more series names each one in words.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import {
   categories,
   CURRENCY,
   holdingOpened,
+  homeMortgage,
   months,
   netWorth,
+  netWorthSample,
   performance,
   projection,
   spending,
@@ -18,10 +20,13 @@ import {
 } from "../fixtures/sample";
 import { formatMoney, formatWholeUnits } from "../format/money";
 import { ColumnsAgainstUsual } from "./ColumnsAgainstUsual";
+import { LoanYears } from "./LoanYears";
+import { MonthParts } from "./MonthParts";
+import { lineTicks, NetWorthLine } from "./NetWorthLine";
 import { PriceChart } from "./PriceChart";
 import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
-import { categoryColor } from "../tokens/tokens";
+import { categoryColor, netWorthPartColors } from "../tokens/tokens";
 import { roundTicks } from "./theme";
 import { placeLabels, TradeDots } from "./TradeDots";
 import { TrendChart } from "./TrendChart";
@@ -171,6 +176,89 @@ test("every series is named in words", () => {
   expect(screen.getByRole("figure", { name: "Change in value" }).textContent).toBe(
     "Value, Dec 24$194,650.00+Put in$26,000.00=Now$220,650.00",
   );
+  cleanup();
+
+  // Net worth's line is one series, named by its title.
+  render(
+    <NetWorthLine
+      title="Net worth"
+      days={netWorthSample.month_ends.map(({ on }) => on)}
+      values={netWorthSample.month_ends.map(({ net_worth }) => net_worth.minor)}
+      {...formats}
+    />,
+  );
+  expect(within(screen.getByRole("figure", { name: "Net worth" })).queryByRole("list")).toBeNull();
+  cleanup();
+
+  // What moved net worth: each part beside its colour, and the net change as a line.
+  const { months: moved } = netWorthSample;
+  render(
+    <MonthParts
+      title="What moved it"
+      days={moved.map(({ on }) => on)}
+      parts={[
+        { name: "Saved", color: netWorthPartColors.saved, values: moved.map(({ saved }) => saved.minor) },
+        { name: "Markets", color: netWorthPartColors.markets, values: moved.map(({ markets }) => markets.minor) },
+        {
+          name: "Home values",
+          color: netWorthPartColors.home_values,
+          values: moved.map(({ home_values }) => home_values.minor),
+        },
+      ]}
+      change={moved.map(({ change }) => change.minor)}
+      {...formats}
+    />,
+  );
+  expect(legendOf(screen.getByRole("figure", { name: "What moved it" }))).toEqual([
+    ["Saved", "category-5"],
+    ["Markets", "category-2"],
+    ["Home values", "category-6"],
+    ["Net change", "text"],
+  ]);
+  cleanup();
+
+  // A loan's years: principal and interest.
+  render(
+    <LoanYears
+      title="Home Mortgage, each year"
+      years={homeMortgage.years.map(({ year, principal, interest }) => ({
+        year,
+        principal: principal.minor,
+        interest: interest.minor,
+      }))}
+      {...formats}
+    />,
+  );
+  expect(legendOf(screen.getByRole("figure", { name: "Home Mortgage, each year" }))).toEqual([
+    ["Principal", "category-2"],
+    ["Interest", "mark-muted"],
+  ]);
+});
+
+test("the month parts tell a month's figures when the keyboard reaches the chart", () => {
+  // The pointer box gets only whole cents, as the screen's money formats require.
+  const { months: moved } = netWorthSample;
+  const strict = (minor: number) => formatMoney(minor, CURRENCY);
+  render(
+    <MonthParts
+      title="What moved it"
+      days={moved.map(({ on }) => on)}
+      parts={[
+        { name: "Saved", color: netWorthPartColors.saved, values: moved.map(({ saved }) => saved.minor) },
+        { name: "Markets", color: netWorthPartColors.markets, values: moved.map(({ markets }) => markets.minor) },
+      ]}
+      change={moved.map(({ change }) => change.minor)}
+      formatTick={strict}
+      formatValue={strict}
+    />,
+  );
+  const chart = screen.getByRole("figure", { name: "What moved it" }).querySelector("svg[tabindex]") as SVGElement;
+  fireEvent.focus(chart);
+  const box = document.querySelector(".recharts-tooltip-wrapper") as HTMLElement;
+  const [first] = moved;
+  expect(box.textContent).toContain(`Saved : ${strict(first.saved.minor)}`);
+  expect(box.textContent).toContain(`Net change : ${strict(first.change.minor)}`);
+  expect(box.textContent).not.toContain(first.on);
 });
 
 test("names at the ends of lines are spread so they do not overlap", () => {
@@ -191,6 +279,20 @@ test("the value axis is labelled in round numbers that cover the figures", () =>
   // Every figure the same, or all zero, still gives an axis.
   expect(roundTicks(165000, 165000)).toEqual([150000, 200000]);
   expect(roundTicks(0, 0)).toEqual([0, 1]);
+});
+
+test("the net worth line's axis starts near its figures when all are above 0", () => {
+  // $419,000 to $520,000: the axis starts above 0, at or below the lowest, and covers the highest.
+  const near = lineTicks([41900000, 52000000]);
+  expect(near[0]).toBeGreaterThan(0);
+  expect(near[0]).toBeLessThanOrEqual(41900000);
+  expect(near[near.length - 1]).toBeGreaterThanOrEqual(52000000);
+  // A lowest figure smaller than a step still starts above 0.
+  const small = lineTicks([90000, 52000000]);
+  expect(small[0]).toBe(90000);
+  expect(small[small.length - 1]).toBeGreaterThanOrEqual(52000000);
+  // A figure below 0 brings 0 onto the axis.
+  expect(lineTicks([-500000, 2000000])).toContain(0);
 });
 
 test("a chart draws one mark for each figure it is given", () => {

@@ -3,23 +3,37 @@
 import pytest
 from household import net
 from household.allowed_hosts import ALLOWED_HOSTS, ALLOWED_POSTS
-from household.sources.base import DataSource, PriceSource
+from household.sources.base import DataSource, HomeValueSource, IndexSource, PriceSource
 
 from tools.checks import ENGINE, read_only
 
 
 def test_source_interface_is_fetch_only():
     classes = read_only.source_classes()
-    assert DataSource in classes and PriceSource in classes
+    definitions = (DataSource, PriceSource, HomeValueSource, IndexSource)
+    assert all(definition in classes for definition in definitions)
     names = {cls.__name__ for cls in classes}
-    assert {"PlaidSource", "TiingoSource"} <= names, "the sources built on them are found"
+    assert {"PlaidSource", "TiingoSource", "RentCastSource", "ZillowSource"} <= names, (
+        "the sources built on them are found"
+    )
     for cls in classes:
         assert read_only.non_fetch_operations(cls) == [], f"{cls.__name__} can do more than fetch"
 
-    for definition in (DataSource, PriceSource):
+    for definition in definitions:
         operations = [name for name in vars(definition) if not name.startswith("_")]
         assert operations, "the definition lists its operations"
         assert all(name.startswith("fetch_") for name in operations)
+
+
+def test_home_value_source_check_names_a_non_fetch_operation():
+    class Bidder(HomeValueSource):
+        def fetch_value_estimate(self, address, details):
+            return None
+
+        def make_offer(self, address):
+            return None
+
+    assert read_only.non_fetch_operations(Bidder) == ["make_offer"]
 
 
 def test_price_source_check_names_a_non_fetch_operation():
@@ -144,3 +158,28 @@ def test_wrapper_refuses_hosts_off_the_allow_list():
         net.get("https://api.example-bank.test/accounts")
     with pytest.raises(net.NetError, match="https"):
         net.get("http://api.example-bank.test/accounts")
+
+
+def test_lines_are_read_from_allowed_hosts_only(monkeypatch):
+    # Refused before anything is asked: off the allow list, or not https.
+    with pytest.raises(net.NetError, match="allow list"):
+        net.get_lines("https://files.example-bank.test/values.csv")
+    with pytest.raises(net.NetError, match="https"):
+        net.get_lines("http://files.zillowstatic.com/research/public_csvs/values.csv")
+
+    # A test that reads without a stand-in fails: conftest refuses the real hook.
+    with pytest.raises(AssertionError, match="Tests never reach an outside service"):
+        list(net.get_lines("https://files.zillowstatic.com/research/public_csvs/values.csv"))
+
+    # With a stand-in, lines arrive one at a time, decoded and without their ends.
+    asked = []
+
+    def stand_in(request, timeout):
+        asked.append((request.full_url, request.get_method()))
+        yield b"\xef\xbb\xbfRegionName,2026-11-30\r\n"
+        yield b'"00000",101.5\n'
+
+    monkeypatch.setattr(net, "open_stream", stand_in)
+    url = "https://files.zillowstatic.com/research/public_csvs/values.csv"
+    assert list(net.get_lines(url)) == ["RegionName,2026-11-30", '"00000",101.5']
+    assert asked == [(url, "GET")]

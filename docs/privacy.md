@@ -9,7 +9,7 @@ so one mistake is not enough.
   (secrets), `engine/household/allowed_hosts.py` (outside connections),
   `engine/household/api/session.py` (answers marked "do not store"), `.gitignore`,
   `.pre-commit-config.yaml`, `tools/hooks/no_push_to_main.py`, `tools/set_tiingo_key.py`
-  (adding the Tiingo key)
+  (adding the Tiingo key), `tools/set_rentcast_key.py` (adding the RentCast key)
 - **Runs:** before every commit and push on your PC, and on GitHub for every push and pull
   request (`.github/workflows/ci.yml`)
 - **Tests:** `tests/test_privacy.py`, `tests/test_secrets.py`
@@ -24,7 +24,7 @@ so one mistake is not enough.
 | 4 | The same scan runs on GitHub over the full history on every push | Catches a secret if the scan on the PC was skipped. | 2.7 |
 | 5 | The repository is private | If everything above failed, the mistake is still not public. | 2.4 |
 | 6 | Secrets are kept in Windows Credential Manager, never in a file | There is no secrets file to commit, copy or back up by accident. | 2.5 |
-| 7 | Outside connections are limited to an allow list, which holds two hosts, `production.plaid.com` and `api.tiingo.com` | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
+| 7 | Outside connections are limited to an allow list, which holds four hosts, `production.plaid.com`, `api.tiingo.com`, `api.rentcast.io` and `files.zillowstatic.com` | Data cannot be sent somewhere unexpected. Each future host is added by name with a reason. | 2.6 |
 | 13 | Each connection's access token is kept in Windows Credential Manager alone, and a test searches the decrypted profile and every file in the data folder for one | A copy of a profile (a safety copy, a backup, a file moved to another PC) carries no credential that could read your accounts. See `docs/connected-accounts.md`. | 2.13 |
 | 8 | Every answer that can hold data is marked "do not store" | A browser, and the window's browser part, keeps a cache of what it loads in its own folder on disk. Figures are never copied into it. See `docs/local-api.md`. | 2.8 |
 | 9 | The window program holds no networking library, and its own code connects to this PC only | The program that starts the engine and shows the screen has no means to send anything to another computer. See `docs/desktop-window.md`. | 2.9 |
@@ -39,10 +39,11 @@ so one mistake is not enough.
 | Profiles (one encrypted file each, `<name>.household`) | `%APPDATA%\HouseholdApp\profiles\` |
 | Safety copies of profiles (encrypted, the 10 newest of each) | `%APPDATA%\HouseholdApp\safety-copies\` |
 | Backup copies of profiles (encrypted, the 30 newest of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
-| Which profile was used last, and where the backup folder is | `%APPDATA%\HouseholdApp\settings.json` |
+| Which profile was used last, where the backup folder is, and how many requests were sent to RentCast this month | `%APPDATA%\HouseholdApp\settings.json` |
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | The app's keys at Plaid (`plaid-client-id`, `plaid-secret`), a random label Plaid requires (`plaid-user-id`), the list of logins held on this PC (`plaid-items`) and one access token per login (`plaid-access:<login id>`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/connected-accounts.md`. |
 | The app's key at Tiingo (`tiingo-key`), which you add with `uv run python -m tools.set_tiingo_key` | Windows Credential Manager, under the name `HouseholdApp`. The tool asks for the key without showing it and writes it nowhere else. See `docs/investments.md`. |
+| The app's key at RentCast (`rentcast-key`), which you add with `uv run python -m tools.set_rentcast_key` | Windows Credential Manager, under the name `HouseholdApp`. The tool asks for the key without showing it and writes it nowhere else. See `docs/assets.md`. |
 | For each profile made or opened with its password on this PC, the secret behind its Windows lock | Windows Credential Manager, under the name `HouseholdApp`, as `profile-lock:<the profile's random id>`. See `docs/profile-protection.md`. |
 | The window's size and position | `%APPDATA%\HouseholdApp\.window-state.json` (numbers only) |
 | The window's browser part: copies of the screen's own files and its settings, no figures | `%LOCALAPPDATA%\HouseholdApp\EBWebView\` |
@@ -54,9 +55,9 @@ are invented.
 
 ## What leaves your PC
 
-Two outside parties are contacted: Plaid, when you choose Take over, Connect, Renew or
-Refresh, and Tiingo, during a Refresh. Starting the app, signing in or opening a view sends
-nothing.
+Four outside parties are contacted: Plaid, when you choose Take over, Connect, Renew or
+Refresh, and Tiingo, RentCast and Zillow, during a Refresh. Starting the app, signing in or
+opening a view sends nothing.
 
 | Sent to Plaid | Why |
 |---|---|
@@ -81,6 +82,22 @@ is encrypted (https). See `docs/connected-accounts.md`.
 Each symbol is asked for in its own GET request. No account, amount or number of shares is
 sent, but Tiingo does learn which symbols you hold, and that the same key asks for them.
 This was accepted when market prices were chosen. See `docs/investments.md`.
+
+| Sent to RentCast | Why |
+|---|---|
+| The app's key, in a header | So RentCast knows the request comes from your free account |
+| A property's address, and its bedrooms, bathrooms and square feet when you gave them | To ask for that home's estimated value |
+| `suppressLogging=true` | Asks RentCast not to keep the request in its own log |
+
+Only properties you add in Settings › Real estate with RentCast as their value source are
+asked for, each at most once a month, and the app stops at 10 requests a month on this PC.
+The address is the one personal detail sent; this was accepted when RentCast was chosen. No
+name, balance or loan is sent. Keep the key on one PC, since each PC counts its own
+requests. See `docs/assets.md`.
+
+Nothing is sent to Zillow. The app downloads Zillow's public file of typical home values for
+every ZIP code in the country, with no key and no question attached, and keeps only the rows
+for your properties' ZIP codes and areas. Zillow cannot tell which rows were kept.
 
 ## Limits you should know about
 

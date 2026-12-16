@@ -377,16 +377,19 @@ On 13 December, with 685.12 spent and 2,850.00 earned so far, three subscription
 
 **Formula:** `net worth on a day = Σ held − Σ owed`, where each account adds its latest
 balance on or before that day: held for checking, savings, investment and other accounts,
-owed for credit cards and loans. At each month end it is taken on the month's last day, or
-on today for this month.
+owed for credit cards and loans. Today's figure also adds each property's value today
+(Calc 16). At each month end it is taken on the month's last day, or on today for this month;
+the month ends with properties and worked-back balances are Calc 17.
 
 **Data sources:** Each account's kind and currency, and its balances by day
 (`docs/connected-accounts.md`). A balance is recorded each day the accounts are refreshed.
+Each property's value today (`docs/assets.md`).
 
 **Description:** With checking at 2,000.00, savings 11,000.00 and investments 150,000.00,
 and 1,200.00 owed on the card and 270,000.00 on the loan, net worth is
-163,000.00 − 271,200.00 = −108,200.00. A mortgage often makes net worth negative for years;
-the change over time is what the Overview shows.
+163,000.00 − 271,200.00 = −108,200.00. With checking at 2,000.00, a home valued at
+431,500.00 and 186,411.00 owed on its mortgage, net worth is 433,500.00 − 186,411.00 =
+247,089.00.
 
 **Assumptions:**
 
@@ -394,6 +397,8 @@ the change over time is what the Overview shows.
   Overview names it, rather than counting it as 0.
 - An account with no balance yet on a day (it was connected later) is not counted on that
   day.
+- A property with no value known (RentCast has given no estimate yet) is left out and named
+  in the same way.
 - All figures are in US dollars. An account in another currency is left out and named.
 - A credit card's or loan's balance is what is owed, as a positive figure (Calc 3).
 
@@ -652,3 +657,144 @@ then.
 - The rates in Settings now are used for every year.
 - Trades in Retirement accounts are not taxed when sold and are left out.
 - A "before" lot is not listed as long term soon: its shares may already be long term.
+
+## Calc 15: Loans
+
+**Module:** `engine/household/calculations/loans.py`
+
+**Formula:** with `r` = the yearly rate ÷ 100 ÷ 12 and `n` = the monthly payment days
+from the next payment to the maturity date, both included:
+
+- **Principal and interest:** `P = B × r ÷ (1 − (1 + r)^−n)`, to the cent; `B ÷ n` at a
+  rate of 0.
+- **With no maturity date given,** from the original amount `A` and the term of `m`
+  months: `P = A × r ÷ (1 − (1 + r)^−m)`, to the cent (`A ÷ m` at a rate of 0), the
+  payment the lender charges. The schedule below is run with it from today's balance until
+  the balance is cleared, and the last payment's month is when the loan is paid off; that
+  day stands in for the maturity date everywhere else. When a month's interest on the
+  balance is `P` or more, the payment never clears it, and the figures are not known.
+- **Escrow:** the next payment less `P`, when that is above 0.
+- **Schedule:** each month the interest is the balance × `r`, to the cent, the principal is
+  `P` less the interest, and the last payment clears the balance; the months are summed by
+  calendar year.
+- **Past balance at the end of day D:** from the first balance recorded after D, one
+  payment is undone for each payment day after D and on or before that recorded day,
+  newest first: `before = (after + P) ÷ (1 + r)`, to the cent.
+
+Payment days fall on the day of the month of the next payment, clipped to the month's
+length (the 31st falls on the 30th in April). Every cent is rounded half to even (Calc 1).
+
+**Data sources:** each loan's details from its institution (`loan_details`: the rate,
+the next payment and its day, the maturity date, the original amount and the term) and its
+recorded balances (`docs/connected-accounts.md`).
+
+**Description:** A mortgage owing 186,411.00 at 3.25%, with 191 payments left from January
+2027 to November 2042, has a principal and interest of 1,251.36 a month. With a next
+payment of 1,650.00, 398.64 of it is escrow for tax and insurance. In 2027 it pays 9,092.62
+of principal and 5,923.70 of interest, and in 2042, its last year, 13,544.86 and 221.11.
+Recorded at 186,411.00 on 13 December 2026, with payments on the 2nd, it owed 187,155.48
+at the end of 30 November: the December payment undone.
+
+The same mortgage from a lender that gives no maturity date, which began as 300,000.00
+over 30 years, pays the lender's 1,305.62 a month, so 344.38 of the 1,650.00 is escrow. At
+that payment it is paid off in January 2042, after 181 payments.
+
+**Assumptions:**
+
+- A loan is taken as fixed-rate and fully amortizing. An adjustable rate, an interest-only
+  period or extra principal payments make the figures wrong between recorded balances;
+  each recorded balance puts them right again.
+- Without a rate or a balance, or without both a maturity date and the original amount
+  and term, the split, the schedule and the payoff are not known, and the loan is held at
+  its first recorded balance before it.
+- With no maturity date, the rate is taken as the one the loan began with. A loan whose
+  rate or terms changed since gets a payment from terms it no longer has; the payoff month
+  shown can be checked against a statement.
+- The loan account's own transactions are not used: institutions give few or none, and the
+  payment seen in checking does not say how much was principal.
+
+## Calc 16: Home values
+
+**Module:** `engine/household/calculations/home_values.py`
+
+**Formula:**
+
+- **Today's value:** the latest RentCast estimate when the property's value source is
+  RentCast, otherwise the owner's own figure.
+- **The property's index:** its ZIP code's monthly series; for each month the ZIP series
+  lacks, its metro area's value × `zip(F) ÷ metro(F)`, where F is the ZIP series' first
+  month; with no ZIP series, the metro series alone.
+- **Value at a past month end m:** `today × index(m) ÷ index(newest)`, to the cent. A
+  month after the newest index month uses the newest; a month before the earliest uses the
+  earliest. Months before the month bought do not count.
+- **Growth:** for every month s with s + 120 held, `g = (index(s + 120) ÷ index(s))^(1/10)
+  − 1`. Slowest, typical and fastest are the lowest, the median and the highest g, to 0.1%;
+  for an even count the median is the mean of the two middle ones. It needs 121 months or
+  more.
+
+**Data sources:** the properties and RentCast's estimates (`properties`,
+`home_estimates`), and Zillow's home value index for their ZIP codes and metro areas
+(`home_index`, `zip_metros`); see `docs/assets.md`.
+
+**Description:** A home estimated at 431,500.00 today, in a ZIP code whose index is 400,000
+for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000 ÷ 400,000
+= 418,555.00 at the end of November 2025. An index with three 10-year stretches that grew
+25%, 50% and 100% gives a slowest growth of 2.3%, a typical one of 4.1% and a fastest of
+7.2% a year.
+
+**Assumptions:**
+
+- The index is an area's typical home, not this house: the past follows the area, anchored
+  on today's value. A new estimate each month moves the whole past with it.
+- Values are in dollars of their day; no inflation is taken out.
+- A property with no index held is held at today's value in the past, and named.
+- A property with neither an estimate nor an own value has no value, and is named.
+
+## Calc 17: Net worth over time
+
+**Module:** `engine/household/calculations/net_worth_history.py`
+
+**Formula:**
+
+- **A bank, other or credit card account at the end of a past day D:** take its first
+  balance recorded on or after D, then `balance(D) = recorded − Σ amount` for an account
+  that holds money, or `owed(D) = recorded + Σ amount` for a card, over the posted
+  transactions after D and on or before the recorded day (money out is negative).
+- **Before its earliest transaction:** the account is held at its worked-back balance at the
+  end of that transaction's day.
+- **An investment account:** its value in the rebuilt history (Calc 11); on a day with none,
+  its recorded balance on or before the day, or its earliest recorded balance before that.
+- **A loan:** worked back from its first balance recorded on or after D, one payment at a
+  time (Calc 15); with its principal and interest not known, held at that balance.
+- **A property:** its value at the month end (Calc 16).
+- **Net worth:** bank and other accounts + investments + properties − cards − loans.
+- **What moved it, from one month end to the next:** markets = the investments' change − the
+  money put in over the month (Calc 11); home values = the change of each property valued at
+  both month ends; saved = the change in net worth − markets − home values.
+
+After its last recorded day, every account keeps its last recorded balance, as in Calc 9.
+
+**Data sources:** the accounts, their recorded balances, posted transactions and loan
+details (`accounts`, `balances`, `transactions`, `loan_details`); the investment accounts'
+rebuilt histories (Calc 11); and the properties (Calc 16). Nothing worked out here is
+stored.
+
+**Description:** Checking held 2,000.00 on 2026-12-13, after a payment of 50.00 on
+2026-12-10 and a deposit of 1,000.00 on 2026-12-12, so it held 2,000.00 + 50.00 − 1,000.00
+= 1,050.00 at the end of November. In a month in which net worth rose 6,405.00, the
+investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: markets is
+3,505.00, home values 1,000.00 and saved 1,900.00.
+
+**Assumptions:**
+
+- Pending transactions are left out, since a recorded balance counts only posted ones. A
+  card whose balance already includes a pending charge is off by that charge for the days
+  until it posts.
+- A transaction the institution no longer reports, or one it changed after the fact, makes
+  every earlier day off by that amount.
+- An account held at its earliest balance, or a property held at today's value, is named
+  with the day its figures are worked out from.
+- A property's first month counts in saved, with whatever paid for it; so does a loan's
+  first month.
+- Interest and dividends left in a bank account count in saved; in an investment account,
+  in markets.
