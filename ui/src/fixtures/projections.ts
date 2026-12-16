@@ -247,3 +247,24 @@ export const longTermHeld: LongTerm = {
 
 /** A new profile: not yet a whole month of history, so nothing is added or taken each month. */
 export const longTermNoHistory: LongTerm = { ...longTerm, usual: null };
+
+/** Parts held level, with cash and everything else as usual. */
+export const longTermHeldLevel: LongTerm = { ...longTerm, held: longTermHeld.held };
+
+/** Cash spent down by 1,800.00 a year, so it falls below zero in year 14; net worth follows. */
+export const longTermCashShort: LongTerm = {
+  ...longTerm,
+  cash_below_zero: 14,
+  points: longTerm.points.map((ahead) => {
+    const cash = usd(CASH - ahead.years * 180000);
+    const level = { expected: cash, low: cash, high: cash, today_dollars: usd(Math.round(cash.minor / Math.pow(1 + INFLATION, ahead.years))) };
+    const parts = { ...ahead.parts, cash: level };
+    const sum = (range: "expected" | "low" | "high" | "today_dollars") =>
+      Object.values(parts).reduce((total, part) => total + part[range].minor, 0);
+    return {
+      ...ahead,
+      parts,
+      net_worth: { expected: usd(sum("expected")), low: usd(sum("low")), high: usd(sum("high")), today_dollars: usd(sum("today_dollars")) },
+    };
+  }),
+};
