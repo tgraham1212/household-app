@@ -76,7 +76,7 @@
   - the owner opens Net worth and Debts and checks the mortgage's payment and payoff month against a statement.
 
   Add the row "Assets on real data" to `docs/inspection-checklist.md` with the date and counts only: properties, estimates read, RentCast requests this month, months of index held, accounts held at an earliest balance, and loans whose payment split is known. Verify the row is present.
-- [ ] 10.5 Run 10.2's checks again after group 11, then run `openspec validate frame-assets --strict`, push the branch and open the pull request, linking issue #14; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
+- [x] 10.5 Run 10.2's checks again after group 11, then run `openspec validate frame-assets --strict`, push the branch and open the pull request, linking issue #14; verify the CI run is green and record it in the "CI run on pull request" and "CI secret scan" rows of `docs/inspection-checklist.md`
 
 ## 11. Found in the owner's demo (2026-12-15)
 
