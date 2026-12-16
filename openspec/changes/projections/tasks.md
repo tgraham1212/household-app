@@ -66,8 +66,8 @@ ticks only its own group's boxes.
 
 - [x] 8.1 Merge the five piece branches into `projections`, resolving any conflict in shared files, with `projections/views.py` answering from pieces B and C; verify every check passes on the joined branch
 - [x] 8.2 Add `tests/test_projections_api.py::test_projections_stay_local` (14.20: both views answered, nothing written, nothing contacted outside the PC); verify it passes
-- [ ] 8.3 Open both views and both Settings screens on the demo profile, screenshot them, and compare with the round 5 B mock-ups; add a yearly bill to `demo.py` if a figure has nothing to show (design Decision 9); verify every figure shows and `uv run pytest tests/test_demo_profile.py` passes
-- [ ] 8.4 Update `docs/screen-map.md` (Projections' two views and their mock-ups, built; the Assumptions row) and `openspec validate projections --strict`; verify `uv run pytest tests/test_feature_docs.py tests/test_requirements.py` passes
+- [x] 8.3 Open both views and both Settings screens on the demo profile, screenshot them, and compare with the round 5 B mock-ups; add a yearly bill to `demo.py` if a figure has nothing to show (design Decision 9); verify every figure shows and `uv run pytest tests/test_demo_profile.py` passes
+- [x] 8.4 Update `docs/screen-map.md` (Projections' two views and their mock-ups, built; the Assumptions row) and `openspec validate projections --strict`; verify `uv run pytest tests/test_feature_docs.py tests/test_requirements.py` passes
 - [ ] 8.5 Push `projections`, open one pull request closing #15 and its five sub-issues, and wait for CI; verify Checks, Window and Secret scan are green
 - [ ] 8.6 Demonstration with the owner at the PC: both views on the real profile, setting a few categories and an assumption, and the in-person checks still waiting (the mouse's back and forward buttons from #16); verify the owner confirms the figures make sense
 

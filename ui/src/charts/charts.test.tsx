@@ -26,6 +26,7 @@ import { lineTicks, NetWorthLine } from "./NetWorthLine";
 import { PriceChart } from "./PriceChart";
 import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
+import { CashAhead, nameWidth, placeNames } from "./CashAhead";
 import { categoryColor, netWorthPartColors } from "../tokens/tokens";
 import { roundTicks } from "./theme";
 import { placeLabels, TradeDots } from "./TradeDots";
@@ -316,4 +317,45 @@ test("names of crowded dots never overlap", () => {
   ]);
   // A dot at the right edge is named on its left, inside the plot.
   expect(placeLabels([dot("EDGE", 295, 50, 1)], plot)).toEqual([{ x: 286, y: 50, anchor: "end" }]);
+});
+
+test("names of bills due in months next to each other go either side of the line", () => {
+  const { container } = render(
+    <CashAhead
+      title="Cash ahead"
+      points={[
+        { label: "Jan", value: 2_000_000, bills: [] },
+        { label: "Feb", value: 1_900_000, bills: [{ name: "Home insurance", amount: 120_000 }] },
+        { label: "Mar", value: 1_800_000, bills: [{ name: "Property taxes", amount: 300_000 }] },
+        { label: "Apr", value: 1_900_000, bills: [] },
+        { label: "May", value: 1_900_000, bills: [] },
+        { label: "Jun", value: 1_900_000, bills: [] },
+      ]}
+      {...formats}
+      width={320}
+    />,
+  );
+  const y = (name: string) => {
+    const text = [...container.querySelectorAll("text")].find((element) => element.textContent === name);
+    expect(text, name).toBeDefined();
+    return Number(text?.getAttribute("y"));
+  };
+  const dot = (index: number) => Number(container.querySelectorAll(".recharts-reference-dot circle")[index].getAttribute("cy"));
+  expect(y("Home insurance")).toBeGreaterThan(dot(0));
+  expect(y("Property taxes")).toBeLessThan(dot(1));
+});
+
+test("names of bills along the cash line never overlap, however close the bills", () => {
+  const names = ["Riverbend Water & Sewer", "Riverbend Water & Sewer", "Riverbend Water & Sewer", "Lakeview Cabin Rentals", "Riverbend Water & Sewer"];
+  const xs = [60, 150, 240, 270, 330];
+  const placed = names.map((name, index) => ({ x: xs[index], width: nameWidth(name) }));
+  const rows = placeNames(placed);
+  placed.forEach((one, i) =>
+    placed.forEach((other, j) => {
+      if (i < j && rows[i] === rows[j]) {
+        expect(Math.abs(one.x - other.x), `${names[i]} and ${names[j]}`).toBeGreaterThanOrEqual((one.width + other.width) / 2);
+      }
+    }),
+  );
+  expect(new Set(rows).size).toBeGreaterThan(1);
 });

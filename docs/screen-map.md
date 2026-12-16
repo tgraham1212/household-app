@@ -60,7 +60,8 @@ register. The list is kept in memory only, and it is gone when the profile is lo
 | Assets | Accounts | Every account by kind with its balance; the chosen account's latest transactions or positions beside it | Accounts, round 2 (layout B of round 1), 2026-12-13 | Built by connected-accounts |
 | Assets | Net worth | Net worth over time for 1 year, 2 years or all of it: the figure, its change, and how much was saved, came from markets and came from home values; a line with its axis near the figures; bars of each month's parts; a table of the parts at month ends | Frame, round 5, option A, 2026-12-14 | Built by frame-assets |
 | Assets | Debts | Each loan, the home's first, with what is owed, its rate, its payment split and its payoff by year; the cards below with their statement, minimum and due day | Frame, round 4, option B, 2026-12-14 | Built by frame-assets |
-| Projections | Outlook | Where net worth is heading | Not drawn | Not built yet |
+| Projections | Monthly | A usual month: income, spending, what is left over, the one-time costs set aside and the cushion across the top; each month by kind (scheduled bills, everyday, one-time) against income, 12 months back and 6 ahead; the usual month as steps from income to what cash grows by, with a switch to a table; cash over the next 12 months with the bills paid less often than monthly; the cushion against 3 to 6 months; the one-time costs of the last 12 months | Frame, round 5, option B (columns first, then the steps), 2026-12-14 | Built by projections |
+| Projections | Long term | Net worth today and in 5, 10 and 20 years with a low and high range, and when the mortgage is paid off; net worth ahead as a line with its range for 5, 10 or 20 years; the assumptions in words with a link to change them; each part (cash, investments, retirement, homes, loans) on its own small chart on one scale; a table of the parts, expected and in today's dollars | Frame, round 5, option B (each part on its own chart, on one scale), 2026-12-14 | Built by projections |
 
 ## Settings
 
@@ -70,10 +71,10 @@ its own views.
 | View | What it shows | Decided in | State |
 |---|---|---|---|
 | Connections | Each connected institution, its last refresh and what needs attention; connecting a new one | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
-| Categories | The owner's groups and categories with what each counts as, the vendor rules, and which category each bank label goes to | Frame, rounds 2 and 3, 2026-12-13 | Built by frame-cash-flow |
+| Categories | The owner's groups and categories with what each counts as; each spending category Essential or Discretionary, and Everyday or not; the vendor rules, and which category each bank label goes to | Frame, rounds 2 and 3, 2026-12-13; essential and everyday in round 4, 2026-12-14 | Built by frame-cash-flow; essential and everyday by projections |
 | Account kinds | Each account's kind, as the institution reports it or as the owner sets it; an investment account's type, Retirement or Brokerage | Accounts, round 2, 2026-12-13; the type added by frame-investments | Built by connected-accounts; extended by frame-investments |
 | Real estate | Each property: its address and details, its value from RentCast or the owner's own figure, the loan linked to it, its equity and its ZIP code's growth; adding, changing and removing a property | Frame, round 6, option B without rentals, 2026-12-14 | Built by frame-assets |
-| Assumptions | The tax rates for the estimated tax on trades; later the market, income and savings assumptions of the projections | Frame, round 6, 2026-12-14 (the tax rates only) | Tax rates built by frame-investments; the rest waits for change 2b |
+| Assumptions | The market return a year (low, expected, high); income raises, inflation and where money left over goes; the tax rates for the estimated tax on trades; Save and Put back the defaults | Frame, round 6, 2026-12-14 | Tax rates built by frame-investments; the rest by projections |
 | Status | The app's version, the open profile and the newest backup | Accounts, round 2, 2026-12-13 | Moved here by connected-accounts |
 
 ## Screens without the header

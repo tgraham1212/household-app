@@ -101,7 +101,7 @@ export function StackedColumns({
         width={width}
         height={height}
         data={rows}
-        margin={{ top: 10, right: 6, bottom: 0, left: 8 }}
+        margin={{ top: ahead > 0 ? 24 : 10, right: 6, bottom: 0, left: 8 }}
         barCategoryGap={chartTheme.columnGap}
         accessibilityLayer
       >
@@ -123,8 +123,9 @@ export function StackedColumns({
             fill={chartTheme.grid}
             fillOpacity={0.5}
             label={{
+              // Above the shading, so a line near the top of the chart never crosses it.
               value: "ahead",
-              position: "insideTopLeft",
+              position: "top",
               fill: chartTheme.label,
               fontSize: chartTheme.labelSize,
             }}

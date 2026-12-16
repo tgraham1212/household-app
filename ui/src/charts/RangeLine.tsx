@@ -131,7 +131,7 @@ export function RangeLine({
         width={width}
         height={height}
         data={rows}
-        margin={{ top: 12, right, bottom: 0, left: compact ? 6 : 8 }}
+        margin={{ top: 12, right, bottom: 0, left: compact ? 18 : 8 }}
         accessibilityLayer
       >
         <CartesianGrid vertical={false} stroke={chartTheme.grid} />
@@ -232,7 +232,7 @@ export function RangeLine({
             strokeWidth={1}
             label={{
               value: marker.text,
-              position: compact ? "insideTop" : "insideTopRight",
+              position: "insideTopRight",
               fill: chartTheme.label,
               fontSize: chartTheme.labelSize,
             }}

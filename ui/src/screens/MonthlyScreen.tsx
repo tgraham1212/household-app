@@ -178,7 +178,7 @@ function Cash({ monthly }: { monthly: Monthly }) {
           }))}
           level={cushion.line ? { name: "3 months of essentials", value: cushion.line.minor } : undefined}
           formatTick={tick}
-          formatValue={(minor) => formatMoney(minor, "USD")}
+          formatValue={dollars}
           width={size.width}
         />
       </div>

@@ -115,6 +115,16 @@
   gap: var(--space-3);
 }
 
+/* The same columns in every group's table, so the settings line up down the panel. (Not
+   table-layout: fixed: with the headings hidden, it shares the width out evenly.) */
+.settings :is(th, td):nth-child(1) {
+  width: 40%;
+}
+
+.settings :is(th, td):nth-child(2) {
+  width: 220px;
+}
+
 .settingsTitle {
   margin: 0;
   color: var(--color-text-quiet);
