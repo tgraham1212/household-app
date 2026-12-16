@@ -1,0 +1,48 @@
+/* Projections › Monthly: panels stacked, the usual month beside cash and the cushion. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-7) var(--space-8);
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Steps / Table switch, above the chart it switches. */
+.switch {
+  margin-bottom: var(--space-4);
+}
+
+.quiet {
+  color: var(--color-text-quiet);
+}
+
+.notes {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
+.scroll {
+  overflow-x: auto;
+}
