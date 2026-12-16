@@ -2,9 +2,10 @@
 // The engine is replaced by a stand-in data client.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import App, { STATUS_EVERY_MS } from "./App";
+import { VIEWS, type MenuView } from "./menu";
 import * as client from "./api/client";
 import { Refusal, type ProfileList, type Status } from "./api/client";
 import {
@@ -427,6 +428,13 @@ test("shows when the last backup was made or why it was missed", async () => {
 
 // Requirement 7.19.
 test("lists every section and view, and unbuilt views say so", async () => {
+  // Projections' first view stands for a view not built yet, whether or not it is built.
+  const standIn = VIEWS.find((entry) => entry.section === "projections") as MenuView;
+  const wasBuilt = standIn.built;
+  standIn.built = false;
+  onTestFinished(() => {
+    standIn.built = wasBuilt;
+  });
   engine.getStatus.mockResolvedValue(OPEN);
   render(<App />);
 
