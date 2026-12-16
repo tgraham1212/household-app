@@ -3,7 +3,7 @@
 // drawn here, so a broken entry fails the tests without opening the guide.
 
 import { composeStories, setProjectAnnotations } from "@storybook/react-vite";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -38,5 +38,43 @@ describe("every catalogue entry draws without error", () => {
 
     expect(container.innerHTML, "drew nothing").not.toBe("");
     expect(errors.mock.calls, "reported an error while drawing").toEqual([]);
+  });
+});
+
+// A row that opens or is chosen answers a click anywhere in it, not only a click on its small
+// control (the rule is in docs/style-guide.md). Each entry is drawn with its handlers swapped
+// for spies. For every row whose first-cell control calls a handler, a click on a plain cell of the same
+// row must call the same handler with the same value.
+describe("rows that open or are chosen answer a click anywhere in them", () => {
+  const isControl = (element: Element) => element.matches("button, a, input, select, textarea, label");
+
+  test.each(entries)("%s", (_name, Story) => {
+    const handlers = Object.entries((Story as { args?: Record<string, unknown> }).args ?? {}).filter(
+      ([name, value]) => /^on[A-Z]/.test(name) && typeof value === "function",
+    );
+    const spies = Object.fromEntries(handlers.map(([name]) => [name, vi.fn()]));
+    const { container } = render(<Story {...spies} />);
+    const called = () => Object.values(spies).flatMap((spy) => spy.mock.calls);
+
+    for (const row of Array.from(container.querySelectorAll("tbody tr"))) {
+      // The control that names the row sits in its first cell; buttons further along (Renew,
+      // Change, move up) are separate actions and are left alone.
+      const control = row.children[0]?.querySelector("button");
+      const plainCell = Array.from(row.children)
+        .reverse()
+        .find((cell) => !cell.querySelector("button, a, input, select, textarea, label") && !isControl(cell));
+      if (!control || !plainCell) continue;
+
+      Object.values(spies).forEach((spy) => spy.mockClear());
+      fireEvent.click(control);
+      const fromControl = called();
+      if (fromControl.length === 0) continue; // the control does not open or choose anything
+
+      Object.values(spies).forEach((spy) => spy.mockClear());
+      fireEvent.click(plainCell);
+      expect(called(), `a click on "${plainCell.textContent}" in the row "${row.textContent}" did not do what its control does`).toEqual(
+        fromControl,
+      );
+    }
   });
 });

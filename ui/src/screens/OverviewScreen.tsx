@@ -223,6 +223,7 @@ function GroupsPanel({ overview, onOpenGroup }: OverviewScreenProps) {
         caption="Spending by group against the usual for the period"
         rows={rows}
         rowKey={(row) => row.key}
+        onRowClick={onOpenGroup ? (row) => row.id !== null && onOpenGroup(row.id) : undefined}
         columns={[
           {
             id: "group",

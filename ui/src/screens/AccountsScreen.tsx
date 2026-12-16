@@ -67,6 +67,7 @@ export function AccountsScreen({ accounts, chosenId, detail, onChoose, onOpenReg
                   rows={members}
                   rowKey={(account) => String(account.id)}
                   selectedKey={chosen ? String(chosen.id) : undefined}
+                  onRowClick={(account) => onChoose(account.id)}
                   showHeadings={place === 0}
                   columns={[
                     {

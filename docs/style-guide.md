@@ -215,6 +215,14 @@ for the system's own paper and ink colours (`Canvas` and `CanvasText`, in the pr
 off the page. These are colour names every browser supplies, not colours the app states, so
 the rule that screens state no colour of their own still holds.
 
+**Rows that open or are chosen.** A table row that opens something, or is chosen, answers a
+click anywhere in it, not only a click on its small control. The control stays in the row so
+the keyboard can reach it, and a click on a button, link or field inside the row is left to
+that control, so nothing happens twice. `DataTable` does this through its `onRowClick`; a row
+drawn by hand must do the same. `ui/src/stories.test.tsx` checks it for every entry: it clicks
+the control in a row's first cell, then a plain cell of the same row, and expects the same
+result.
+
 ### How to add a component
 
 1. Create the four files in `ui/src/components/`. Take every colour, size and space from the

@@ -295,7 +295,21 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
     const isOpen = !byAccount && row.security_id === openedId;
     const symbol = row.symbol ?? <NotGiven />;
     return [
-      <tr key={key} className={tableStyles.row} aria-current={isOpen ? "true" : undefined}>
+      <tr
+        key={key}
+        className={tableStyles.row}
+        aria-current={isOpen ? "true" : undefined}
+        data-choosable={onOpen && !byAccount ? "" : undefined}
+        onClick={
+          onOpen && !byAccount
+            ? (event) => {
+                // A click on the button, a link or a field is left to it, so nothing fires twice.
+                if ((event.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
+                onOpen(isOpen ? null : row.security_id);
+              }
+            : undefined
+        }
+      >
         <th scope="row" className={tableStyles.cell} data-align="left">
           {onOpen && !byAccount ? (
             <button
