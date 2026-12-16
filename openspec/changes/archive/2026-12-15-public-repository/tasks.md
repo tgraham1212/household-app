@@ -63,14 +63,14 @@ files live in the session's scratch folder only.
 
 ## 6. The project folder
 
-- [ ] 6.1 After the owner merges, switch the project folder (design decision 9):
+- [x] 6.1 After the owner merges, switch the project folder (design decision 9):
   - set its git email to the no-reply address;
   - fetch the new `main` and move the local `main` to it;
   - delete the other local branches, after checking that each is on `household-app-private`;
   - drop the old references and reflog, and collect the old commits.
 
   Verify `git log --all` shows only no-reply addresses, `git status` is clean, and the files ignored by git are still in place.
-- [ ] 6.2 Delete the scratch email map and replacement list, comment on the ticket with counts only, and move its card to Done when this change is archived; verify the scratch folder holds neither file
+- [x] 6.2 Delete the scratch email map and replacement list, comment on the ticket with counts only, and move its card to Done when this change is archived; verify the scratch folder holds neither file
 
 ## Workflow follow-up
 

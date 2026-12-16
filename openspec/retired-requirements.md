@@ -6,3 +6,4 @@ requirement is removed, its number is listed here and is never given to another 
 
 | Number | Was | Retired on | Why |
 |---|---|---|---|
+| 2.4 | The GitHub repository is private | 2026-12-15 | The project moved to a public repository (change public-repository). Privacy now rests on 2.14 to 2.18: nothing identifying in the repository, no-reply addresses, push protection, CI on GitHub's machines, approval for outside pull requests |
