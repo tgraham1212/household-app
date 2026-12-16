@@ -49,7 +49,7 @@ files live in the session's scratch folder only.
 
 - [x] 5.1 Rename the private repository to `household-app-private`, and create a new private `tgraham1212/household-app` with the wiki turned off; verify `gh repo view` reports both, and the new one has 0 commits
 - [x] 5.2 Push the rewritten `main` (not the branch yet); make the labels `backlog`, `bug` and `enhancement`; fill issue numbers 1 to the ticket's number in order, recreating each open issue with its title, text and labels after the replacements and making every other number a closed placeholder (design decision 5); add the new issues to the board with their old Status and archive the old cards; verify each recreated issue has its old number and title (issue #17's without the institution name) and the board shows each once
-- [ ] 5.3 Owner: run `tools/real_data_scan.py --github tgraham1212/household-app` against the new, still private, repository; verify it reports 0 for every kind but fund symbols, then record it in the "Real data in the repository" row
+- [x] 5.3 Owner: run `tools/real_data_scan.py --github tgraham1212/household-app` against the new, still private, repository; verify it reports 0 for every kind but fund symbols, then record it in the "Real data in the repository" row
 - [ ] 5.4 Make the repository public, then turn on, through `gh api`:
   - secret scanning and push protection;
   - approval for all outside contributors' pull request runs;
