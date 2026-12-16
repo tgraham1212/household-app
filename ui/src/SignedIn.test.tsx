@@ -1,0 +1,194 @@
+// The mouse's back and forward buttons move between the screens shown, as in a
+// browser (issue 16). The engine is replaced by a stand-in data client.
+
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import * as client from "./api/client";
+import type { Status } from "./api/client";
+import {
+  accounts,
+  byGroup,
+  calendarMonth,
+  categoryChoices,
+  connections,
+  income,
+  overviewMtd,
+  recurring,
+  transactionPage,
+  yearGrid,
+} from "./fixtures/sample";
+import { SignedIn } from "./SignedIn";
+
+vi.mock("./api/client", async (original) => ({
+  ...(await original<typeof client>()),
+  listAccounts: vi.fn(),
+  listConnections: vi.fn(),
+  listTransactions: vi.fn(),
+  getOverview: vi.fn(),
+  getIncome: vi.fn(),
+  getRecurring: vi.fn(),
+  getCategories: vi.fn(),
+  getYearGrid: vi.fn(),
+  getCalendar: vi.fn(),
+  getByCategory: vi.fn(),
+}));
+
+const engine = vi.mocked(client);
+
+const OPEN: Status = {
+  app: "Household",
+  version: "0.1.0",
+  profile: "home",
+  locked: null,
+  recovery_key_waiting: false,
+  backup: null,
+  rentcast: { this_month: 0, free: 50, stop_at: 10 },
+};
+
+beforeEach(() => {
+  engine.listAccounts.mockResolvedValue(accounts);
+  engine.listConnections.mockResolvedValue(connections);
+  engine.listTransactions.mockResolvedValue(transactionPage);
+  engine.getOverview.mockResolvedValue(overviewMtd);
+  engine.getIncome.mockResolvedValue(income);
+  engine.getRecurring.mockResolvedValue(recurring);
+  engine.getCategories.mockResolvedValue(categoryChoices);
+  engine.getYearGrid.mockResolvedValue(yearGrid);
+  engine.getCalendar.mockResolvedValue(calendarMonth);
+  engine.getByCategory.mockResolvedValue(byGroup);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const BACK = 3;
+const FORWARD = 4;
+
+/** Press and let go of one of the mouse's side buttons. */
+function press(button: number) {
+  fireEvent.mouseUp(window, { button });
+}
+
+/** The tab and the view that are marked as shown. */
+function shown(): string {
+  const tab = within(screen.getByRole("navigation", { name: "Sections" })).queryByRole("link", { current: "page" });
+  // A tab with one view (the Overview) shows no row of views.
+  const views = screen.queryByRole("navigation", { name: "Views" });
+  const view = views ? within(views).getByRole("link", { current: "page" }).textContent : tab?.textContent;
+  return `${tab?.textContent ?? "Settings"} / ${view}`;
+}
+
+async function openApp() {
+  render(<SignedIn status={OPEN} onLock={() => {}} />);
+  await screen.findByRole("navigation", { name: "Sections" });
+}
+
+function visitTab(name: string) {
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", { name }));
+}
+
+test("back returns to the screen shown before, and forward goes to the one left", async () => {
+  await openApp();
+  visitTab("Cash flow");
+  visitTab("Investments");
+  expect(shown()).toBe("Investments / Holdings");
+
+  press(BACK);
+  expect(shown()).toBe("Cash flow / Year grid");
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+  press(FORWARD);
+  expect(shown()).toBe("Cash flow / Year grid");
+  press(FORWARD);
+  expect(shown()).toBe("Investments / Holdings");
+});
+
+test("back and forward also work across Settings and between its views", async () => {
+  await openApp();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Views" })).getByRole("link", { name: "Status" }));
+  expect(shown()).toBe("Settings / Status");
+
+  press(BACK);
+  expect(shown()).toBe("Settings / Connections");
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+  press(FORWARD);
+  press(FORWARD);
+  expect(shown()).toBe("Settings / Status");
+});
+
+test("back at the start and forward at the end do nothing", async () => {
+  await openApp();
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+  press(FORWARD);
+  expect(shown()).toBe("Overview / Overview");
+
+  visitTab("Assets");
+  press(FORWARD);
+  expect(shown()).toBe("Assets / Accounts");
+});
+
+test("going somewhere new after back drops the screens that lay ahead", async () => {
+  await openApp();
+  visitTab("Cash flow");
+  visitTab("Investments");
+  press(BACK);
+  visitTab("Assets");
+  expect(shown()).toBe("Assets / Accounts");
+
+  press(FORWARD);
+  expect(shown()).toBe("Assets / Accounts");
+  press(BACK);
+  expect(shown()).toBe("Cash flow / Year grid");
+});
+
+test("choosing the screen already shown adds nothing to go back to", async () => {
+  await openApp();
+  visitTab("Cash flow");
+  visitTab("Cash flow");
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+});
+
+test("the other mouse buttons do nothing", async () => {
+  await openApp();
+  visitTab("Cash flow");
+  press(0);
+  press(1);
+  press(2);
+  expect(shown()).toBe("Cash flow / Year grid");
+});
+
+test("the side buttons are kept from the window's own navigation", async () => {
+  await openApp();
+  const up = new MouseEvent("mouseup", { button: BACK, cancelable: true });
+  window.dispatchEvent(up);
+  expect(up.defaultPrevented).toBe(true);
+  const click = new MouseEvent("auxclick", { button: FORWARD, cancelable: true });
+  window.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+});
+
+test("a new sign-in starts with no screens to go back to", async () => {
+  await openApp();
+  visitTab("Cash flow");
+  cleanup();
+
+  await openApp();
+  expect(shown()).toBe("Overview / Overview");
+  press(BACK);
+  expect(shown()).toBe("Overview / Overview");
+});
+
+test("the buttons stop working once the screen is dropped", async () => {
+  await openApp();
+  cleanup();
+  const up = new MouseEvent("mouseup", { button: BACK, cancelable: true });
+  window.dispatchEvent(up);
+  expect(up.defaultPrevented).toBe(false);
+});
