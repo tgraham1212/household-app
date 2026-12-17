@@ -35,7 +35,7 @@ tests come first and are seen failing before the code changes.
 ## 3. Every chart fills its width (design Decision 4; #19, #20)
 
 - [x] 3.1 Write `ui/src/charts/ChartBox.tsx` (the `data-chart-box` box, `height` and `grow`), with its Vitest tests and its style-guide entry (`ChartBox.stories.tsx`) for requirement 7.14. Test that it hands its child the fallback size where nothing is measured, and never a height below `height`. Verify `npm --prefix ui test` passes, including `ui/src/stories.test.tsx`, and that `uv run pytest tests/test_visual_style.py` passes.
-- [ ] 3.2 Move every chart into a chart box:
+- [x] 3.2 Move every chart into a chart box:
   - first the fixed-width charts: Overview (Net worth, Spending by month), Year grid, By category, Income and Calendar;
   - then the screens that call `useSize` directly.
 
@@ -43,11 +43,11 @@ tests come first and are seen failing before the code changes.
 
 ## 4. The main chart grows (design Decision 5)
 
-- [ ] 4.1 Pass the window's height down the layout: `SignedIn`'s `main`, each screen's outer box, `Panel`'s new `grow`, and the chart box. Give each screen in design Decision 5's table its growing chart and smallest height. Verify:
+- [x] 4.1 Pass the window's height down the layout: `SignedIn`'s `main`, each screen's outer box, `Panel`'s new `grow`, and the chart box. Give each screen in design Decision 5's table its growing chart and smallest height. Verify:
   - "the main chart grows with the window" passes;
   - at 1280 × 800 every chart is its smallest height, checked against screenshots taken before the change;
   - at 2560 × 1440, Performance's Return chart is taller than 300 pixels.
-- [ ] 4.2 Run the whole check. Write `ui/e2e/known-gaps.json` from what still breaks rule 7.22, each entry with its issue. Open one card under #51 for the screens with no card yet (Recurring, Accounts, Holdings, Register, if they are still on the list), written to the card rule. Verify:
+- [x] 4.2 Run the whole check. Write `ui/e2e/known-gaps.json` from what still breaks rule 7.22, each entry with its issue. Open one card under #51 for the screens with no card yet (Recurring, Accounts, Holdings, Register, if they are still on the list), written to the card rule. Verify:
   - `npm --prefix ui run test:fill` passes, naming the known gaps;
   - with a deliberate break in a scratch copy (a chart set back to 560 wide), it fails and names that chart.
 

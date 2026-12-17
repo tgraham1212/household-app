@@ -73,8 +73,8 @@ that have too little on them need mock-ups first, so they come in a later change
 ## Impact
 
 - **Screen (`ui/`):**
-  - A new chart box, built on `ui/src/charts/useSize.ts`, measures the space's width and
-    the height it may grow to.
+  - A new chart box, `ui/src/charts/ChartBox.tsx`, replaces `ui/src/charts/useSize.ts`: it
+    measures the space's width and the height it may grow to.
   - The screens that draw fixed-size charts start using it: Overview, Year grid,
     By category, Income and Calendar.
   - The screens that already measure their charts gain the growing height: Performance,

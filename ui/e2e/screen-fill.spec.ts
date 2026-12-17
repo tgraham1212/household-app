@@ -6,8 +6,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { LIMITS, largestEmpty, percent, usedSquares, widthShare } from "./fill-math";
-import { CHECKED_VIEWS, type Measure, choices, choose, measure, open } from "./measure";
+import { type Box, LIMITS, largestEmpty, percent, usedSquares, widthShare } from "./fill-math";
+import { CHECKED_VIEWS, type Chart, type Measure, choices, choose, measure, open } from "./measure";
 import { runDir } from "./run";
 
 interface Gap {
@@ -35,6 +35,24 @@ interface Page {
 let pages: Page[] = [];
 
 const where = (page: { view: string; choice: string }) => (page.choice ? `${page.view} (${page.choice})` : page.view);
+
+/** How far above its box's foot the content beside a chart may end and still count as level. */
+const LEVEL_PX = 16;
+
+/** True when content beside a chart (in its row, not above or below it) reaches down to the
+ * foot of the chart's box: the chart is as tall as its row, so it does not make the page longer. */
+function levelWithBeside(chart: Chart, content: Box[]): boolean {
+  const space = chart.space;
+  if (!space) return false;
+  const foot = space.y + space.height;
+  return content.some(
+    (box) =>
+      (box.x >= space.x + space.width || box.x + box.width <= space.x) &&
+      box.y < foot &&
+      box.y + box.height > space.y &&
+      box.y + box.height >= foot - LEVEL_PX,
+  );
+}
 
 // Each window size is measured once and kept in the run's folder. After a failed test,
 // Playwright starts a new worker for the next one, which reads the measures back instead
@@ -105,10 +123,10 @@ test("the main chart grows with the window", () => {
     const pageIsTaller = area.y + area.height > window.height + 1;
     if (pageIsTaller) {
       for (const chart of growing) {
-        if (chart.smallest !== null && chart.chart.height > chart.smallest + 1) {
+        if (chart.smallest !== null && chart.chart.height > chart.smallest + 1 && !levelWithBeside(chart, content)) {
           failures.push(
             `${where(page)}: "${chart.name}" grew to ${Math.round(chart.chart.height)} pixels on a page ` +
-              `taller than the window; it should stay at ${chart.smallest}.`,
+              `taller than the window and above what is beside it; it should stay at ${chart.smallest}.`,
           );
         }
       }

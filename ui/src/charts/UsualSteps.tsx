@@ -31,6 +31,11 @@ export interface UsualStepsProps {
 }
 
 const ROW = 29;
+
+/** The chart's height for this many steps: it is as tall as its rows. */
+export function stepsHeight(count: number): number {
+  return count * ROW + 6;
+}
 const BAR = 21;
 const LABEL_WIDTH = 196;
 const VALUE_WIDTH = 74;
@@ -41,7 +46,7 @@ export function UsualSteps({ title, steps, width = 700 }: UsualStepsProps) {
   const right = width - VALUE_WIDTH - 10;
   const longest = Math.max(1, ...steps.map(({ span }) => Math.max(span[0], span[1])));
   const x = (value: number) => left + ((right - left) * value) / longest;
-  const height = steps.length * ROW + 6;
+  const height = stepsHeight(steps.length);
 
   return (
     <figure className={`${styles.chart} figures`} aria-label={title}>

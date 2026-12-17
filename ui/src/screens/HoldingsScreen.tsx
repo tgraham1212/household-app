@@ -12,7 +12,7 @@ import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
 import { PriceChart } from "../charts/PriceChart";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import { formatDay } from "../format/dates";
 import { formatDecimal, formatPrice } from "../format/money";
 import styles from "./investments.module.css";
@@ -200,7 +200,6 @@ function Lots({ holding }: { holding: Holding }) {
 }
 
 function Opened({ holding }: { holding: Holding }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 560, height: 230 });
   const byAccount = new Map(holding.groups.map(({ account }) => [account.id, account.name]));
   return (
     <>
@@ -232,23 +231,25 @@ function Opened({ holding }: { holding: Holding }) {
       </dl>
       <div className={styles.sideBySide}>
         {holding.prices.length > 1 ? (
-          <div ref={box}>
-            <PriceChart
-              width={size.width}
-              title={`${holding.symbol ?? holding.name} over 24 months`}
-              prices={holding.prices.map(({ on, close }) => ({ day: on, close: Number(close) }))}
-              buys={holding.buys
-                .filter((buy) => buy.price !== null)
-                .map((buy) => ({
-                  day: buy.on,
-                  price: Number(buy.price),
-                  what: `${formatDecimal(buy.shares)} shares in ${byAccount.get(buy.account_id) ?? "an account"}`,
-                }))}
-              average={holding.average_paid ? Number(holding.average_paid) : null}
-              formatTick={(value) => `$${Math.round(value)}`}
-              formatValue={(value) => formatPrice(value.toFixed(2), "USD")}
-            />
-          </div>
+          <ChartBox height={230} fallbackWidth={560}>
+            {(size) => (
+              <PriceChart
+                {...size}
+                title={`${holding.symbol ?? holding.name} over 24 months`}
+                prices={holding.prices.map(({ on, close }) => ({ day: on, close: Number(close) }))}
+                buys={holding.buys
+                  .filter((buy) => buy.price !== null)
+                  .map((buy) => ({
+                    day: buy.on,
+                    price: Number(buy.price),
+                    what: `${formatDecimal(buy.shares)} shares in ${byAccount.get(buy.account_id) ?? "an account"}`,
+                  }))}
+                average={holding.average_paid ? Number(holding.average_paid) : null}
+                formatTick={(value) => `$${Math.round(value)}`}
+                formatValue={(value) => formatPrice(value.toFixed(2), "USD")}
+              />
+            )}
+          </ChartBox>
         ) : (
           <p className={styles.quiet}>No prices held for this holding.</p>
         )}

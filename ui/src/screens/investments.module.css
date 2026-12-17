@@ -124,18 +124,12 @@
   min-width: 0;
 }
 
-/* The chart's panel fills the column, and the chart its panel: the stack beside
-   it sets the height, and the chart is drawn to the height measured. */
+/* The chart's panel fills the column, and its growing chart box the panel: the stack
+   beside it sets the height, and the chart is drawn to the height its box is given. */
 .chartColumn > section {
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-
-.chartBox {
-  flex: 1 1 auto;
-  height: 0;
-  min-height: 400px;
 }
 
 @media (max-width: 1100px) {

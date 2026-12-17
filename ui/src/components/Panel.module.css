@@ -3,6 +3,12 @@
   border-top: 2px solid var(--color-text);
 }
 
+/* A panel holding a growing chart passes its height down to it (requirement 7.21). */
+.panel:has([data-chart-grow="true"]) {
+  display: flex;
+  flex-direction: column;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;

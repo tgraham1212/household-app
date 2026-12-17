@@ -217,8 +217,8 @@ against a usual month) and `ui/src/screens/cashFlowColours.ts` (the first 7 grou
 categories in colour, the rest as Other); the investment views share
 `ui/src/screens/investmentParts.tsx` (signed amounts and percentages, whole dollars and
 thousands, time held, account names and the account filter) and
-`ui/src/screens/investments.module.css`, and their charts take the width of their box
-through `ui/src/charts/useSize.ts`. They are shown inside the header by
+`ui/src/screens/investments.module.css`. Every chart on a screen takes its size from
+`ui/src/charts/ChartBox.tsx` ("Filling the window", below). They are shown inside the header by
 `ui/src/SignedIn.tsx`, which asks the engine for their data. Where each sits is in
 `docs/screen-map.md`.
 
@@ -308,8 +308,9 @@ and are not held to this.
 - Content is any line of text, chart, image, field, button or rule. Panel borders and
   backgrounds don't count.
 - A growing chart is never shorter than its smallest height. When the page is already
-  taller than the window, it stays at that height. Otherwise, the screen's content
-  reaches to within 20% of the window's foot.
+  taller than the window, it stays at that height, or grows only to be as tall as the
+  panel beside it in its row (as Trades' chart does beside its stack of panels).
+  Otherwise, the screen's content reaches to within 20% of the window's foot.
 
 **The smallest heights** (each screen's main chart, which grows, in bold):
 
@@ -317,15 +318,15 @@ and are not held to this.
 |---|---|
 | Overview | **Net worth 260**, **Spending by month 230** (the two rows share the extra height) |
 | Cash flow › Year grid, Charts | **Spending by group 340** |
-| Cash flow › By category, Charts | **the group's or category's chart 320** |
+| Cash flow › By category, Charts | **a group's chart 320**, or **a category's chart 300** |
 | Cash flow › Income, Charts | **Income by source and month 260** |
 | Cash flow › Calendar | Added up by day 240 (none grows until the calendar is redrawn, #23) |
-| Investments › Holdings | **the holding's chart 230** |
+| Investments › Holdings | the opened holding's chart 230 (inside the table, so it doesn't grow) |
 | Investments › Performance | **Return 300** |
 | Investments › Trades | **Each trade 451** |
 | Assets › Net worth | **Net worth 260**, What moved it 200 |
 | Assets › Debts | **the loan's chart 220** |
-| Projections › Monthly | **Each month 280**, A usual month 330, Cash, the next 12 months 230 |
+| Projections › Monthly | **Each month 280**, A usual month (as tall as its steps), Cash, the next 12 months 230 |
 | Projections › Long term | **Net worth 300**, each part's chart 150 |
 
 **The check.** `npm --prefix ui run test:fill` builds the screen. It starts the engine on
@@ -343,8 +344,11 @@ For example:
   space's 1006`. The chart isn't taking its box's width: draw it at the width its
   `ChartBox` hands over.
 - `"Net worth" is not drawn in a chart box`. Put the chart in a `ChartBox`.
-- `no chart grows with the window`. Mark the screen's main chart `grow`, and let each box
-  between the window and it grow: the screen's outer box, and the `Panel` with `grow`.
+- `no chart grows with the window`. Mark the screen's main chart's `ChartBox` `grow`.
+  The page passes the window's height down to it by itself (`ui/src/App.module.css`):
+  every box holding a growing chart grows in a column and stretches in a row or grid,
+  and a `Panel` holding one becomes a column. A wrapper between them must be a flex
+  column or a grid for the height to reach the chart.
 - `an area of 38% of the screen is empty`. The screen has too little on it for the
   window. Draw more, or redraw it. Only while an issue for it is open, add it to the
   known gaps.

@@ -21,7 +21,7 @@ read from Tiingo. Nothing here can change anything at a broker (`docs/read-only.
   `ui/src/screens/TradesScreen.tsx` and `ui/src/screens/AssumptionsScreen.tsx` (the views),
   `ui/src/screens/investmentParts.tsx` (what they share), `ui/src/charts/ReturnChart.tsx`,
   `ui/src/charts/PriceChart.tsx`, `ui/src/charts/TradeDots.tsx`,
-  `ui/src/charts/ValueBreakdown.tsx` and `ui/src/charts/useSize.ts` (their charts)
+  `ui/src/charts/ValueBreakdown.tsx` and `ui/src/charts/ChartBox.tsx` (their charts)
 - **Runs:** prices are read during a refresh you start; every other figure is worked out
   each time a view is opened, on what the profile holds then
 - **Tests:** `tests/test_market_prices.py`, `tests/test_investment_returns.py`,

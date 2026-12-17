@@ -5,6 +5,7 @@
 // (ByCategoryChoice).
 
 import type { Amount, ByCategory, CategoryGroup } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
 import { ColumnsAgainstUsual } from "../charts/ColumnsAgainstUsual";
 import { StackedColumns } from "../charts/StackedColumns";
 import { type CategoryChoice, CategorySelect } from "../components/CategorySelect";
@@ -133,24 +134,30 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
   );
 
   const chart = isGroup ? (
-    <StackedColumns
-      title={data.name}
-      labels={labels}
-      series={colourSeries(data.categories.map((category) => ({ name: category.name, values: category.months.map((m) => m.minor) })))}
-      width={1040}
-      height={320}
-      {...moneyFormats(currency)}
-    />
+    <ChartBox height={320} fallbackWidth={1040} grow>
+      {(size) => (
+        <StackedColumns
+          title={data.name}
+          labels={labels}
+          series={colourSeries(data.categories.map((category) => ({ name: category.name, values: category.months.map((m) => m.minor) })))}
+          {...size}
+          {...moneyFormats(currency)}
+        />
+      )}
+    </ChartBox>
   ) : (
-    <ColumnsAgainstUsual
-      title={data.name}
-      labels={labels}
-      values={data.spent.months.map((month) => month.minor)}
-      usual={data.usual?.minor ?? null}
-      width={1040}
-      height={300}
-      {...moneyFormats(currency)}
-    />
+    <ChartBox height={300} fallbackWidth={1040} grow>
+      {(size) => (
+        <ColumnsAgainstUsual
+          title={data.name}
+          labels={labels}
+          values={data.spent.months.map((month) => month.minor)}
+          usual={data.usual?.minor ?? null}
+          {...size}
+          {...moneyFormats(currency)}
+        />
+      )}
+    </ChartBox>
   );
 
   const shares = (

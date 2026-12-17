@@ -4,6 +4,7 @@
 // stepper in the header (CalendarStepper).
 
 import type { Amount, CalendarMonth } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
 import { TrendChart } from "../charts/TrendChart";
 import { Money } from "../components/Money";
 import { MonthStepper } from "../components/MonthStepper";
@@ -119,15 +120,18 @@ export function CalendarScreen({ month }: CalendarScreenProps) {
       </Panel>
       {addedUp.length > 1 && (
         <Panel title="Added up by day" note={soFar ? `to ${Number(month.today.slice(8))} ${title}` : title}>
-          <TrendChart
-            title={`Spending added up by day, ${title}`}
-            seriesName="Spent so far"
-            points={addedUp}
-            labelEvery={7}
-            width={420}
-            height={240}
-            {...moneyFormats(currency)}
-          />
+          <ChartBox height={240} fallbackWidth={420}>
+            {(size) => (
+              <TrendChart
+                title={`Spending added up by day, ${title}`}
+                seriesName="Spent so far"
+                points={addedUp}
+                labelEvery={7}
+                {...size}
+                {...moneyFormats(currency)}
+              />
+            )}
+          </ChartBox>
         </Panel>
       )}
     </div>

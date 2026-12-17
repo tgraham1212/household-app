@@ -145,11 +145,20 @@ it in one place.
 - Each piece between the window and the main chart passes the window's height down:
   - `SignedIn`'s `main` fills the window under the header;
   - each screen's outer box is a column that fills `main`;
-  - the main chart's `Panel` (a new `grow` setting);
+  - the main chart's `Panel`;
   - its chart box.
 - Each piece takes its share with flex. A screen whose content is already taller than the
   window gets no extra height, so its main chart stays at its smallest height. That is
   rule 7.21's "never shorter".
+- As built: one rule in `ui/src/App.module.css` finds every box under `main` that holds a
+  growing chart box (CSS `:has()`) and lets it grow in a column or stretch in a row or
+  grid; `Panel.module.css` makes a panel holding one a column. So no screen or panel
+  needed a new setting. The window program's Edge engine supports `:has()`.
+- As built: a chart in a grid row stretches with its row. On a page taller than the window
+  it may so grow to the height of the panel beside it, which doesn't lengthen the page:
+  Trades (designed so) and the Overview's Spending by month at 3M to 1Y (230 to 257 pixels
+  at 1280 × 800, beside the Transactions table). The check allows a growing chart level
+  with content beside it.
 
 The main chart on each screen:
 
@@ -157,10 +166,10 @@ The main chart on each screen:
 |---|---|---|
 | Overview | Net worth, and Spending by month in its row: the two rows share the extra height equally | 260 and 230 |
 | Year grid, Charts | Spending by group | 340 |
-| By category, Charts | the group's or category's chart | 320 |
+| By category, Charts | the group's or category's chart | 320 for a group, 300 for a category |
 | Income, Charts | Income by source and month | 260 |
 | Calendar | none: the calendar is redrawn in the mock-up change (#23); its chart only fills its width | 240 |
-| Holdings | its chart | 230 |
+| Holdings | none: its chart is drawn inside the opened row of the table, so it only fills its width | 230 |
 | Performance | Return | 300 |
 | Trades | Each trade | 451, its present height |
 | Net worth | Net worth (What moved it keeps 200) | 260 |
