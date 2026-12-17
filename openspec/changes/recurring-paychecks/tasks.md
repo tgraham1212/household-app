@@ -25,8 +25,8 @@ One branch, `recurring-paychecks`, and one pull request, closing #62. Claude doe
 
 ## 5. The owner's profile and the pull request
 
-- [ ] 5.1 The owner runs the counts-only income check (`income_check.py` in the session's scratch folder) on the real profile with the app closed. Verify the paycheck that began in September 2026 is now counted as recurring every two weeks, and that "Income, a usual month" is close to the median month's actual income. Expect some gap, since a bonus and irregular money in aren't counted.
-- [ ] 5.2 Push `recurring-paychecks` and open one pull request closing #62. Verify Checks, Window and Secret scan are green, and post the status on #62.
+- [x] 5.1 The owner runs the counts-only income check (`income_check.py` in the session's scratch folder) on the real profile with the app closed. Verify the paycheck that began in September 2026 is now counted as recurring every two weeks, and that "Income, a usual month" is close to the median month's actual income. Expect some gap, since a bonus and irregular money in aren't counted.
+- [x] 5.2 Push `recurring-paychecks` and open one pull request closing #62. Verify Checks, Window and Secret scan are green, and post the status on #62.
 
 ## Workflow follow-up
 
