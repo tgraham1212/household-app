@@ -94,12 +94,14 @@ def test_window_opens_on_the_engine(start):
     running = start()
 
     # Scenario: The window program is started
-    window = running.window(seconds=10)
+    window = running.window()
     port = running.engine_port()
     engine_address = f"http://{tools.THIS_PC}:{port}/"
 
-    pages = running.shows(engine_address, seconds=10)
-    assert time.monotonic() - began <= 10, "the window and its screen were up within 10 seconds"
+    pages = running.shows(engine_address)
+    limit = tools.OPEN_SECONDS  # 10 seconds on a PC; more on GitHub's slower runners
+    took = time.monotonic() - began
+    assert took <= limit, f"the window and its screen were up within {limit:g} seconds"
     assert tools.text_of(window) == "Household"
     assert len(running.windows()) == 1
     assert [(page["url"], page["title"]) for page in pages] == [(engine_address, "Household")]
@@ -254,7 +256,7 @@ def test_failed_start_shows_a_message(start, stand_in_program):
     # Scenario: The engine stops while the window is open
     running = start(stand_in_program)
     running.window()
-    tools.wait_until(running.pages, 10, "the window loaded no page.")
+    tools.wait_until(running.pages, tools.OPEN_SECONDS, "the window loaded no page.")
     for pid in running.engine():
         tools.end_program(pid)
 

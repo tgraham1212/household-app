@@ -274,6 +274,11 @@ what they are listening on, and where its window is.
   otherwise. **Leave the keyboard and mouse alone while the window tests run**, about
   40 seconds for that test. Every value it types is invented. It finds fields and presses
   buttons through the same debugging port, and checks that each field took what was typed.
+- The window and its first page must appear within 10 seconds (requirement 5.11), and a run
+  on your PC checks exactly that. GitHub's Windows machines are about 2.5 times slower, and in
+  December 2026 they began taking just over 10 seconds, so there (`CI=true`) the tests allow
+  25 seconds (`OPEN_SECONDS` in `tests/window_tools.py`). The owner agreed this on
+  2026-12-17.
 
 ### On GitHub
 

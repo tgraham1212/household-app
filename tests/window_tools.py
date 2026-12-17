@@ -45,6 +45,10 @@ THIS_PC = "127.0.0.1"
 # Where the window's size and position are remembered. Its place cannot be
 # redirected, so the tests keep the owner's copy safe (owner_window_place_kept).
 STATE_FILE = Path(os.environ.get("APPDATA", "")) / "HouseholdApp" / ".window-state.json"
+# How long the window and its first page may take to appear. Requirement 5.11 asks for
+# 10 seconds, and that is what a run on a PC checks. GitHub's Windows runners (CI=true) are
+# about 2.5 times slower and took just over 10 seconds in December 2026, so they allow 25.
+OPEN_SECONDS = 25.0 if os.environ.get("CI") == "true" else 10.0
 
 _WM_CLOSE = 0x0010
 _WM_GETTEXT = 0x000D
@@ -743,7 +747,7 @@ class Running:
     def windows(self) -> list[int]:
         return windows_of(self.pid, WINDOW_CLASS)
 
-    def window(self, seconds: float = 10) -> int:
+    def window(self, seconds: float = OPEN_SECONDS) -> int:
         """The one app window, once it is open."""
         found = wait_until(self.windows, seconds, "the window program has opened no window.")
         assert len(found) == 1, f"expected 1 app window, found {len(found)}"
@@ -780,11 +784,11 @@ class Running:
 
     def page(self) -> Page:
         """The one page the window shows, to look at and to press its buttons."""
-        pages = wait_until(self.pages, 10, "the window shows no page.")
+        pages = wait_until(self.pages, OPEN_SECONDS, "the window shows no page.")
         assert len(pages) == 1, f"expected 1 page, found {len(pages)}"
         return Page(pages[0]["webSocketDebuggerUrl"])
 
-    def shows(self, address: str, seconds: float = 10) -> list[dict]:
+    def shows(self, address: str, seconds: float = OPEN_SECONDS) -> list[dict]:
         """Wait until the window has loaded `address`, and nothing else; return its pages."""
 
         def loaded():
