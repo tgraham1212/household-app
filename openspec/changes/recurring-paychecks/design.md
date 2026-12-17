@@ -64,6 +64,10 @@ the window or not:
   pair coming to 27 to 29 days;
 - every week: 5 then 9, 6 then 9, any pair coming to 13 to 15 days.
 
+Once Decision 1 drops the bonus's 0-day gap, the owner's history fits without this rule:
+5 of its 6 gaps are in the window. The rule matters for a short history, such as a new
+job's first paydays (14, 12 and 15 days: 2 of 3 without it), or two shifts close together.
+
 - *Alternative: widen the windows* (12 to 16 days for every two weeks, as first described to
   the owner). A twice-a-month paycheck on the 1st and 15th has gaps of 14, 16 and 17 days.
   With only a few months of history, 4 of 5 gaps would fall in 12 to 16, and it would be

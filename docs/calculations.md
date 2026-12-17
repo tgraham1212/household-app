@@ -249,8 +249,9 @@ that differs from Plaid's merchant name gives a different vendor key and goes to
 
 **Module:** `engine/household/calculations/recurring.py`
 
-**Formula:** For each vendor key (Calc 4) and direction (money in, money out), take its
-posted transactions oldest first. `gaps` are the days between one date and the next.
+**Formula:** For each vendor key (Calc 4) and direction (money in, money out), take the
+days on which it has posted transactions, oldest first; two on the same day are one visit.
+`gaps` are the days between one visit and the next. Amounts are every transaction's.
 
 - A rhythm fits when at least 80% of the gaps are in its window, tried in this order:
 
@@ -263,12 +264,17 @@ posted transactions oldest first. `gaps` are the days between one date and the n
   | every three months | 85 to 97 days | same day 3 months on | 4 |
   | every year | 355 to 375 days | same day next year | 1 |
 
+  For every week and every two weeks, a gap outside the window still fits when it and the
+  gap just before or after it come to 2 rhythm lengths within 1 day: 13 to 15 days for every
+  week, 27 to 29 for every two weeks.
+
 - Twice a month fits when there are two days of the month at least 10 apart, every date is
   within 3 days of one of them, both are used, and at least 80% of the gaps are 10 to 20
   days. Its two days are the medians of the dates near each.
 - A rhythm needs at least 3 visits, or 2 for every year.
-- `usual = median(|amount|)`. Steady: `|amount − usual| ≤ 0.10 × usual` for every amount.
-  About: `|amount − usual| ≤ 0.35 × usual` for every amount, for every month or slower.
+- `usual = median(|amount|)`. Steady: `|amount − usual| ≤ 0.10 × usual` for at least 80% of
+  the amounts. About: `|amount − usual| ≤ 0.35 × usual` for at least 80% of the amounts, for
+  every month or slower. With 3 or 4 amounts, 80% is every one.
 - Rhythm and steady: recurring. Rhythm, monthly or slower, and about: recurring, shown as
   "about". Rhythm and neither: to sort. No rhythm: neither.
 - The owner's mark for the vendor key overrides this: Recurring makes it recurring, shown
@@ -293,9 +299,19 @@ Gaps are measured, rather than days of the week or month, so that a bill that co
 or two late still fits. Every two weeks is tried before twice a month: payments on 1 and 15
 February and 1 and 15 March are 14 days apart, and are every two weeks.
 
+A payday moved by a holiday comes early or late, and the next one is back on time. A new
+job paid every two weeks whose first gaps are 14, 12 and 15 days has a 12 outside the
+window, but 12 and 15 come to 27, within a day of 28, so it fits. The 1st and 15th of 30-
+and 31-day months give gaps of 16 or 17 next to 14, which come to 30 or 31, so they stay
+twice a month.
+
 **Assumptions:**
 
 - One gap in five may miss the window: a skipped or doubled visit does not end a rhythm.
+- One amount in five may miss its band: a partial first week or one unusual bill does not
+  hide the rest.
+- A bonus paid on payday is a second amount on a visit's day. It doesn't break the rhythm,
+  and as the usual amount is the median, it stays out of the item's amount and its year.
 - A weekly or two-weekly amount must be steady to be recurring. Varying amounts that often
   are usually shopping, not a bill.
 - A vendor the owner marks Recurring that fits no rhythm takes the rhythm whose usual gap

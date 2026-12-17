@@ -35,6 +35,9 @@ _SLOW = {MONTHLY, QUARTERLY, YEARLY}
 _FIT_SHARE = Fraction(8, 10)
 _STEADY, _ABOUT = Fraction(10, 100), Fraction(35, 100)
 _NEAR_DAY = 3  # days either side of a usual day of the month
+# Every week and every two weeks: a gap outside the window still fits when it and the gap
+# next to it come to 2 rhythm lengths within 1 day (a payday moved by a holiday).
+_PAIRED = {WEEKLY: 7, BIWEEKLY: 14}
 
 
 @dataclass(frozen=True)
@@ -140,6 +143,17 @@ def _fits(share: int, of: int) -> bool:
     return of > 0 and Fraction(share, of) >= _FIT_SHARE
 
 
+def _gap_fits(gaps: list[int], at: int, rhythm: str, shortest: int, longest: int) -> bool:
+    gap = gaps[at]
+    if shortest <= gap <= longest:
+        return True
+    length = _PAIRED.get(rhythm)
+    if length is None:
+        return False
+    beside = [gaps[n] for n in (at - 1, at + 1) if 0 <= n < len(gaps)]
+    return any(abs(gap + other - 2 * length) <= 1 for other in beside)
+
+
 def find_rhythm(dates: list[date]) -> tuple[str | None, tuple[int, int] | None]:
     """The first rhythm that fits the dates (oldest first), and for twice a month its two
     usual days."""
@@ -152,7 +166,8 @@ def find_rhythm(dates: list[date]) -> tuple[str | None, tuple[int, int] | None]:
             if days and _fits(sum(10 <= gap <= 20 for gap in gaps), len(gaps)):
                 return rhythm, days
             continue
-        if _fits(sum(shortest <= gap <= longest for gap in gaps), len(gaps)):
+        fitting = sum(_gap_fits(gaps, at, rhythm, shortest, longest) for at in range(len(gaps)))
+        if _fits(fitting, len(gaps)):
             return rhythm, None
     return None, None
 
@@ -171,7 +186,10 @@ def _nearest_rhythm(dates: list[date]) -> str | None:
 
 
 def _within(amounts: list[int], middle: Fraction, share: Fraction) -> bool:
-    return all(abs(amount - middle) <= share * middle for amount in amounts)
+    """At least 80% of the amounts are within `share` of the middle amount (with 3 or 4
+    amounts, every one)."""
+    near = sum(abs(amount - middle) <= share * middle for amount in amounts)
+    return _fits(near, len(amounts))
 
 
 def _round_half_even(value: Fraction) -> int:
@@ -204,7 +222,9 @@ def find(
         decision = decisions.get(key)
         if decision == "one_time":
             continue
-        dates = [visit.on for visit in group]
+        # The rhythm, the count and the ended check go by the days seen: a second deposit
+        # on the same day, such as a bonus on payday, is an amount but not a visit.
+        dates = sorted({visit.on for visit in group})
         amounts = [abs(visit.amount_minor) for visit in group]
         middle = Fraction(median(Fraction(amount) for amount in amounts))
         rhythm, days = find_rhythm(dates)
@@ -233,7 +253,7 @@ def find(
                 approximate=not steady,
                 last_on=last,
                 next_on=next_date(last, rhythm, days),
-                visits=len(group),
+                visits=len(dates),
                 low_minor=min(amounts),
                 high_minor=max(amounts),
                 decided_by_owner=decision is not None,

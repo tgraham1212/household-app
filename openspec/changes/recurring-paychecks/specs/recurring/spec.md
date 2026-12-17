@@ -32,7 +32,7 @@ The app SHALL mark as recurring a vendor's money in, or its money out, when it i
 - **THEN** Harbor Logistics is recurring every week at 1,000.00 USD
 
 #### Scenario: A payday moved by a holiday
-- **WHEN** Brightwater Design pays 2,400.00 USD on 7 paydays whose gaps are 14, 14, 14, 15, 12 and 15 days
+- **WHEN** Brightwater Design pays 2,400.00 USD on its first 4 paydays, whose gaps are 14, 12 and 15 days
 - **THEN** Brightwater Design is recurring every two weeks, because for every week and every two weeks a gap outside the window fits when it and the gap next to it come to 2 rhythm lengths within 1 day
 
 #### Scenario: Weekly shopping
