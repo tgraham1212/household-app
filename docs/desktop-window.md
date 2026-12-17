@@ -285,6 +285,11 @@ what they are listening on, and where its window is.
   (`LATE_SECONDS`) and says whether the window came late, and when, or never came. The test
   fails either way; the extra watch is only to tell a slow start from one that never
   finishes.
+- The watch found the cause: on a fresh runner, the first start of the browser part
+  (WebView2) loads it from disk, and its window came after 30 seconds; every later start
+  came in time. The owner's PC has WebView2 loaded already, as Edge uses it. So on CI the
+  tests start the program once, untimed, before the timed tests (`_warm_up` in
+  `tests/test_window_e2e.py`), and the timed tests measure a start like the owner's.
 
 ### On GitHub
 

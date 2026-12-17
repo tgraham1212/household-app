@@ -37,7 +37,7 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module", autouse=True)
-def ready():
+def ready(tmp_path_factory):
     """Run only with a built program and no copy of the app open; keep the owner's window place."""
     problem = None
     if not tools.EXE.is_file():
@@ -50,7 +50,26 @@ def ready():
     if problem:
         pytest.skip(problem)
     with tools.owner_window_place_kept():
+        if os.environ.get("CI") == "true":
+            _warm_up(tmp_path_factory.mktemp("warm-up"))
         yield
+
+
+def _warm_up(data_dir):
+    """On CI only, start the program once, untimed, before the timed tests.
+
+    On a fresh GitHub runner the first start of the browser part (WebView2) loads it from
+    disk and took 30 seconds in December 2026; later starts took under 25. The owner's PC
+    has WebView2 loaded already, as Edge uses it. So the timed tests measure a start like
+    the owner's, and this one is not timed.
+    """
+    running = tools.start(tools.EXE, data_dir)
+    try:
+        with contextlib.suppress(AssertionError):
+            tools.wait_until(running.windows, tools.LATE_SECONDS, "the warm-up showed no window.")
+    finally:
+        running.end()
+        tools.STATE_FILE.unlink(missing_ok=True)
 
 
 @pytest.fixture
