@@ -112,7 +112,22 @@ profile (layout 8, `docs/profiles.md`).
 
 ## Where it shows on the screen
 
-To be written with the History screen (piece D).
+Settings › History has two panels.
+
+- **Import an OFX file** is one button that opens the file picker (`.ofx` and `.qfx`). Under it
+  is the message of the last import, one line per account: how many transactions were added
+  and their days, how many took their vendor's usual category and how many wait in To sort,
+  how many were skipped because they were imported before, and whether the file's balance
+  agrees with Plaid's. A line that needs a look (a balance that is off, a transaction with no
+  readable amount, an account in the file that matches none or several of the owner's) starts
+  with "!", and a good line starts with "ok", so colour is never the only sign. A file the
+  engine refuses shows the engine's own words. The message lives in the screen only and is
+  gone when the owner leaves it.
+- **History by account** has a row for each bank and card account: its name and last 4
+  digits, a bar on one month scale shared by every account (the `HistoryBar` chart, with
+  the days from Plaid and the days imported in two colours), and the day its history begins.
+  Each import has "Remove the import", which asks once, naming the account, the import's days
+  and its number of transactions, before removing it. The bars can also be read as a table.
 
 ## Keeping This Document Current
 
