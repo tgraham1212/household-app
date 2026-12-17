@@ -3,7 +3,11 @@
 // the top line, which profile is open, and below the rule the views of the
 // current section. A section with a single view lists no views there; the row
 // then holds only that section's own controls, such as the Overview's periods.
+// The header is the fixed part of the page: it stays at the top while the
+// content scrolls, and publishes its height as --header-height so that a
+// control reached by Tab scrolls into view below it (base.css).
 
+import { useEffect, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { AppIcon } from "./AppIcon";
@@ -64,6 +68,22 @@ export function AppHeader({
   const inSettings = settings !== undefined && currentSection === settings.id;
   const section = inSettings ? settings : sections.find((candidate) => candidate.id === currentSection);
   const views = section?.views ?? [];
+  const headerRef = useRef<HTMLElement>(null);
+
+  // The header wraps in a narrow window, so its height is measured, not fixed.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--header-height", `${header.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    measure();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--header-height");
+    };
+  }, []);
 
   const choose = (sectionId: string, viewId?: string) => (event: MouseEvent) => {
     if (!onNavigate) return;
@@ -72,7 +92,7 @@ export function AppHeader({
   };
 
   return (
-    <header className={styles.header}>
+    <header ref={headerRef} className={styles.header} data-fixed="true">
       <div className={styles.masthead}>
         <div className={styles.left}>
           <div className={styles.brand}>

@@ -28,7 +28,8 @@ The header has five tabs as plain words above a double rule, the current one und
 the current tab's views underneath (the frame mock-ups, round 3, 2026-12-13; the app icon in
 round 5 of the look). Its right side shows the refresh line, the open profile, "read-only", and
 the Settings and Lock buttons (requirement 7.10). Every tab and view is shown, built or not; a
-view not built yet opens on "Not built yet." (requirement 7.19). The app opens on the Overview.
+view not built yet opens on "Not built yet." (requirement 7.19). The app opens on the Overview. The header and the views row under it stay fixed at the top
+while the content scrolls beneath them, on every tab and in Settings.
 
 The mouse's back and forward buttons move between the screens shown, as in a browser: back
 returns to the tab and view shown before, forward goes again to the one left, and this works
