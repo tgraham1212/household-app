@@ -28,8 +28,12 @@ import {
   yearGrid,
 } from "../fixtures/sample";
 import { assumptions, assumptionDefaults, longTerm, monthly } from "../fixtures/projections";
+import { history, importResult } from "../fixtures/history";
 import {
   addCategory,
+  getHistory,
+  importStatement,
+  removeImport,
   addGroup,
   addProperty,
   changeProperty,
@@ -430,6 +434,22 @@ test("the projections requests go to the addresses of docs/local-api.md and give
     { method: "GET", path: "/api/settings/assumptions", body: undefined },
     { method: "PUT", path: "/api/settings/assumptions", body: { ...assumptionDefaults, inflation: "3" } },
     { method: "PUT", path: "/api/settings/assumptions", body: { defaults: true } },
+  ]);
+});
+
+test("the history requests go to the addresses of docs/local-api.md, and a file is sent as its bytes in base64", async () => {
+  answers.push({ status: 200, body: history }, { status: 200, body: importResult }, { status: 204 });
+  // "OFX" then 0xE9, an é in Windows-1252: the bytes go as they are, not as text.
+  const file = new Blob([new Uint8Array([0x4f, 0x46, 0x58, 0xe9])]);
+
+  expect(await getHistory()).toEqual(history);
+  expect(await importStatement(file)).toEqual(importResult);
+  expect(await removeImport(1)).toBeUndefined();
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/accounts/history", body: undefined },
+    { method: "POST", path: "/api/accounts/history/imports", body: { file: "T0ZY6Q==" } },
+    { method: "DELETE", path: "/api/accounts/history/imports/1", body: undefined },
   ]);
 });
 

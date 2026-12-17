@@ -111,6 +111,11 @@ usual month shows them, Essential then Discretionary, and a test checks it. A pr
 range is a `range-band` fill between low and high, with the low and high lines in
 `range-edge` and the expected line in the accent colour over the band.
 
+An account's history in Settings › History shows the days from Plaid in `history-plaid`
+(teal) and the days imported from a bank's file in `history-imported` (gold). They take the
+values of categories 2 and 5, which stay apart for colour-blind readers on both surfaces
+(the palette validator measured 14.0, against a target of 8), and a legend names both.
+
 ## How to add or change a token
 
 1. Edit `ui/src/tokens/tokens.ts`. For a colour, derive it from an existing hue where you can.

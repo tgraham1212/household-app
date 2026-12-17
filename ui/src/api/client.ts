@@ -833,6 +833,90 @@ export function removeProperty(propertyId: number): Promise<void> {
   return send<void>("DELETE", `properties/${propertyId}`);
 }
 
+// -- older history from a bank's file (docs/statement-import.md) -------------------
+
+/** One import of a bank's file into one account (requirement 10.24). Days are YYYY-MM-DD. */
+export interface HistoryImport {
+  id: number;
+  first_day: string;
+  last_day: string;
+  transactions: number;
+  imported_on: string;
+}
+
+/** One bank or card account in Settings › History (requirement 10.25). */
+export interface HistoryAccount {
+  id: number;
+  name: string;
+  institution: string;
+  mask: string;
+  kind: AccountKind;
+  /** The first and last day of the transactions Plaid gave; null when it gave none. */
+  plaid_from: string | null;
+  plaid_to: string | null;
+  imports: HistoryImport[];
+  /** The earliest day the account holds, from Plaid or an import. */
+  begins_on: string | null;
+}
+
+export interface History {
+  /** The month scale every bar shares, YYYY-MM: from the earliest month any account
+   * holds, and at least 24 months back, to this month. */
+  from_month: string;
+  to_month: string;
+  accounts: HistoryAccount[];
+}
+
+/** What one import did to one account (requirements 10.18 to 10.23). */
+export interface ImportedAccount {
+  account_id: number;
+  name: string;
+  mask: string;
+  added: number;
+  /** Imported before, so skipped. */
+  repeats: number;
+  /** With no amount that could be read, so skipped. */
+  unreadable: number;
+  /** How many took the vendor's usual category, and how many wait in To sort. */
+  usual_category: number;
+  to_sort: number;
+  first_day: string | null;
+  last_day: string | null;
+  balance: { state: "agrees" | "off" | "unknown"; off_minor: number | null; on: string | null };
+}
+
+export interface ImportResult {
+  accounts: ImportedAccount[];
+  /** Accounts in the file left out: none of the owner's matched, or several did. */
+  skipped: { mask: string; reason: "none" | "several"; matches: number }[];
+}
+
+export function getHistory(): Promise<History> {
+  return request<History>("accounts/history");
+}
+
+/** A file's bytes as base64 text, the form the engine takes them in. */
+function base64Of(bytes: ArrayBuffer): string {
+  const all = new Uint8Array(bytes);
+  let binary = "";
+  for (let at = 0; at < all.length; at += 0x8000) {
+    binary += String.fromCharCode(...all.subarray(at, at + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/** Import the bank's file the owner chose. Its bytes are sent as they are: an OFX 1 file is
+ * often Windows-1252, and only the engine reads the header that says so. */
+export async function importStatement(file: Blob): Promise<ImportResult> {
+  const text = base64Of(await file.arrayBuffer());
+  return send<ImportResult>("POST", "accounts/history/imports", { file: text }, SLOW_TIMEOUT_MS);
+}
+
+/** Remove an import: its transactions and any category given to them. */
+export function removeImport(importId: number): Promise<void> {
+  return send<void>("DELETE", `accounts/history/imports/${importId}`, undefined, SLOW_TIMEOUT_MS);
+}
+
 // -- connections --------------------------------------------------------------
 
 export interface Connection {
