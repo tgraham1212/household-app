@@ -26,10 +26,10 @@ done by Claude. A helper ticks only its own group's boxes.
 
 ## 3. Piece A: the OFX reader
 
-- [ ] 3.1 Write the tag reader of design Decision 3 in `imports/ofx.py` for OFX 1 and OFX 2, with the five entities, and the text encodings from the header with UTF-8 then Windows-1252; add `tests/test_statement_import.py::test_reads_both_forms` (10.18's first three scenarios, through `tests/ofx_samples.py`) and reader tests for a Windows-1252 description, an OFX 2 file with no closing tag on a value, and an address in the header that is never kept; verify `uv run pytest tests/test_statement_import.py tests/test_ofx_reader.py` passes and `uv run ruff check` raises no `S` finding
-- [ ] 3.2 Read amounts with `Decimal` into whole cents, dates from the first 8 digits, the description from NAME, PAYEE or MEMO, and the last 4 digits of ACCTID only; raise `NotOfx` and `InvestmentsOnly`; add the reader tests for a missing amount (left as None), `-45.10`, `2850.00`, a masked ACCTID, a file that is not OFX and one with investment accounts only (10.18's last two scenarios at the reader); verify they pass
-- [ ] 3.3 Write the section on the file in `docs/statement-import.md` (what is read, both forms, encodings, what is never kept); verify `uv run pytest tests/test_feature_docs.py` passes
-- [ ] 3.4 Run every check in the piece's copy and commit on branch `statement-import-a-reader`; verify all pass
+- [x] 3.1 Write the tag reader of design Decision 3 in `imports/ofx.py` for OFX 1 and OFX 2, with the five entities, and the text encodings from the header with UTF-8 then Windows-1252; add `tests/test_statement_import.py::test_reads_both_forms` (10.18's first three scenarios, through `tests/ofx_samples.py`) and reader tests for a Windows-1252 description, an OFX 2 file with no closing tag on a value, and an address in the header that is never kept; verify `uv run pytest tests/test_statement_import.py tests/test_ofx_reader.py` passes and `uv run ruff check` raises no `S` finding
+- [x] 3.2 Read amounts with `Decimal` into whole cents, dates from the first 8 digits, the description from NAME, PAYEE or MEMO, and the last 4 digits of ACCTID only; raise `NotOfx` and `InvestmentsOnly`; add the reader tests for a missing amount (left as None), `-45.10`, `2850.00`, a masked ACCTID, a file that is not OFX and one with investment accounts only (10.18's last two scenarios at the reader); verify they pass
+- [x] 3.3 Write the section on the file in `docs/statement-import.md` (what is read, both forms, encodings, what is never kept); verify `uv run pytest tests/test_feature_docs.py` passes
+- [x] 3.4 Run every check in the piece's copy and commit on branch `statement-import-a-reader`; verify all pass
 
 ## 4. Piece B: Calc 20 and carrying out an import
 
