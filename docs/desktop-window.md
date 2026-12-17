@@ -274,6 +274,27 @@ what they are listening on, and where its window is.
   otherwise. **Leave the keyboard and mouse alone while the window tests run**, about
   40 seconds for that test. Every value it types is invented. It finds fields and presses
   buttons through the same debugging port, and checks that each field took what was typed.
+- The window and its first page must appear within 10 seconds (requirement 5.11), and a run
+  on your PC checks exactly that. GitHub's Windows machines are about 2.5 times slower, and in
+  December 2026 they began taking just over 10 seconds, so there (`CI=true`) the tests allow
+  25 seconds (`OPEN_SECONDS` in `tests/window_tools.py`). The owner agreed this on
+  2026-12-17. In some runs no window came even in 25 seconds, so a test that waits in vain
+  now says what the program was doing: whether it had ended and with what exit code, the
+  windows it had shown or hidden, any message box's words, and the programs it had started,
+  with how many of each. On CI it then goes on watching for up to 120 seconds
+  (`LATE_SECONDS`) and says whether the window came late, and when, or never came. The test
+  fails either way; the extra watch is only to tell a slow start from one that never
+  finishes.
+- The watch found the cause: on a fresh runner, the first start of the browser part
+  (WebView2) loads it from disk, and its window came after 30 seconds; every later start
+  came in time. The owner's PC has WebView2 loaded already, as Edge uses it. So on CI the
+  tests start the program once, untimed, before the timed tests (`_warm_up` in
+  `tests/test_window_e2e.py`), and the timed tests measure a start like the owner's.
+- With the start that quick, one test read the page's title before the page had set it, and
+  the browser part reports the address as the title until then. A page counts as shown only
+  once it has set its own title. A page that never loads now also reports how fast the
+  engine answers the same address when asked directly, to tell a slow engine from a stuck
+  browser part.
 
 ### On GitHub
 
