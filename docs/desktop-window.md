@@ -290,6 +290,11 @@ what they are listening on, and where its window is.
   came in time. The owner's PC has WebView2 loaded already, as Edge uses it. So on CI the
   tests start the program once, untimed, before the timed tests (`_warm_up` in
   `tests/test_window_e2e.py`), and the timed tests measure a start like the owner's.
+- With the start that quick, one test read the page's title before the page had set it, and
+  the browser part reports the address as the title until then. A page counts as shown only
+  once it has set its own title. A page that never loads now also reports how fast the
+  engine answers the same address when asked directly, to tell a slow engine from a stuck
+  browser part.
 
 ### On GitHub
 

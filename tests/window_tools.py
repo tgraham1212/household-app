@@ -104,6 +104,23 @@ def wait_until(check, seconds: float, what: str):
         time.sleep(0.1)
 
 
+def engine_answer(address: str) -> str:
+    """How the engine answers a request of its own to `address`, and how fast. Only for the
+    message of a failed test: it tells a slow engine from a browser part that is stuck."""
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    began = time.monotonic()
+    try:
+        with direct.open(address, timeout=10) as answer:
+            status = answer.status
+    except urllib.error.HTTPError as refused:
+        status = refused.code
+    except OSError as error:
+        took = time.monotonic() - began
+        return f"[asked directly, the engine gave no answer in {took:.1f} s: {error}]"
+    took = time.monotonic() - began
+    return f"[asked directly, the engine answered {status} in {took:.2f} s]"
+
+
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind((THIS_PC, 0))
@@ -842,16 +859,26 @@ class Running:
         return Page(pages[0]["webSocketDebuggerUrl"])
 
     def shows(self, address: str, seconds: float = OPEN_SECONDS) -> list[dict]:
-        """Wait until the window has loaded `address`, and nothing else; return its pages."""
+        """Wait until the window has loaded `address`, and nothing else, and the page has set
+        its own title; return its pages.
+
+        Until a page sets its title, the browser part reports the address as its title. A
+        fast start on CI once checked the title in that moment.
+        """
 
         def loaded():
             pages = self.pages()
-            return pages if [page["url"] for page in pages] == [address] else None
+            if [page["url"] for page in pages] != [address]:
+                return None
+            titled = all(page["title"] and page["title"] not in address for page in pages)
+            return pages if titled else None
 
         try:
             return wait_until(loaded, seconds, f"the window has not loaded {address}")
         except AssertionError as failed:
-            raise AssertionError(f"{failed} {self.debugging_port_report()}") from None
+            raise AssertionError(
+                f"{failed} {engine_answer(address)} {self.debugging_port_report()}"
+            ) from None
 
     def debugging_port_report(self) -> str:
         """Why `pages` may be empty: what the debugging port answers, and how the browser
