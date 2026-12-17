@@ -49,6 +49,10 @@ STATE_FILE = Path(os.environ.get("APPDATA", "")) / "HouseholdApp" / ".window-sta
 # 10 seconds, and that is what a run on a PC checks. GitHub's Windows runners (CI=true) are
 # about 2.5 times slower and took just over 10 seconds in December 2026, so they allow 25.
 OPEN_SECONDS = 25.0 if os.environ.get("CI") == "true" else 10.0
+# Some CI runs showed no window even after 25 seconds. To tell a slow start from one that
+# never finishes, a failed wait on CI goes on watching up to this many seconds, and says
+# which it was. The test fails either way.
+LATE_SECONDS = 120.0 if os.environ.get("CI") == "true" else 0.0
 
 _WM_CLOSE = 0x0010
 _WM_GETTEXT = 0x000D
@@ -763,10 +767,11 @@ class Running:
 
     def window(self, seconds: float = OPEN_SECONDS) -> int:
         """The one app window, once it is open."""
+        began = time.monotonic()
         try:
             found = wait_until(self.windows, seconds, "the window program has opened no window.")
         except AssertionError as error:
-            raise AssertionError(f"{error} {self.state()}") from None
+            raise AssertionError(f"{error} {self.state()} {self.late(began)}") from None
         assert len(found) == 1, f"expected 1 app window, found {len(found)}"
         return found[0]
 
@@ -778,11 +783,27 @@ class Running:
         shown = [class_of(window) for window in visible_windows([self.pid])]
         hidden = [class_of(window) for window in hidden_windows(self.pid)]
         boxes = [message_text(box) for box in self.messages()]
-        programs = sorted(set(self.started().values()))
+        names = list(self.started().values())
+        programs = [f"{name} x{names.count(name)}" for name in sorted(set(names))]
         return (
             f"It is still running. Shown windows: {shown or 'none'}. Hidden windows: "
             f"{hidden or 'none'}. Message boxes: {boxes or 'none'}. Programs it started: "
             f"{programs or 'none'}."
+        )
+
+    def late(self, began: float) -> str:
+        """After a failed wait on CI: whether the window came later, and when (LATE_SECONDS)."""
+        if not LATE_SECONDS:
+            return ""
+        while time.monotonic() - began < LATE_SECONDS:
+            if self.windows():
+                took = time.monotonic() - began
+                return f"Watched on: it showed its window {took:.0f} seconds after it was asked."
+            if self.process.poll() is not None:
+                return f"Watched on: it ended, with exit code {self.process.poll()}."
+            time.sleep(0.5)
+        return (
+            f"Watched on: still no window after {LATE_SECONDS:.0f} seconds. {self.state()}"
         )
 
     def messages(self) -> list[int]:

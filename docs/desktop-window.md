@@ -280,7 +280,11 @@ what they are listening on, and where its window is.
   25 seconds (`OPEN_SECONDS` in `tests/window_tools.py`). The owner agreed this on
   2026-12-17. In some runs no window came even in 25 seconds, so a test that waits in vain
   now says what the program was doing: whether it had ended and with what exit code, the
-  windows it had shown or hidden, any message box's words, and the programs it had started.
+  windows it had shown or hidden, any message box's words, and the programs it had started,
+  with how many of each. On CI it then goes on watching for up to 120 seconds
+  (`LATE_SECONDS`) and says whether the window came late, and when, or never came. The test
+  fails either way; the extra watch is only to tell a slow start from one that never
+  finishes.
 
 ### On GitHub
 
