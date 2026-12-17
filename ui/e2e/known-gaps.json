@@ -1,0 +1,4 @@
+{
+  "about": "Views allowed, for now, to leave more than 20% of the screen empty (requirement 7.22). Each names the issue that will fix it. The check fails when a listed view passes: then take it off. See docs/style-guide.md, Filling the window.",
+  "gaps": []
+}

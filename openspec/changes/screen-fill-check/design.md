@@ -125,7 +125,8 @@ A new component, `ui/src/charts/ChartBox.tsx`, replaces the screens' direct use 
 - It hands its child the width and height to draw at.
 - It takes:
   - `height`: the chart's smallest height, today's figure;
-  - `grow`: true for a screen's main chart.
+  - `grow`: true for a screen's main chart;
+  - `fallbackWidth`: the width to draw at where nothing is measured.
 - Without `grow`, the box is `height` tall and only the width follows the space.
 - With `grow`:
   - The box takes the height its column gives it, and never less than `height`.
@@ -190,8 +191,8 @@ What goes on the list:
 
 ### 7. CI
 
-The Checks job runs `npm --prefix ui run test:fill` after "Build the screen" and before
-the engine tests. The job already has uv, the engine's packages and the built screen, and
+The Checks job runs the check (`npx playwright test` in `ui/`) after "Build the screen",
+which has already built it, and before the engine tests. The job already has uv, the engine's packages and the built screen, and
 its Windows machine has Edge.
 
 ## Risks / Trade-offs

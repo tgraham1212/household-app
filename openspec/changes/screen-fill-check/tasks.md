@@ -6,27 +6,27 @@ tests come first and are seen failing before the code changes.
 
 ## 1. Branch and plan
 
-- [ ] 1.1 Commit this change's planning files on `screen-fill-check`, started from an up-to-date `main`. Verify:
+- [x] 1.1 Commit this change's planning files on `screen-fill-check`, started from an up-to-date `main`. Verify:
   - `openspec validate screen-fill-check --strict` passes and `git status` is clean;
   - #21, #19 and #20 are In progress on the board, each with a status comment pointing at the plan.
 
 ## 2. The check (design Decisions 1, 2, 3, 6 and 7)
 
-- [ ] 2.1 Write `ui/e2e/fill-math.ts` (the largest empty rectangle on a grid of used squares, and a chart's share of its box's width) and its Vitest tests in `ui/e2e/fill-math.test.ts`, with small grids whose answers are worked by hand: an empty grid, a full grid, an L shape, and one used square in the middle. Verify `npm --prefix ui test -- e2e/fill-math` passes, and that the rest of `ui/e2e/` stays out of Vitest (`ui/vite.config.ts`).
-- [ ] 2.2 Add `@playwright/test` to `ui/` as a development package, without downloading a browser. Write:
+- [x] 2.1 Write `ui/e2e/fill-math.ts` (the largest empty rectangle on a grid of used squares, and a chart's share of its box's width) and its Vitest tests in `ui/e2e/fill-math.test.ts`, with small grids whose answers are worked by hand: an empty grid, a full grid, an L shape, and one used square in the middle. Verify `npm --prefix ui test -- e2e/fill-math` passes, and that the rest of `ui/e2e/` stays out of Vitest (`ui/vite.config.ts`).
+- [x] 2.2 Add `@playwright/test` to `ui/` as a development package, without downloading a browser. Write:
   - `ui/playwright.config.ts`: the `msedge` channel; a project for 1280 × 800 and one for 2560 × 1440; the engine started on a fresh demo in a temporary folder with a random start key; one retry on GitHub;
   - the sign-in setup;
   - `ui/e2e/measure.ts`, which measures a page and uses `fill-math.ts`;
   - the `test:fill` script, which builds the screen and then runs the check.
 
   Verify `npm --prefix ui run test:fill` starts the engine on the demo, signs in, measures the Overview at both sizes, and leaves no engine or Edge running afterwards. Verify the owner's data folder is untouched: its files' times are unchanged.
-- [ ] 2.3 Write `ui/e2e/screen-fill.spec.ts` with the three tests named by requirements 7.20, 7.21 and 7.22:
+- [x] 2.3 Write `ui/e2e/screen-fill.spec.ts` with the three tests named by requirements 7.20, 7.21 and 7.22:
   - "every chart fills the width of its space";
   - "the main chart grows with the window";
   - "no screen leaves a large area empty".
 
   They visit every view of the five tabs from `ui/src/menu.ts`, in every option of its period choice and its Table and Charts switch. Also write `ui/e2e/known-gaps.json`, which refuses an entry without an issue and fails on an entry that now passes. Verify all three fail on today's screens, and name the Overview's two charts and the screens of the proposal's figures: record the failing run.
-- [ ] 2.4 Add the check to the Checks job in `.github/workflows/ci.yml`, after "Build the screen". Add to `docs/style-guide.md`:
+- [x] 2.4 Add the check to the Checks job in `.github/workflows/ci.yml`, after "Build the screen". Add to `docs/style-guide.md`:
   - "Filling the window": the two window sizes, the 90% and 20% limits, the known-gaps list, and how to read and fix a failure;
   - replace the "Fixed size" rule with the chart box and the smallest heights.
 
@@ -34,7 +34,7 @@ tests come first and are seen failing before the code changes.
 
 ## 3. Every chart fills its width (design Decision 4; #19, #20)
 
-- [ ] 3.1 Write `ui/src/charts/ChartBox.tsx` (the `data-chart-box` box, `height` and `grow`), with its Vitest tests and its style-guide entry (`ChartBox.stories.tsx`) for requirement 7.14. Test that it hands its child the fallback size where nothing is measured, and never a height below `height`. Verify `npm --prefix ui test` passes, including `ui/src/stories.test.tsx`, and that `uv run pytest tests/test_visual_style.py` passes.
+- [x] 3.1 Write `ui/src/charts/ChartBox.tsx` (the `data-chart-box` box, `height` and `grow`), with its Vitest tests and its style-guide entry (`ChartBox.stories.tsx`) for requirement 7.14. Test that it hands its child the fallback size where nothing is measured, and never a height below `height`. Verify `npm --prefix ui test` passes, including `ui/src/stories.test.tsx`, and that `uv run pytest tests/test_visual_style.py` passes.
 - [ ] 3.2 Move every chart into a chart box:
   - first the fixed-width charts: Overview (Net worth, Spending by month), Year grid, By category, Income and Calendar;
   - then the screens that call `useSize` directly.

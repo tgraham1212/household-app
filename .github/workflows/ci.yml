@@ -48,6 +48,10 @@ jobs:
       - name: Build the screen
         run: npm --prefix ui run build
 
+      - name: Screen-fill check (requirements 7.20 to 7.22, on the demo in Edge)
+        working-directory: ui
+        run: npx playwright test
+
       - name: Build the style guide
         run: npm --prefix ui run build-storybook
 

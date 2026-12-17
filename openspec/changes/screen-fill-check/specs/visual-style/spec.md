@@ -16,7 +16,7 @@ Every chart on the screens of the five tabs SHALL be at least 90% as wide as the
 - **THEN** the automated check fails and names the screen, the window size and the chart
 
 ### Requirement: 7.21 A screen's main chart grows with the window
-On each screen of the five tabs that has a chart, the main chart SHALL take the height left in the window once the screen's other content is drawn, and SHALL never be drawn shorter than its smallest height in the style guide.
+On each screen of the five tabs that has a chart, the main chart SHALL take the height left in the window once the screen's other content is drawn, never shorter than its smallest height in the style guide.
 
 **Rationale:** In a tall window a chart of fixed height leaves the bottom of the screen empty; the owner chose taller charts over empty space (owner, 2026-12-17).
 **Traces to:** 7

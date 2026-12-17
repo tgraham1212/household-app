@@ -1,0 +1,17 @@
+/* The space a chart is drawn in (ChartBox.tsx). */
+.box {
+  min-width: 0;
+  width: 100%;
+}
+
+/* A growing box takes the height its column gives it. */
+.grow {
+  flex: 1 1 auto;
+  position: relative;
+}
+
+/* The growing chart sits over its box, so the box's height comes from the layout. */
+.over {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
