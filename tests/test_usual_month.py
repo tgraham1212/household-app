@@ -63,6 +63,25 @@ def test_usual_income_and_scheduled():
     assert (total, essential) == (9900 + 7000, 9900)  # the yearly bill adds 99.00, Essential
 
 
+def test_paycheck_with_bonus_and_holiday_counts():
+    # A new job's first 4 paydays, 14, 12 and 15 days apart, with a 1,400.00 bonus paid the
+    # same day as the third (Calc 6, requirement 11.10): the paycheck counts at 2,400.00 x 26
+    # / 12, and the bonus not at all.
+    paydays = [date(2026, 11, 4), date(2026, 11, 18), date(2026, 11, 30), date(2026, 12, 15)]
+    deposits = [
+        recurring.Visit(n + 1, "Brightwater Design", on, amount * D)
+        for n, (on, amount) in enumerate(
+            [(day, 2400) for day in paydays] + [(paydays[2], 1400)]
+        )
+    ]
+    found = recurring.find(deposits, {}, date(2026, 12, 17))
+    (item,) = found.recurring
+    pay = Bill(item.vendor, item.rhythm, item.amount_minor, item.last_on, item.next_on)
+    assert (pay.rhythm, pay.amount_minor) == (recurring.BIWEEKLY, 2400 * D)
+    income, _ = um.monthly_total([pay])
+    assert income == 520000  # 2,400.00 x 26 / 12 = 5,200.00
+
+
 # -- 14.3 ---------------------------------------------------------------------------------
 
 

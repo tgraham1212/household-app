@@ -98,6 +98,71 @@ def test_steady_vendor_is_recurring():
     )
 
 
+def _paid(vendor: str, days: list[date], amounts: list[int] | int) -> list[Visit]:
+    """Money in, one id per deposit (two deposits may share a day)."""
+    if isinstance(amounts, int):
+        amounts = [amounts] * len(days)
+    return [
+        Visit(id=n + 1, vendor=vendor, on=on, amount_minor=amount)
+        for n, (on, amount) in enumerate(zip(days, amounts, strict=True))
+    ]
+
+
+def _after_gaps(first: date, gaps: list[int]) -> list[date]:
+    days = [first]
+    for gap in gaps:
+        days.append(days[-1] + timedelta(days=gap))
+    return days
+
+
+def test_paycheck_events_keep_it_recurring():
+    # A bonus paid on payday: the rhythm is found from the days, the amount from every
+    # deposit, so the usual amount is still the paycheck.
+    paydays = _every(14, 8, TODAY)
+    bonus = _paid("Brightwater Design", paydays + [paydays[5]], [240000] * 8 + [140000])
+    item = _only(recurring.find(bonus, {}, TODAY), "Brightwater Design")
+    assert (item.direction, item.rhythm, item.amount_minor, item.approximate) == (
+        "in", "every_two_weeks", 240000, False,
+    )  # fmt: skip
+    assert (item.low_minor, item.high_minor, len(item.transaction_ids)) == (140000, 240000, 9)
+    assert item.next_on == TODAY + timedelta(days=14)
+
+    # A partial first week.
+    weeks = _paid("Harbor Logistics", _every(7, 10, TODAY), [83000] + [100000] * 9)
+    item = _only(recurring.find(weeks, {}, TODAY), "Harbor Logistics")
+    assert (item.rhythm, item.amount_minor, item.approximate) == ("weekly", 100000, False)
+
+    # Unchanged: seen twice is not recurring.
+    twice = _paid("Brightwater Design", _every(14, 2, TODAY), 240000)
+    found = recurring.find(twice, {}, TODAY)
+    assert found.recurring == [] and found.to_sort == []
+    # Unchanged: 3 deposits on only 2 days are not 3 visits.
+    two_days = _paid("Brightwater Design", [TODAY - timedelta(days=14), TODAY, TODAY], 240000)
+    found = recurring.find(two_days, {}, TODAY)
+    assert found.recurring == [] and found.to_sort == []
+    # Unchanged: with 4 visits every amount must fit; one odd amount waits in To sort.
+    odd = _paid("Harbor Logistics", _every(7, 4, TODAY), [100000, 100000, 100000, 130000])
+    found = recurring.find(odd, {}, TODAY)
+    assert found.recurring == [] and [item.vendor for item in found.to_sort] == [
+        "Harbor Logistics"
+    ]
+
+    # Unchanged: the 1st and 15th over 3 months stay twice a month. Their 16 and 17 day
+    # gaps next to a 14 come to 30 and 31, not 27 to 29.
+    first_and_fifteenth = [date(2026, m, d) for m in (9, 10, 11) for d in (1, 15)]
+    assert recurring.find_rhythm(first_and_fifteenth) == ("twice_monthly", (1, 15))
+    # Unchanged: a weekly vendor that misses a week (7, 7, 14, 7) fits no rhythm; 14 and 7
+    # come to 21, not 13 to 15.
+    assert recurring.find_rhythm(_after_gaps(date(2026, 11, 1), [7, 7, 14, 7]))[0] is None
+
+    # A payday moved by a holiday: a new job's first 4 paydays, 14, 12 and 15 days apart.
+    # 12 is outside 13 to 15, but 12 and 15 come to 27, within a day of 2 times 14.
+    moved = _paid("Brightwater Design", _after_gaps(TODAY - timedelta(days=41), [14, 12, 15]),
+                  240000)  # fmt: skip
+    item = _only(recurring.find(moved, {}, TODAY), "Brightwater Design")
+    assert item is not None and item.rhythm == "every_two_weeks"
+
+
 def test_varying_bill_is_recurring():
     # The power bill.
     amounts = [11000, 12000, 13000, 15000, 15500, 16000, 16000, 16500, 17000, 18000, 18500, 19000]
@@ -106,8 +171,15 @@ def test_varying_bill_is_recurring():
     assert (item.rhythm, item.amount_minor, item.approximate) == ("monthly", 16000, True)
     assert (item.low_minor, item.high_minor) == (11000, 19000)
 
-    # More than 35% away from the median is too much, even monthly.
-    amounts[0] = 10000
+    # One unusual bill in 12 is allowed: 11 within 35% of the median of 62.00.
+    water = [5000, 5200, 5500, 5800, 6000, 6100, 6300, 6600, 6900, 24000, 7200, 7500]
+    found = recurring.find(_visits("Riverbend Water & Sewer", _monthly(10, 12), water), {}, TODAY)
+    item = _only(found, "Riverbend Water & Sewer")
+    assert (item.rhythm, item.amount_minor, item.approximate) == ("monthly", 6200, True)
+    assert (item.low_minor, item.high_minor) == (5000, 24000)
+
+    # More than 1 amount in 5 over 35% away from the median is too much, even monthly.
+    amounts[0:3] = [10000, 10000, 10000]
     found = recurring.find(_visits("City Power & Light", _monthly(12, 12), amounts), {}, TODAY)
     assert found.recurring == []
     assert [item.vendor for item in found.to_sort] == ["City Power & Light"]

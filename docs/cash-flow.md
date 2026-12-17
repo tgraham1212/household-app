@@ -86,10 +86,13 @@ money went out and as income when it came in.
 The app looks for money that comes in or goes out on a rhythm: every week, every two weeks,
 twice a month, every month, every three months or every year. It looks at money in and money
 out of each vendor apart. A vendor needs at least 3 visits (2 for yearly), with at least 4
-gaps in 5 fitting the rhythm.
+gaps in 5 fitting the rhythm. Two on the same day, such as a bonus on payday, are one visit.
+For every week and every two weeks, a payday moved by a holiday still fits when the next one
+makes up for it: 12 days then 15 counts as two gaps of two weeks.
 
-- Every amount within 10% of the usual amount: recurring.
-- Monthly or slower, every amount within 35%: recurring, with the amount shown as "about".
+- At least 4 amounts in 5 within 10% of the usual amount: recurring.
+- Monthly or slower, at least 4 amounts in 5 within 35%: recurring, with the amount shown as
+  "about".
 - On a rhythm but with amounts that vary more: listed under To sort, until you mark the
   vendor Recurring or One-time. Your mark decides for that vendor from then on.
 
