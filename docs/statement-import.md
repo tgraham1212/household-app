@@ -20,7 +20,38 @@ contacts nothing outside the PC, and the file itself is not kept (`docs/privacy.
 
 ## The file
 
-To be written with the reader (piece A).
+The owner downloads an account's history from the bank's website as OFX (or QFX, which is
+the same thing). Banks give it in one of two forms, and the app reads both with one small
+reader (`imports/ofx.py`):
+
+- **OFX 1**: a few `KEY:VALUE` lines, then tags where a value has no closing tag.
+- **OFX 2**: XML, where every value is closed.
+
+**What is read.** For each bank account (checking, savings, money market, credit line) and
+each credit card account in the file: the last 4 digits of its number, its currency, each
+transaction (the bank's id for it, the day it posted, the day of purchase when given, the
+amount and a description) and the closing balance with its day. The description is the
+transaction's name, else its payee's name, else its memo. An amount is read into whole
+cents with exact decimal arithmetic, never a fractional number; the sign is kept as the
+bank wrote it. An amount missing or not a clean number is left empty rather than guessed.
+A day is read from the first 8 digits of the bank's date. A transaction with no id or no
+day is left out. A file may have accounts of several kinds: the reader keeps the bank and
+card accounts, and counts any investment accounts without reading them.
+
+**Text encoding.** The file's header says which one it uses. A header naming UTF-8 is read
+as UTF-8 and one naming Windows-1252 as Windows-1252; with neither, the reader tries UTF-8
+and falls back to Windows-1252, so accents in a description come out right.
+
+**What is never kept.** Only the last 4 digits of the account number are kept; the rest
+is dropped as the file is read. Nothing in the header is kept, and an address in the file
+is never followed. The reader is not an XML parser: it expands only the five standard
+entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`), never a DTD or a file reference,
+and it contacts nothing. It is given the file's bytes, never a path.
+
+**Files it refuses.** A file that is not OFX, or holds no statement, is refused with "This
+is not an OFX file. Download it as OFX or QFX (Quicken) from the bank's website." A file
+holding only investment accounts is refused with "This file holds only investment
+accounts. Only bank and card accounts are read."
 
 ## Which days are added
 
