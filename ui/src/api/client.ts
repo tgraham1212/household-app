@@ -202,8 +202,8 @@ export interface Transaction {
   bank_label: string | null;
   /** The owner's category, or null while it is "To sort" (Calc 5). */
   category: CategoryRef | null;
-  /** Where the category came from: the owner, a vendor rule, the bank's label, or none. */
-  category_from: "you" | "rule" | "bank" | "none";
+  /** Where the category came from: the owner, a vendor rule, the bank's label, the vendor's usual category (a bank file's rows), or none. */
+  category_from: "you" | "rule" | "bank" | "usual" | "none";
   /** How often it repeats, when it belongs to a recurring item. */
   repeats: Rhythm | null;
   pending: boolean;

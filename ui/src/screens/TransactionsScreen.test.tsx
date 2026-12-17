@@ -216,3 +216,47 @@ test("changes a category beside the list", async () => {
   await waitFor(() => expect(category.value).toBe(`category:${categoryRef("Personal supplies").id}`));
   expect((screen.getByRole("checkbox", { name: "Every time for Corner Market" }) as HTMLInputElement).checked).toBe(false);
 });
+
+test("names where a category came from, including the vendor's usual (requirement 11.1)", () => {
+  const sources: [Transaction["category_from"], string][] = [
+    ["you", "You"],
+    ["rule", "Your rule for this vendor"],
+    ["bank", "The bank's label"],
+    ["usual", "Vendor's usual"],
+  ];
+  for (const [from, words] of sources) {
+    cleanup();
+    render(
+      <TransactionsScreen
+        accounts={accounts}
+        page={page([row(7, "Maple Street Market", "Groceries", { category_from: from })])}
+        onChoose={() => {}}
+        onPage={() => {}}
+        groups={startingGroups}
+        chosenId={7}
+        onChooseRow={() => {}}
+        onReach={async () => 0}
+        onSave={() => {}}
+      />,
+    );
+    const details = screen.getByRole("heading", { name: "Maple Street Market" }).closest("section")!;
+    expect(within(details).getByText("Category from").nextElementSibling?.textContent).toBe(words);
+  }
+
+  // Still to sort: nothing to say about where it came from.
+  cleanup();
+  render(
+    <TransactionsScreen
+      accounts={accounts}
+      page={page([row(8, "Fresh Vendor", null)])}
+      onChoose={() => {}}
+      onPage={() => {}}
+      groups={startingGroups}
+      chosenId={8}
+      onChooseRow={() => {}}
+      onReach={async () => 0}
+      onSave={() => {}}
+    />,
+  );
+  expect(screen.queryByText("Category from")).toBeNull();
+});

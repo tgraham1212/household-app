@@ -27,6 +27,14 @@ export interface TransactionPanelProps {
   onCancel?: () => void;
 }
 
+/** Where a category came from, in words. A transaction still to sort has no source. */
+const CATEGORY_FROM_WORDS: Record<Exclude<Transaction["category_from"], "none">, string> = {
+  you: "You",
+  rule: "Your rule for this vendor",
+  bank: "The bank's label",
+  usual: "Vendor's usual",
+};
+
 /** How many other transactions an "every time" rule would change, in words. */
 function others(count: number): string {
   if (count === 0) return "No other transactions change";
@@ -101,6 +109,12 @@ export function TransactionPanel({ transaction, groups, account, onReach, onSave
       <dl className={styles.details}>
         <dt>Account</dt>
         <dd>{account ?? <NotGiven />}</dd>
+        {transaction.category_from !== "none" && (
+          <>
+            <dt>Category from</dt>
+            <dd>{CATEGORY_FROM_WORDS[transaction.category_from]}</dd>
+          </>
+        )}
         <dt>Bank said</dt>
         <dd>{transaction.bank_label ? bankLabelWords(transaction.bank_label) : <NotGiven />}</dd>
         <dt>Description</dt>
