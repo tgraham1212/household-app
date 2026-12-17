@@ -10,6 +10,8 @@
 html {
   color-scheme: dark;
   background: var(--color-surface);
+  /* Keyboard focus scrolls into view below the fixed header (AppHeader). */
+  scroll-padding-top: var(--header-height, 0px);
 }
 
 body {

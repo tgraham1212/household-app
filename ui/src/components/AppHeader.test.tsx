@@ -162,3 +162,31 @@ test("shows what it is given before the profile, such as the refresh line", () =
 
   expect(screen.getByText("Refreshed 13 Dec, 7:42 am")).toBeTruthy();
 });
+
+test("is marked as the fixed part of the page", () => {
+  const { container } = render(<AppHeader profile="demo" />);
+
+  expect(container.querySelector("header")?.getAttribute("data-fixed")).toBe("true");
+});
+
+test("publishes its height so focus scrolls clear of it", () => {
+  let measure: () => void = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        measure = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const { container } = render(<AppHeader profile="demo" />);
+  const header = container.querySelector("header") as HTMLElement;
+  header.getBoundingClientRect = () => ({ height: 96 }) as DOMRect;
+
+  measure();
+
+  expect(document.documentElement.style.getPropertyValue("--header-height")).toBe("96px");
+  vi.unstubAllGlobals();
+});
