@@ -94,6 +94,12 @@ dates it. So Tiingo fills only the days no one priced.
   and share transfers, never from a dividend or interest entry, whose "price" is the
   payment per share. Each is turned into a price per unit held: brokers quote a bond per
   100 of its face value, which the broker's own value shows (Calc 10).
+- **An opened holding's price chart is in today's shares.** A price before a stock split
+  is divided by the split's factor, and so is the price of a buy before it, so the line
+  has no step on the split day. The factor is Tiingo's; for a security Tiingo does not
+  price, it is the quantity after over the quantity before in Plaid's split entry, and if
+  that cannot be worked out the prices stay as they are. Values, gains, lots and
+  Performance use the raw prices and quantities (Calc 10).
 - **A holding far from your broker's value.** On each refresh day, a holding whose value
   at the app's price is more than 10% from your broker's value for it is named under the
   Performance chart (Calc 11).

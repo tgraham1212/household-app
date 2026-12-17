@@ -22,6 +22,8 @@ from household.money import minor_digits
 
 # A bond quoted per 100 of its face value, when no refresh says otherwise (12.45).
 BOND_UNIT = Decimal("0.01")
+# A price in today's shares is kept to this many places (Calc 10).
+ADJUSTED_PLACES = Decimal("0.000001")
 
 
 @dataclass
@@ -151,6 +153,28 @@ def load(connection) -> PriceBook:
         for security, days in broker.items()
     }
     return book
+
+
+def split_adjusted(
+    days: list[tuple[str, Decimal]], splits: dict[str, Decimal]
+) -> list[tuple[str, Decimal]]:
+    """Each (day, price) in today's shares: the price divided by the product of the factors
+    of the splits dated after that day. A split's own day is already after it."""
+    return [(day, split_adjust(price, day, splits)) for day, price in days]
+
+
+def split_adjust(price: Decimal, day: str, splits: dict[str, Decimal]) -> Decimal:
+    """One price in today's shares, to at most six decimal places."""
+    ratio = Decimal(1)
+    for on, factor in splits.items():
+        if on > day:
+            ratio *= factor
+    if ratio == 1:
+        return price
+    adjusted = price / ratio
+    if adjusted != adjusted.quantize(ADJUSTED_PLACES):
+        adjusted = adjusted.quantize(ADJUSTED_PLACES, ROUND_HALF_EVEN)
+    return adjusted
 
 
 def unit_of(quantity: Decimal, price: Decimal, value_minor: int, currency: str) -> Decimal | None:
