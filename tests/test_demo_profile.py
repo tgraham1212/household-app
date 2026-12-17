@@ -28,6 +28,7 @@ TABLES = (
     "home_estimates",
     "home_index",
     "zip_metros",
+    "imports",
 )
 
 
@@ -80,7 +81,9 @@ def test_demo_has_accounts_and_history(store):
     assert max(dates) <= demo.LAST_DAY.isoformat()
     assert all(isinstance(row[4], int) for row in transactions)
     assert {row[5] for row in transactions} == {"USD"}
-    assert all(row[10] for row in transactions), "every transaction has a category"
+    # Every transaction from Plaid has a bank label; the import's rows have none (a file
+    # gives none), so they take their vendor's usual category instead.
+    assert all(row[10] for row in transactions if row[-1] is None), "every label is there"
 
     # At least 12 months of balance records, for every account.
     balances = held["balances"]
@@ -114,6 +117,40 @@ def test_demo_has_accounts_and_history(store):
     assert reported == [("investment", "ira"), ("investment", "brokerage")]
     assert len(held["card_details"]) == 2 and len(held["loan_details"]) == 1
     assert len({row[4] for row in held["card_details"]}) == 2, "two cards, two due dates"
+
+
+def test_demo_has_an_import(store):
+    """Statement import design Decision 9: Everyday Checking has 6 months from a file before
+    its own, each row taking its vendor's usual category; the other accounts have none."""
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    with profile.read() as connection:
+        choices = records.read_choices(connection)
+        (made,) = connection.execute("SELECT * FROM imports").fetchall()
+        rows = connection.execute("SELECT * FROM transactions WHERE import_id = 1").fetchall()
+        plaid_from = connection.execute(
+            "SELECT MIN(posted_on) FROM transactions WHERE account_id = ? AND import_id IS NULL",
+            (demo.CHECKING,)).fetchone()[0]
+    profile.close()
+    assert made["account_id"] == demo.CHECKING and made["transactions"] == len(rows) > 0
+    assert {row["account_id"] for row in rows} == {demo.CHECKING}
+    assert made["last_day"] < plaid_from
+    assert len(_months([made["first_day"], made["last_day"]])) == 2
+    assert len(_months(row["posted_on"] for row in rows)) == demo.IMPORT_MONTHS
+    assert all(row["source_id"].startswith("ofx:demo-") for row in rows)
+    sorted_ = [categories.sort(row, choices) for row in rows]
+    assert {found.source for found in sorted_} == {categories.USUAL}
+
+    # Worked back from its first recorded balance, checking stays above zero all the way.
+    made_rows = demo.generate()
+    (anchor_on, anchor) = min((b[1], b[2]) for b in made_rows["balances"] if b[0] == demo.CHECKING)
+    moves = sorted([(t[2], t[4]) for t in made_rows["transactions"]
+                    if t[1] == demo.CHECKING and t[2] <= anchor_on]
+                   + [(t[1], t[3]) for t in made_rows["imported"]])
+    balance = anchor
+    for _, amount in reversed(moves):
+        balance -= amount
+        assert balance > 0
 
 
 def test_demo_card_is_paid_in_full(store):

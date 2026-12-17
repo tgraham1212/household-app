@@ -30,6 +30,8 @@
   --color-kind-one-time-light: oklch(0.75 0.075 69.9);
   --color-range-band: oklch(0.24 0.03 92);
   --color-range-edge: oklch(0.6 0.045 92);
+  --color-history-plaid: oklch(0.681 0.105 190);
+  --color-history-imported: oklch(0.62 0.105 95);
   --shade-min: 10%;
   --shade-max: 40%;
   --font-heading: "Zilla Slab", Georgia, serif;

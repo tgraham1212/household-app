@@ -37,6 +37,7 @@ _FROM = {
     categories.OWNER: "you",
     categories.VENDOR_RULE: "rule",
     categories.BANK_LABEL: "bank",
+    categories.USUAL: "usual",
     categories.TO_SORT: "none",
 }
 

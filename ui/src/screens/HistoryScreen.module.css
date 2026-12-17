@@ -1,0 +1,58 @@
+/* Settings > History: the import button with its message, then the account bars. */
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The real file field is behind the button; the button opens it. */
+.file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  max-width: 70ch;
+}
+
+/* "ok" is quiet and "!" is the loss colour, and both are written, so colour is never alone. */
+.mark {
+  flex: none;
+  min-width: 18px;
+  color: var(--color-loss);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+.mark[data-good] {
+  color: var(--color-text-quiet);
+  font-weight: 500;
+}
+
+.begins {
+  color: var(--color-text-quiet);
+  white-space: nowrap;
+}
+
+.sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}

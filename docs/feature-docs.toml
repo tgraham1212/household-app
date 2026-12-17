@@ -63,6 +63,7 @@ code = [
     "engine/household/storage/migrations/005_real_estate.sql",
     "engine/household/storage/migrations/006_loan_terms.sql",
     "engine/household/storage/migrations/007_projections.sql",
+    "engine/household/storage/migrations/008_statement_import.sql",
     "engine/household/demo.py",
     "tools/seed_demo.py",
 ]
@@ -223,6 +224,16 @@ code = [
     "engine/household/calculations/home_values.py",
     "engine/household/calculations/net_worth_history.py",
     "engine/household/calculations/net_worth.py",
+]
+
+[docs."statement-import.md"]
+code = [
+    "engine/household/imports/__init__.py",
+    "engine/household/imports/ofx.py",
+    "engine/household/imports/history.py",
+    "engine/household/calculations/imported.py",
+    "engine/household/storage/migrations/008_statement_import.sql",
+    "ui/src/screens/HistoryScreen.tsx",
 ]
 
 [docs."projections.md"]

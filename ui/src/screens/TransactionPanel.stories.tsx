@@ -50,6 +50,12 @@ export const ToSort: Story = {
   args: { transaction: { ...corner, id: 3409, vendor: "Tall Pines Hardware", description: "TALL PINES HARDWARE 0031", category: null, category_from: "none" } },
 };
 
+/** From a bank's file: no bank label, so the vendor's usual category was used. */
+export const VendorsUsual: Story = {
+  name: "from the vendor's usual category",
+  args: { transaction: { ...corner, id: 3408, bank_label: null, category_from: "usual" } },
+};
+
 export const Recurring: Story = {
   name: "a recurring transaction",
   args: {

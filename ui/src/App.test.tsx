@@ -461,6 +461,7 @@ test("lists every section and view, and unbuilt views say so", async () => {
   const settingsViews = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
   expect(settingsViews.map((view) => view.textContent)).toEqual([
     "Connections",
+    "History",
     "Categories",
     "Account kinds",
     "Real estate",

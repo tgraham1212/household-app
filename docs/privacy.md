@@ -58,11 +58,22 @@ To see the folder, paste `%APPDATA%\HouseholdApp` into the File Explorer address
 Only the synthetic demo profile is ever built from files in this project, and its contents
 are invented.
 
+**A bank's file you import is not kept.** When you import an OFX file in Settings ›
+History, its bytes are read in memory and only the transactions it adds are written, into
+the profile, after a safety copy. No copy of the file is made, and only the last 4 digits of
+an account number are used, to match it to your account. The file stays wherever you
+downloaded it; delete it there when you no longer need it. Two tests check this on every
+run: `tests/test_statement_import.py::test_file_not_kept` looks through every table of the
+profile, and every file the test wrote, for the file's text and the full account numbers, and
+`::test_import_stays_local` checks that an import writes nothing but the profile and one
+safety copy. See `docs/statement-import.md`.
+
 ## What leaves your PC
 
 Four outside parties are contacted: Plaid, when you choose Take over, Connect, Renew or
-Refresh, and Tiingo, RentCast and Zillow, during a Refresh. Starting the app, signing in or
-opening a view sends nothing.
+Refresh, and Tiingo, RentCast and Zillow, during a Refresh. Starting the app, signing in,
+opening a view or importing a bank's file sends nothing: `test_import_stays_local` fails if
+an import tries to contact anything.
 
 | Sent to Plaid | Why |
 |---|---|

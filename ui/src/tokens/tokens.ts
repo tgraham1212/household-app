@@ -48,6 +48,11 @@ export const colors = {
   // A projection's range: the band between low and high, and the low and high lines
   "range-band": [0.24, 0.03, 92],
   "range-edge": [0.6, 0.045, 92],
+  // An account's history (Settings › History): the days from Plaid, and the days imported from
+  // a bank's file. The values of categories 2 and 5, which the palette validator passes as a
+  // pair on both surfaces (colour-blind separation 14).
+  "history-plaid": [0.681, 0.105, 190],
+  "history-imported": [0.62, 0.105, 95],
 } as const satisfies Record<string, Oklch>;
 
 export type ColorToken = keyof typeof colors;
@@ -165,6 +170,9 @@ export const pairings = {
     // A projection: the expected line over its range band, the low and high lines beside it.
     { foreground: "accent", on: ["range-band"] },
     { foreground: "range-edge", on: ["surface", "surface-band", "range-band"] },
+    // An account's history bar, and its legend swatches.
+    { foreground: "history-plaid", on: ["surface", "surface-band"] },
+    { foreground: "history-imported", on: ["surface", "surface-band"] },
   ],
   // Outlines of fields and buttons: at least 3 to 1 (requirement 7.18).
   outlines: [

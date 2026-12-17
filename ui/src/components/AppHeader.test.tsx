@@ -147,6 +147,7 @@ test("Settings is a gear beside Lock, not a tab, and shows its own views when op
   const views = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link");
   expect(views.map((view) => view.textContent)).toEqual([
     "Connections",
+    "History",
     "Categories",
     "Account kinds",
     "Real estate",

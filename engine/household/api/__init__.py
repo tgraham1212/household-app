@@ -31,6 +31,8 @@ from household.connections import views
 from household.connections.linking import Linking
 from household.connections.refresh import Refresher
 from household.connections.store import ConnectionProblem
+from household.imports import ImportProblem, file_bytes
+from household.imports import history as import_history
 from household.investments import accounts as investment_accounts
 from household.investments import views as investment_views
 from household.investments.views import InvestmentProblem
@@ -75,6 +77,7 @@ _CASH_FLOW_REFUSALS = {"invalid": 400, "missing": 404, "exists": 409}
 _INVESTMENT_REFUSALS = {"invalid": 400, "missing": 404}
 _REAL_ESTATE_REFUSALS = {"invalid": 400, "missing": 404}
 _PROJECTION_REFUSALS = {"invalid": 400, "missing": 404, "not_built": 501}
+_IMPORT_REFUSALS = {"invalid": 422, "too_large": 413, "missing": 404, "not_built": 501}
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
 NOT_UNDERSTOOD = "The request was not understood."
@@ -218,6 +221,12 @@ class LabelMatch(BaseModel):
     category_id: StrictInt | None
 
 
+class StatementFile(BaseModel):
+    # The bytes of a bank's OFX file, in base64. Its size is checked by file_bytes, so that
+    # a file too large is refused with its own message (413).
+    file: StrictStr
+
+
 class VendorMark(BaseModel):
     vendor: StrictStr
     # recurring, one_time (or one-time), or nothing: forget the owner's mark.
@@ -317,6 +326,10 @@ def create_app(
     @app.exception_handler(RealEstateProblem)
     async def real_estate_refused(request: Request, error: RealEstateProblem) -> JSONResponse:
         return refusal(_REAL_ESTATE_REFUSALS.get(error.kind, 500), str(error))
+
+    @app.exception_handler(ImportProblem)
+    async def import_refused(request: Request, error: ImportProblem) -> JSONResponse:
+        return refusal(_IMPORT_REFUSALS.get(error.kind, 500), str(error))
 
     @app.exception_handler(ProjectionProblem)
     async def projection_refused(request: Request, error: ProjectionProblem) -> JSONResponse:
@@ -422,6 +435,24 @@ def create_app(
     def day_for(profile) -> date:
         """Today, or for the demo profile its own last day (design Decision 6)."""
         return demo.today_for(profile.name.lower(), today())
+
+    # -- older history from a bank's file (docs/statement-import.md) -----------------
+
+    @app.get("/api/accounts/history")
+    def account_history() -> dict:
+        profile = sign_in.opened()
+        return import_history.history(profile, day_for(profile))
+
+    @app.post("/api/accounts/history/imports")
+    def import_statement(body: StatementFile) -> dict:
+        profile = sign_in.opened()
+        return import_history.import_file(
+            profile, file_bytes(body.file), day_for(profile), profiles
+        )
+
+    @app.delete("/api/accounts/history/imports/{import_id}", status_code=204)
+    def remove_import(import_id: int) -> None:
+        import_history.remove(sign_in.opened(), import_id, profiles)
 
     @app.get("/api/accounts/{account_id}/transactions")
     def list_transactions(account_id: int, page: int = 1, show: str = "all") -> dict:

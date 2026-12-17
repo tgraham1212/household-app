@@ -27,6 +27,9 @@ DEFAULT_SEED = 1
 # as today when the demo is open (`today_for`).
 LAST_DAY = date(2026, 12, 13)
 MONTHS = 18
+# Months of Everyday Checking before the demo's 18, added as if from a bank's file, so that
+# Settings > History shows an import (statement-import design Decision 9).
+IMPORT_MONTHS = 6
 
 _GROCERS = ["Maple Street Market", "Greenfield Grocery", "Corner Pantry"]
 _DINING = ["Blue Door Cafe", "Noodle Garden", "Harbor Tacos", "Sunrise Bagels"]
@@ -238,6 +241,34 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
     # Nothing after the last day: this month's card payment is still to come.
     rows = [row for row in rows if row[1] <= LAST_DAY]
     rows.sort(key=lambda row: (row[1], row[0]))
+    return rows
+
+
+def _checking_file(rng: random.Random) -> list[tuple[date, str, int]]:
+    """Everyday Checking's 6 months before the demo's own, as a bank's file gives them:
+    (day, description, amount), with no bank label, so each takes its vendor's usual
+    category. The card payments are in the range of the demo's own, so they stay one
+    monthly payment."""
+    rows: list[tuple[date, str, int]] = []
+    before = _months(LAST_DAY, MONTHS)[0] - timedelta(days=1)
+    for first in _months(before, IMPORT_MONTHS):
+        days = _month_length(first)
+
+        def day(number: int, first: date = first, days: int = days) -> date:
+            return first + timedelta(days=min(number, days) - 1)
+
+        month = [
+            (day(1), "Paycheck - Brightwater Design", 285000),
+            (day(2), "Mortgage payment - Lakeshore Bank", -MORTGAGE_PAYMENT),
+            (day(5), "Transfer to savings", -40000),
+            (day(12), "City Power & Light", -rng.randint(9000, 13500)),
+            (day(15), "Paycheck - Brightwater Design", 285000),
+            (day(18), "Clearwave Internet", -6500),
+        ]
+        if first.month in (1, 4, 7, 10):
+            month.append((day(10), "Riverbend Water & Sewer", -18600))
+        month.append((day(25), "Payment to Rewards Card", -rng.randint(90000, 150000)))
+        rows += sorted(month)
     return rows
 
 
@@ -535,7 +566,8 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
     # A balance for each account on the record day of each month. For the card and the
     # loan it is what is owed, as a positive figure (Calc 3).
     record_days = _record_days()
-    held = {CHECKING: 248300, SAVINGS: 1164000, CARD: 0}
+    # Checking starts high enough that the import's 6 months, worked back, stay above zero.
+    held = {CHECKING: 1648300, SAVINGS: 1164000, CARD: 0}
     owed = _MORTGAGE_START
     rate = Decimal(_MORTGAGE_RATE) / 1200
     balances: list[tuple] = []
@@ -632,6 +664,20 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
         ],
         # A third generator, so that the homes leave everything above as it was.
         "home_index": _home_index(random.Random(seed + 104729)),  # noqa: S311
+        **_import(random.Random(seed + 15485863)),  # noqa: S311 - and a fourth, for the import
+    }
+
+
+def _import(rng: random.Random) -> dict[str, list]:
+    """The demo's one import: its row in imports, and the transactions it added."""
+    rows = _checking_file(rng)
+    days = [posted.isoformat() for posted, _, _ in rows]
+    return {
+        "imports": [(1, CHECKING, min(days), max(days), len(rows), LAST_DAY.isoformat())],
+        "imported": [
+            (CHECKING, posted.isoformat(), description, amount, "USD", f"ofx:demo-{number:04d}", 1)
+            for number, (posted, description, amount) in enumerate(rows, start=1)
+        ],
     }
 
 
@@ -661,6 +707,16 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
                 " amount_minor, currency, category, subcategory)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 rows["transactions"],
+            )
+            connection.executemany(
+                "INSERT INTO imports (id, account_id, first_day, last_day, transactions,"
+                " imported_on) VALUES (?, ?, ?, ?, ?, ?)",
+                rows["imports"],
+            )
+            connection.executemany(
+                "INSERT INTO transactions (account_id, posted_on, description, amount_minor,"
+                " currency, source_id, import_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rows["imported"],
             )
             connection.executemany(
                 "INSERT INTO balances (account_id, on_date, current_minor, available_minor,"

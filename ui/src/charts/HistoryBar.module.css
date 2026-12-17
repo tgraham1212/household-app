@@ -1,0 +1,51 @@
+/* The history bars: a name, the bar on the shared month scale, and what sits beside it. */
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  max-width: 100%;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 11rem minmax(200px, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.grid[data-aside] .row {
+  grid-template-columns: 11rem minmax(200px, 1fr) minmax(14rem, 18rem);
+}
+
+.name {
+  font-size: var(--text-sm);
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+}

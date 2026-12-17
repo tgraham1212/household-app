@@ -27,6 +27,10 @@ import {
   getOverview,
   getPerformance,
   getProperties,
+  getHistory,
+  importStatement,
+  removeImport,
+  type History,
   getTaxRates,
   getTrades,
   getRecurring,
@@ -99,6 +103,7 @@ import { ByCategoryChoice, ByCategoryScreen, type ByCategoryPick } from "./scree
 import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
 import { DebtsScreen } from "./screens/DebtsScreen";
+import { HistoryScreen } from "./screens/HistoryScreen";
 import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
 import { LongTermScreen } from "./screens/LongTermScreen";
@@ -261,6 +266,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const built = isBuilt(place.section, place.view);
   const monthly = useEngine<Monthly>(shown === "projections/monthly" && built ? getMonthly : null, [asked], failed);
   const longTerm = useEngine<LongTerm>(shown === "projections/long-term" && built ? getLongTerm : null, [asked], failed);
+  const history = useEngine<History>(shown === "settings/history" && built ? getHistory : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
     [period, asked],
@@ -485,6 +491,20 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onAdd={(fields) => addProperty(fields).then(changed)}
         onChange={(id, fields) => changeProperty(id, fields).then(changed)}
         onRemove={(id) => removeProperty(id).then(changed)}
+      />
+    );
+  } else if (shown === "settings/history" && history) {
+    // A refused file is shown by the screen, in place of the last import's message.
+    view = (
+      <HistoryScreen
+        history={history}
+        onImport={(file) =>
+          importStatement(file).then((result) => {
+            changed();
+            return result;
+          })
+        }
+        onRemove={(id) => removeImport(id).then(changed)}
       />
     );
   } else if (shown === "projections/monthly" && monthly) {

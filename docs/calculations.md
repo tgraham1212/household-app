@@ -201,7 +201,9 @@ The owner's "every time" rules and recurring marks are kept by the key, so a rul
   2. the owner's rule for its vendor key (Calc 4);
   3. the match for its detailed bank label, if that label has a match row; else the match
      for its primary bank label; a match row with no category means "To sort";
-  4. "To sort".
+  4. for a transaction from a bank's file only (Calc 20), the category its vendor key has
+     most often among the owner's transactions not from a file;
+  5. "To sort".
 - `counts as` = the setting of the category's group: spending, income or not counted. A
   transaction still to sort counts as spending when `amount < 0` and as income otherwise.
 - `spending = −Σ amount` over transactions that count as spending;
@@ -226,6 +228,14 @@ has a match row with no category, so cash withdrawals wait in "To sort" even tho
 Paying a card is a transfer: the purchases were already counted when they were made. With
 2,000.00 of purchases and a 2,000.00 card payment in Transfers › Card payments, the month's
 spending is 2,000.00, not 4,000.00.
+
+A bank's file gives no label, so the new fourth step stands in for it. For each vendor
+key, the posted transactions that did not come from a file are sorted by the first three
+steps; the category found most often is the vendor's usual one, and in a tie the category of
+the latest of them wins. A vendor seen only in files has no usual category and its rows wait
+in "To sort", where a rule or a change can sort them. The step is for rows from a file only:
+Plaid's transactions never take it, so no figure for them changes. A file's description
+that differs from Plaid's merchant name gives a different vendor key and goes to "To sort".
 
 **Assumptions:**
 
@@ -925,3 +935,45 @@ here is stored.
 - Returns and growth are steady from year to year; markets that rise and fall are shown
   only by the low and high range.
 - Figures are before tax.
+
+## Calc 20: What a bank's file adds
+
+**Module:** `engine/household/calculations/imported.py`
+
+**Formula:**
+
+- **Match:** an account in the file matches the one checking, savings or credit card account
+  of the owner's whose last 4 digits (`mask`) equal the last 4 digits of the file's account
+  number. With no such account it is skipped as "none"; with more than one, as "several".
+- **Plaid's first day** for an account = the earliest `posted_on` of its rows with no
+  `import_id` and `pending = 0`; none when it has no such row.
+- **Added** = the file's transactions for the account dated before Plaid's first day (all of
+  them when there is none), less those whose id `ofx:` + FITID is already stored, less those
+  whose amount cannot be read. Each is stored with the file's amount in cents, sign as given.
+- **Balance check:** `file` = the file's closing balance, turned to this app's sign for a
+  credit card (`file = −BALAMT`, what is owed as positive); `worked` = the balance Calc 17
+  works out for the account at the end of the file's balance day. "Agrees" when
+  `file = worked`; "off" by `file − worked` otherwise; "unknown" when either is missing.
+
+**Data sources:** The file the owner chose (read by `engine/household/imports/ofx.py`); the
+owner's accounts and their last 4 digits, and the transactions already stored, from the
+profile.
+
+**Description:** Everyday Checking (ending 4410) has Plaid rows from 2026-10-16. A file for
+account 4410 holds four transactions: -45.10 on 2026-10-14, 2850.00 on 2026-10-15, -9.99 on
+2026-10-16 and one on 2026-10-14 with no amount. The first two are added, stored as -4510 and
+285000. The one on 2026-10-16 is Plaid's day, so it is left to Plaid. The one with no amount
+is counted and skipped. Importing the same file again adds none and counts the two as
+repeats, because `ofx:` + their ids are stored. The file's closing balance on 2026-12-15 is
+4,812.33 (481233) and the app works out 4,799.93 (479993) for that day, so the answer is
+"off" by 1,240 cents, 12.40. For a card the file's -250.00 is 250.00 owed, so it agrees with
+an app balance of 25000. A "held" balance (Calc 17 holds a figure on days before an account's
+first transaction) is treated as not worked out, so the check says "unknown".
+
+**Assumptions:**
+
+- A bank's OFX file writes money out of an account as a negative amount, for bank and card
+  accounts alike, which is this app's sign (Calc 1); so amounts are stored as given.
+- Plaid is in charge from its first day for an account, so a file never adds a day Plaid
+  already holds, and the two are never compared row by row.
+- The file's id for a transaction (FITID) stays the same between downloads.

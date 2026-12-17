@@ -1,4 +1,4 @@
-"""The database layout: layout 7 (projections), and the steps up from layouts 1 to 6."""
+"""The database layout: layout 8 (statement import), and the steps up from layouts 1 to 7."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -29,7 +29,10 @@ LAYOUT_4_TABLES = LAYOUT_3_TABLES | {"prices", "price_reads", "settings"}
 LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index", "zip_metros"}
 # Layouts 6 and 7 add only columns and settings rows: each loan's original amount and term
 # (docs/assets.md), and each category's two flags and the assumptions (docs/projections.md).
-LATEST = 7
+# Layout 8 adds the imports of a bank's file, and each transaction's import
+# (docs/statement-import.md).
+LATEST_TABLES = LAYOUT_5_TABLES | {"imports"}
+LATEST = 8
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -77,7 +80,7 @@ def test_a_new_profile_is_made_at_the_latest_layout(store):
     profile, _ = store.create("home", PASSWORD)
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     profile.close()
 
@@ -94,7 +97,7 @@ def test_a_layout_1_profile_upgrades_with_every_row_intact(store):
 
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         accounts = connection.execute(
             "SELECT id, name, kind, currency FROM accounts ORDER BY id"
         ).fetchall()
@@ -169,7 +172,7 @@ def test_a_layout_3_profile_gains_prices_and_the_starting_tax_rates(store):
     assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         position = connection.execute(
             "SELECT quantity, price, value_minor FROM positions"
         ).fetchone()
@@ -237,7 +240,7 @@ def test_a_layout_4_profile_gains_the_real_estate_tables(store):
     assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         price = connection.execute("SELECT close, adj_close, split_factor FROM prices").fetchone()
         assert tuple(price) == ("200.01", "199.5", "1")
         read = connection.execute("SELECT symbol, read_on, outcome FROM price_reads").fetchone()
@@ -341,7 +344,7 @@ def test_a_layout_5_profile_gains_the_loan_terms(store):
     assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         loan = connection.execute("SELECT * FROM loan_details").fetchone()
         kept = ("interest_rate", "next_payment_on", "next_payment_minor", "maturity_on")
         assert tuple(loan[key] for key in kept) == ("3.25", "2027-01-02", 165000, None)
@@ -384,7 +387,7 @@ def test_a_layout_6_profile_gains_the_flags_and_the_assumptions(store):
     assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
     with profile.read() as connection:
         assert storage.schema_version(connection) == LATEST
-        assert _tables(connection) == LAYOUT_5_TABLES
+        assert _tables(connection) == LATEST_TABLES
         flags = {
             row["name"]: (row["essential"], row["everyday"])
             for row in connection.execute("SELECT name, essential, everyday FROM categories")
@@ -432,4 +435,59 @@ def test_a_new_profile_starts_with_the_written_list(store):
         assert connection.execute(spending + " AND c.essential = 1").fetchone()[0] == 38
         assert connection.execute(spending + " AND c.essential = 0").fetchone()[0] == 30
         assert connection.execute(spending + " AND c.everyday = 1").fetchone()[0] == 10
+    profile.close()
+
+
+def _layout_7_file(store, name: str) -> None:
+    """Write a profile file whose database stopped at layout 7, with one account and two of
+    its transactions."""
+    older = storage.open_profile()
+    for number, script in storage.migrations():
+        if number <= 7:
+            older.executescript(script.read_text(encoding="utf-8"))
+            older.execute(f"PRAGMA user_version = {number}")
+    older.executemany(
+        "INSERT INTO accounts (id, name, kind, currency) VALUES (?, ?, ?, ?)", ACCOUNTS[:1]
+    )
+    older.executemany(
+        "INSERT INTO transactions (id, account_id, posted_on, description, amount_minor,"
+        " currency) VALUES (?, ?, ?, ?, ?, ?)",
+        TRANSACTIONS[:2],
+    )
+    older.commit()
+    header, data_key, _ = locks.new_header(PASSWORD, TEST_COST)
+    store.folder.mkdir(parents=True, exist_ok=True)
+    saving.save(store.path(name), format.write(header, data_key, older.serialize()))
+    older.close()
+
+
+def test_a_layout_7_profile_gains_the_imports(store):
+    _layout_7_file(store, "older")
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LATEST_TABLES
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(imports)")}
+        assert columns == {
+            "id",
+            "account_id",
+            "first_day",
+            "last_day",
+            "transactions",
+            "imported_on",
+            "balance_on",
+            "file_minor",
+            "worked_minor",
+        }
+        # Every transaction is kept, and none came from a file.
+        rows = connection.execute(
+            "SELECT id, account_id, posted_on, description, amount_minor, currency, import_id"
+            " FROM transactions ORDER BY id"
+        ).fetchall()
+        assert [tuple(row)[:6] for row in rows] == TRANSACTIONS[:2]
+        assert [row["import_id"] for row in rows] == [None, None]
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     profile.close()

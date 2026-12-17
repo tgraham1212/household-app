@@ -12,8 +12,9 @@ trying things out.
   `engine/household/storage/migrations/003_cash_flow.sql`,
   `engine/household/storage/migrations/004_investments.sql`,
   `engine/household/storage/migrations/005_real_estate.sql`,
-  `engine/household/storage/migrations/006_loan_terms.sql` and
-  `engine/household/storage/migrations/007_projections.sql` (the database layout),
+  `engine/household/storage/migrations/006_loan_terms.sql`,
+  `engine/household/storage/migrations/007_projections.sql` and
+  `engine/household/storage/migrations/008_statement_import.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
 - **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
@@ -73,7 +74,7 @@ The demo profile is invented data, down to the names of its institutions and sec
 
 | Account | Kind | Institution | Holds |
 |---|---|---|---|
-| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
+| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments, and the 6 months before them as one import from a bank's file, so Settings › History shows both colours and Remove the import can be tried (`docs/statement-import.md`) |
 | Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
 | Rewards Card | credit card | Summit Card Services | Subscriptions on fixed days of the month, groceries, a weekly market, dining, fuel and shopping, paid in full each month; this month's payment is still to come; statement details |
 | Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |
@@ -158,6 +159,7 @@ that needs new tables adds the next numbered file; existing files are never edit
 | 5 | `005_real_estate.sql` | Adds `properties` (the homes the owner records, with their addresses), `home_estimates` (each RentCast estimate, with the address it was for), `home_index` (Zillow's typical home value of a ZIP code or metro area, one per month) and `zip_metros` (the metro area chosen for each ZIP code). |
 | 6 | `006_loan_terms.sql` | `loan_details` gains `original_minor` and `term_months`, each loan's original amount and term. |
 | 7 | `007_projections.sql` | `categories` gains `essential` and `everyday` (each 0 or 1), started from the written list of 38 Essential and 10 Everyday categories by name. `settings` gains the six projections' assumptions, at their defaults. |
+| 8 | `008_statement_import.sql` | Adds `imports` (each import of a bank's file into one account: the days it added, how many, when, and its balance check). `transactions` gains `import_id`, the import it came from, empty for a transaction from Plaid. |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
@@ -181,6 +183,10 @@ Layout 7 adds two columns and six settings rows, so every row is kept as it was.
 made before it takes the written list's values for the categories it started with, matched
 by name; a category the owner renamed or added is Discretionary and not Everyday. What the
 columns and rows hold is described in `docs/cash-flow.md` and `docs/projections.md`.
+
+Layout 8 only adds a table and one empty column, so every row is kept as it was, and every
+transaction already stored reads as from Plaid. What they hold is described in
+`docs/statement-import.md`.
 
 ## How amounts are stored
 

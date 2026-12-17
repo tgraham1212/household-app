@@ -1,19 +1,22 @@
 """The category of a transaction (Calc 5 in docs/calculations.md; requirements 11.1, 11.2, 11.4).
 
 A transaction takes the first of these that applies: the owner's change to it, the owner's
-rule for its vendor, the owner's category for its bank label, or else "To sort". Its group
-then says whether it counts as spending, income or not counted.
+rule for its vendor, the owner's category for its bank label, for a transaction from a
+bank's file the category its vendor usually has, or else "To sort". Its group then says
+whether it counts as spending, income or not counted.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from household.calculations.vendors import vendor_key, vendor_name
 
 # Where a transaction's category came from, in the order they are tried.
 OWNER, VENDOR_RULE, BANK_LABEL, TO_SORT = "owner", "vendor_rule", "bank_label", "to_sort"
+# For a transaction from a bank's file only: its vendor's usual category (requirement 11.1).
+USUAL = "vendor_usual"
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,8 @@ class Choices:
     categories: Mapping[int, Category]
     vendor_rules: Mapping[str, int]  # vendor key -> category id
     label_matches: Mapping[str, int | None]  # bank label -> category id; None is "To sort"
+    # vendor key -> the category its transactions not from a file have most often
+    usual: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,12 @@ def sort(transaction: Mapping, choices: Choices) -> Sorted:
     applies, found = label_match(transaction, choices.label_matches)
     if applies and found in choices.categories:
         return Sorted(choices.categories[found], BANK_LABEL, vendor, label)
+    # A bank's file gives no label, so its rows take the vendor's usual category. Plaid's
+    # rows (no import_id) never do.
+    if transaction["import_id"] is not None:
+        found = choices.usual.get(vendor_key(vendor))
+        if found in choices.categories:
+            return Sorted(choices.categories[found], USUAL, vendor, label)
     return Sorted(None, TO_SORT, vendor, label)
 
 

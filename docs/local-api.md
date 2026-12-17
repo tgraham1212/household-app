@@ -107,6 +107,9 @@ logs warnings only, and never the body of a request.
 | PUT | `/api/accounts/{account_id}/kind` | yes | The owner sets an account's kind, which later refreshes keep. With no kind given, the account goes back to what its institution reports. |
 | PUT | `/api/accounts/{account_id}/investment-type` | yes | The owner sets an investment account to `retirement` or `brokerage`, which later refreshes keep. With no type given, the account goes back to following its reported subtype (`docs/investments.md`). Refused for an account that is not an investment account. |
 | GET | `/api/accounts/{account_id}/transactions` | no | One page (100) of an account's transactions, newest first, with the number of pages and the date its history begins. Each one carries its category and where that came from (you, a rule, the bank's label, or none), its vendor, its bank label and how often it repeats. `?show=all`, `to_sort`, `recurring` or `one_time` filters them; the answer counts those to sort. |
+| GET | `/api/accounts/history` | no | Settings › History: each bank and card account with the days it holds from Plaid and from imports, the day its history begins and each of its imports (its days, how many transactions, the day it was made), on a month scale from the earliest month any account holds, and at least 24 months back (`docs/statement-import.md`). |
+| POST | `/api/accounts/history/imports` | yes | Imports a bank's OFX file, sent as `{ "file": "<the file's bytes in base64>" }`. Each bank and card account in it is matched to one of the owner's by its last 4 digits, and only the days before Plaid's history for that account are added, each transaction once. A safety copy of the profile is made first. Answers what each account gained, the vendor's usual category and To sort counts, the balance check, and the accounts in the file that were skipped. The file is read in memory and not kept. |
+| DELETE | `/api/accounts/history/imports/{import_id}` | yes | Removes an import: its transactions, with any category the owner gave them, after a safety copy. |
 | GET | `/api/transactions` | no | The same for every account together; each transaction names its account. |
 | GET | `/api/overview` | no | The Overview for `?period=mtd`, `3m`, `6m`, `ytd` or `1y` (MTD when none is given): net worth, spending, income and the usual, spending by group, the latest transactions, and for MTD what is still to come this month. |
 | GET | `/api/cash-flow/year-grid` | no | Spending of each group and its categories in each of the last 12 months. |
@@ -171,10 +174,11 @@ A refused request comes back with a short message in plain language and one of t
 | 400 | A period, month, filter, kind of group or recurring mark is not one the app knows, a name is empty or too long, the profile name uses characters that are not allowed, a new password is shorter than 12 characters, what was typed cannot be a recovery key, the request was badly formed, or it was addressed to a name other than this PC's. |
 | 401 | The request did not carry the session key, or `/enter` was given a wrong or used-up key. |
 | 403 | A wrong password or recovery key, or Windows did not confirm the person. After a wrong password the answer states the wait in seconds. Also: a connection was asked for in the demo profile. |
-| 404 | There is no profile with that name, or no account, connection, transaction, group, category or vendor rule with that number. |
+| 404 | There is no profile with that name, or no account, connection, transaction, group, category, vendor rule or import with that number. |
 | 409 | A profile with that name already exists, or the profile is open in another copy of the app. Also: a group or category with that name already exists, capital letters ignored. Also: a refresh or a linking page is already under way, there is nothing to take over, or Plaid's keys or a connection's token are not on this PC. |
 | 502 | Plaid refused a request or could not be reached. |
-| 422 | The profile's file is damaged, or was written in a format this version does not know. |
+| 413 | A bank's file sent for import is larger than 15 MB. |
+| 422 | The profile's file is damaged, or was written in a format this version does not know. Also: a bank's file cannot be imported: it is not an OFX file, it holds only investment accounts, no account in it matches one of the owner's, or it holds nothing before Plaid's history. |
 | 423 | The request needs an open profile and none is open. |
 | 429 | A wait after wrong passwords is in force. The answer states the seconds left, and the password offered was not looked at. |
 | 503 | The change could not be saved, so it did not happen. |

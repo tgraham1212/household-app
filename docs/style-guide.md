@@ -111,6 +111,11 @@ usual month shows them, Essential then Discretionary, and a test checks it. A pr
 range is a `range-band` fill between low and high, with the low and high lines in
 `range-edge` and the expected line in the accent colour over the band.
 
+An account's history in Settings › History shows the days from Plaid in `history-plaid`
+(teal) and the days imported from a bank's file in `history-imported` (gold). They take the
+values of categories 2 and 5, which stay apart for colour-blind readers on both surfaces
+(the palette validator measured 14.0, against a target of 8), and a legend names both.
+
 ## How to add or change a token
 
 1. Edit `ui/src/tokens/tokens.ts`. For a colour, derive it from an existing hue where you can.
@@ -263,6 +268,7 @@ chart takes its colours from the tokens through that file.
 | `ui/src/charts/CushionBar.tsx` | How many months would the cash last, against the usual 3 to 6? | One 12px bar in the accent colour over a track, the usual range shaded and named above it, months along the foot. The scale runs to 9 months and then grows in steps of 3 so a figure past it is never cut short. |
 | `ui/src/charts/CashAhead.tsx` | Will the cash cover what is coming? | Cash from today and at each of the next 12 month ends as an accent line, the value axis starting at 0, a dashed muted line at 3 months of essentials named beside it, a ringed dot with the bill's name where a bill paid every three months or every year falls due, and the last figure written at the line's end. Pointing at a month names its cash and any bill due. |
 | `ui/src/charts/RangeLine.tsx` | Where is this heading, and how far off could it be? | The expected path as a solid 2px line (accent, or the part's category colour), a dashed 1px low line and high line (`range-edge`) either side of it and the band between them (`range-band`). Pointing at a year gives the year, the expected, low and high figures and today's dollars. The large version has a value axis through 0 when a figure is below 0, a legend naming the three series and a dashed marker for a moment on the way, such as a loan paid off. The small version has no value axis and no legend, writes the last expected figure at the line's end and is given its ticks by the screen so that charts beside each other share one scale. |
+| `ui/src/charts/HistoryBar.tsx` | How far back does each account go, and where did it come from? | One 16px bar per bank or card account, all on one month scale from the earliest month any account holds (at least 24 months back) to this month, with a month named every 6 months along the foot. The days from Plaid are `history-plaid` and the days imported from a bank's file are `history-imported`, each part set off by a 2px edge in the surface colour. A legend names both. Pointing at a part gives its days, and for an import its number of transactions. A button swaps the bars for a table of the same figures. A row may carry words beside its bar, such as the day its history begins. |
 
 Rules every chart follows:
 
