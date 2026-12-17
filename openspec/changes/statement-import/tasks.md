@@ -51,7 +51,7 @@ done by Claude. A helper ticks only its own group's boxes.
 - [x] 6.1 Build the `HistoryBar` chart (two series on a shared month scale, a 2px gap, a legend, month labels every 6 months, a tooltip on each segment, a table view), with stories for Plaid only, Plaid and one import, and two imports; verify `npm --prefix ui test -- src/charts src/stories` passes
 - [x] 6.2 Build `HistoryScreen` from round 8 C revised (design Decision 8) against `ui/src/fixtures/history.ts`: the import button and its message, the accounts with their bars and start days, "Remove the import" with its one question; stories for no imports, an import's message with a balance off, and a refusal; add `ui/src/screens/HistoryScreen.test.tsx::shows each account's history and its imports` (10.25's three scenarios); mark History built in `ui/src/menu.ts`; verify `npm --prefix ui test` passes
 - [x] 6.3 Name the new chart in `docs/style-guide.md` and describe the view in `docs/statement-import.md`'s History section; take screenshots of the screen's stories and compare them with the round 8 board; verify `uv run pytest tests/test_feature_docs.py tests/test_visual_style.py` passes
-- [ ] 6.4 Run every check in the piece's copy and commit on branch `statement-import-d-history-screen`; verify all pass
+- [x] 6.4 Run every check in the piece's copy and commit on branch `statement-import-d-history-screen`; verify all pass
 
 ## 7. Wave 3: join, check and demonstrate
 

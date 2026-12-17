@@ -72,6 +72,13 @@ def test_an_amount_with_a_comma_for_its_decimal_point_is_read():
     assert _one([Row("A", date(2025, 1, 1), "-45,10")]).entries[0].amount_minor == -4510
 
 
+def test_an_amount_with_a_thousands_comma_is_read_and_never_shrunk():
+    rows = [Row("A", date(2025, 1, 1), "-1,234.56"), Row("B", date(2025, 1, 1), "2,850.00"),
+            Row("C", date(2025, 1, 1), "1,234")]
+    # "1,234" could be either; it is left unreadable (counted and skipped), never $1.23.
+    assert [e.amount_minor for e in _one(rows).entries] == [-123456, 285000, None]
+
+
 def test_a_missing_amount_is_left_as_none():
     assert _one([Row("A", date(2025, 1, 1), None, memo="ADJ")]).entries[0].amount_minor is None
 

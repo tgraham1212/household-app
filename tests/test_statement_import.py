@@ -11,6 +11,7 @@ from datetime import date
 
 import pytest
 from conftest import enter
+from household import net
 from household.calculations import imported
 from household.calculations.imported import OwnAccount
 from household.imports import NOTHING_NEW, ImportProblem, history, no_match, ofx
@@ -515,3 +516,117 @@ def test_body_over_20_mb_is_refused(client):
     refused = client.post("/api/accounts/history/imports", json={"file": big})
     assert refused.status_code == 413
     assert refused.json()["detail"].startswith("This file is larger than 15 MB")
+
+
+# -- the whole way through: real files, the request, the profile (wave 3) ---------------
+
+
+def _held(folder):
+    """Every file under a folder with its bytes."""
+    files = [path for path in folder.rglob("*") if path.is_file()]
+    return {path.relative_to(folder): path.read_bytes() for path in files}
+
+
+def _every_value(profile):
+    """Every value in every table of the open profile."""
+    with profile.read() as connection:
+        tables = [row[0] for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")]
+        for table in tables:
+            for row in connection.execute(f'SELECT * FROM "{table}"'):  # noqa: S608
+                yield from tuple(row)
+
+
+def test_files_go_through_the_request(app, store, home):
+    """OFX 1 and OFX 2 files, sent as the screen sends them, land in the profile through
+    piece A's reader, and imported rows take their vendor's usual category."""
+    with home.change() as connection:
+        groceries = connection.execute(
+            "SELECT id FROM categories WHERE name = 'Groceries'").fetchone()[0]
+        for day in ("2026-10-20", "2026-11-03"):
+            connection.execute(
+                "INSERT INTO transactions (account_id, posted_on, description, amount_minor,"
+                " currency, source_id, owner_category_id)"
+                " VALUES (1, ?, 'MAPLE STREET MARKET #12', -2500, 'USD', ?, ?)",
+                (day, f"plaid-maple-{day}", groceries),
+            )
+    home.close()
+    web = enter(app)
+    assert sign_in(web, "home").status_code == 200
+
+    def send(data):
+        return web.post("/api/accounts/history/imports",
+                        json={"file": base64.b64encode(data).decode()})
+
+    first = send(ofx1([CHECKING]))
+    assert first.status_code == 200, first.text
+    (checking,) = first.json()["accounts"]
+    assert (checking["mask"], checking["added"], checking["repeats"]) == ("4410", 3, 0)
+    # The market has a usual category from Plaid's rows; the payroll and the café do not.
+    assert (checking["usual_category"], checking["to_sort"]) == (1, 2)
+    assert (checking["first_day"], checking["last_day"]) == ("2024-12-18", "2024-12-23")
+
+    # The same days again in the other form, now with the card: only the card's day is new.
+    second = send(ofx2([CHECKING, CARD]))
+    assert second.status_code == 200, second.text
+    found = {a["mask"]: (a["added"], a["repeats"]) for a in second.json()["accounts"]}
+    assert found == {"4410": (0, 3), "7702": (1, 0)}
+
+    listed = web.get("/api/accounts/history").json()
+    begins = {a["mask"]: a["begins_on"] for a in listed["accounts"]}
+    assert begins["4410"] == "2024-12-18" and begins["7702"] == "2025-01-04"
+
+
+def test_file_not_kept(store, home):
+    """2.19: after an import the profile holds the transactions, but no copy of the file
+    and no full account number; no file anywhere holds the file's text."""
+    data = ofx1([CHECKING, CARD])
+    result = history.import_file(home, data, TODAY, store)
+    assert sum(a["added"] for a in result["accounts"]) == 4
+
+    values = [v for v in _every_value(home) if isinstance(v, str | bytes)]
+    as_text = [v.decode("latin-1") if isinstance(v, bytes) else v for v in values]
+    for full_number in (CHECKING.number, CARD.number):
+        assert not any(full_number in v for v in as_text), "a full account number was kept"
+    for part_of_the_file in ("OFXHEADER", "<OFX>", "<STMTTRN>", "<BANKACCTFROM>"):
+        assert not any(part_of_the_file in v for v in as_text), "the file's text was kept"
+    with home.read() as connection:
+        masks = {row[0] for row in connection.execute("SELECT mask FROM accounts")}
+        kept = [row[0] for row in connection.execute(
+            "SELECT source_id FROM transactions WHERE import_id IS NOT NULL ORDER BY id")]
+    assert masks == {"4410", "7702", "3381"}
+    assert kept and all(one.startswith(imported.SOURCE_PREFIX) for one in kept)
+
+    # Nothing on disk under the test's folders holds the file or a piece of it.
+    for path, held in _held(store.data_dir.parent).items():
+        assert data not in held and b"OFXHEADER" not in held, f"{path} holds the file"
+
+
+def test_import_stays_local(app, store, home, data_dir, monkeypatch):
+    """10.26: an import contacts nothing outside the PC and writes no file but the profile
+    and its safety copy."""
+    tried = []
+
+    def refuse(request, timeout):
+        tried.append(request.full_url)
+        raise AssertionError(f"The import tried to contact {request.full_url}.")
+
+    monkeypatch.setattr(net, "send", refuse)
+    monkeypatch.setattr(net, "open_stream", refuse)
+    home.close()
+    web = enter(app)
+    assert sign_in(web, "home").status_code == 200
+    before = _held(data_dir)
+
+    sent = web.post("/api/accounts/history/imports",
+                    json={"file": base64.b64encode(ofx2([CHECKING, CARD])).decode()})
+    assert sent.status_code == 200, sent.text
+    after = _held(data_dir)
+
+    changed = {path for path in set(before) | set(after) if before.get(path) != after.get(path)}
+    copies = {path for path in changed if path.parts[0] == "safety-copies"}
+    assert len(copies) == 1, "one safety copy was made"
+    profile_files = changed - copies
+    assert len(profile_files) == 1 and all(path in before for path in profile_files), (
+        f"files other than the profile and its safety copy changed: {sorted(profile_files)}")
+    assert tried == []

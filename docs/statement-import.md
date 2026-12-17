@@ -16,7 +16,9 @@ contacts nothing outside the PC, and the file itself is not kept (`docs/privacy.
   transaction's import), `ui/src/screens/HistoryScreen.tsx` (Settings › History)
 - **Runs:** when the owner imports a file or removes an import in Settings › History, and
   each time that view is opened
-- **Tests:** `tests/test_layout.py`, `tests/test_statement_import.py`
+- **Tests:** `tests/test_layout.py`, `tests/test_ofx_reader.py`, `tests/test_statement_import.py`,
+  `tests/test_categories.py` (the vendor's usual category), `ui/src/charts/HistoryBar.test.tsx`,
+  `ui/src/screens/HistoryScreen.test.tsx`
 
 ## The file
 
