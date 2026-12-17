@@ -71,7 +71,14 @@ nothing was a repeat, the import is refused with "Nothing to add".
 
 ## Categories
 
-To be written with the vendor's usual category (piece C).
+A file gives no bank label, so an imported transaction cannot take a category from one.
+It takes the first of these that applies: your change to it, your rule for its vendor, then
+the category its vendor has most often among your transactions that did not come from a
+file; a tie goes to the category of the latest of them. A vendor seen only in files stays
+"To sort", and so does a vendor whose description in the file differs from the name Plaid
+gave it, until you set a rule. Only imported rows take this step, so the figures for
+Plaid's transactions do not change. The Register shows this source as "Vendor's usual"
+(Calc 5 in `docs/calculations.md`; `docs/cash-flow.md`).
 
 ## The balance check
 

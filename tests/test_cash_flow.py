@@ -35,6 +35,7 @@ def _row(id_, on, amount, category=None, description="SOME SHOP", account=1) -> 
         "subcategory": None,
         "owner_category_id": category,
         "account_id": account,
+        "import_id": None,
     }
 
 

@@ -8,6 +8,7 @@ the app read-only (requirement 11.8).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from household.calculations import categories
@@ -65,7 +66,8 @@ def _exists(connection, table: str, row_id: int, what: str) -> None:
 
 
 def read_choices(connection) -> Choices:
-    """The owner's categories, vendor rules and label matches, for Calc 5."""
+    """The owner's categories, vendor rules and label matches, and each vendor's usual
+    category from the transactions not from a bank's file, for Calc 5."""
     categories = {
         row["id"]: Category(
             id=row["id"],
@@ -84,7 +86,32 @@ def read_choices(connection) -> Choices:
     }
     rules = dict(connection.execute("SELECT vendor_key, category_id FROM vendor_rules"))
     matches = dict(connection.execute("SELECT label, category_id FROM label_matches"))
-    return Choices(categories, rules, matches)
+    found = Choices(categories, rules, matches)
+    return replace(found, usual=_usual_categories(connection, found))
+
+
+def _usual_categories(connection, choices: Choices) -> dict[str, int]:
+    """For each vendor key, the category most of its posted transactions not from a file
+    have, found by the first three steps of Calc 5; a tie goes to the latest of them
+    (requirement 11.1). A vendor none of whose transactions has a category is left out."""
+    posted = connection.execute(
+        "SELECT * FROM transactions WHERE import_id IS NULL AND pending = 0"
+        " ORDER BY posted_on, id"
+    )
+    counts: dict[str, dict[int, int]] = {}
+    latest: dict[str, int] = {}
+    for row in posted:  # oldest first, so the last one seen for a vendor is the latest
+        sorted_ = categories.sort(row, choices)
+        if sorted_.category is None:
+            continue
+        key = vendor_key(sorted_.vendor)
+        counts.setdefault(key, {}).setdefault(sorted_.category.id, 0)
+        counts[key][sorted_.category.id] += 1
+        latest[key] = sorted_.category.id
+    return {
+        key: max(by_category, key=lambda one: (by_category[one], one == latest[key]))
+        for key, by_category in counts.items()
+    }
 
 
 def rule_reach(profile: OpenProfile, transaction_id: int, category_id: int) -> int:
@@ -99,8 +126,8 @@ def rule_reach(profile: OpenProfile, transaction_id: int, category_id: int) -> i
         _exists(connection, "categories", category_id, "category")
         choices = read_choices(connection)
         rows = connection.execute(
-            "SELECT id, merchant, description, category, subcategory, owner_category_id"
-            " FROM transactions"
+            "SELECT id, merchant, description, category, subcategory, owner_category_id,"
+            " import_id FROM transactions"
         ).fetchall()
     vendor = vendor_name(row["merchant"], row["description"])
     return categories.reach(rows, choices, vendor, category_id, transaction_id)

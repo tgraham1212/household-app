@@ -229,6 +229,14 @@ Paying a card is a transfer: the purchases were already counted when they were m
 2,000.00 of purchases and a 2,000.00 card payment in Transfers › Card payments, the month's
 spending is 2,000.00, not 4,000.00.
 
+A bank's file gives no label, so the new fourth step stands in for it. For each vendor
+key, the posted transactions that did not come from a file are sorted by the first three
+steps; the category found most often is the vendor's usual one, and in a tie the category of
+the latest of them wins. A vendor seen only in files has no usual category and its rows wait
+in "To sort", where a rule or a change can sort them. The step is for rows from a file only:
+Plaid's transactions never take it, so no figure for them changes. A file's description
+that differs from Plaid's merchant name gives a different vendor key and goes to "To sort".
+
 **Assumptions:**
 
 - A transaction still to sort is counted by the way the money went, so that totals are

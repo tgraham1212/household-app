@@ -79,6 +79,12 @@ def sort(transaction: Mapping, choices: Choices) -> Sorted:
     applies, found = label_match(transaction, choices.label_matches)
     if applies and found in choices.categories:
         return Sorted(choices.categories[found], BANK_LABEL, vendor, label)
+    # A bank's file gives no label, so its rows take the vendor's usual category. Plaid's
+    # rows (no import_id) never do.
+    if transaction["import_id"] is not None:
+        found = choices.usual.get(vendor_key(vendor))
+        if found in choices.categories:
+            return Sorted(choices.categories[found], USUAL, vendor, label)
     return Sorted(None, TO_SORT, vendor, label)
 
 

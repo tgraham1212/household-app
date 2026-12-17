@@ -30,7 +30,8 @@ a bank or to Plaid, and the app still cannot change anything at an institution
 ## Where the data comes from
 
 Everything here is worked out from what the profile already holds: the transactions and
-balances read from your institutions (`docs/connected-accounts.md`), and your own choices.
+balances read from your institutions (`docs/connected-accounts.md`), the older months you
+added from a bank's file (`docs/statement-import.md`), and your own choices.
 No figure is stored; each is worked out again when a view is opened, so a changed rule shows
 at once everywhere. The app contacts nothing to do it.
 
@@ -66,7 +67,10 @@ The first of these that applies:
 1. Your change to this one transaction.
 2. Your rule for its vendor, "every time".
 3. The bank's label for it, matched to one of your categories.
-4. "To sort".
+4. For a transaction from a bank's file only (`docs/statement-import.md`): the category its
+   vendor has most often among your transactions not from a file. The Register names this
+   source "Vendor's usual".
+5. "To sort".
 
 A vendor is the merchant name the bank gives, or else the description with store numbers
 and card-processor tags such as `SQ *` removed, so 2 visits to one shop share 1 vendor.

@@ -41,10 +41,10 @@ done by Claude. A helper ticks only its own group's boxes.
 
 ## 5. Piece C: the vendor's usual category
 
-- [ ] 5.1 Build `Choices.usual` in `cashflow/records.py:read_choices` from the posted rows not from a file, sorted by the first three steps, with a tie going to the latest; add the `USUAL` step to `sort` for imported rows only (design Decision 5); add `tests/test_categories.py::test_imported_vendor_usual_category` (11.1's three new scenarios) and keep `::test_first_category_that_applies` passing; verify `uv run pytest tests/test_categories.py tests/test_cash_flow.py` passes
-- [ ] 5.2 Show the new step's source wherever the categories view names a step today, with a test in its screen's test file; verify `npm --prefix ui test` passes
-- [ ] 5.3 Write Calc 5's new step in `docs/calculations.md`, the categories section of `docs/statement-import.md`, and where the older months come from in `docs/cash-flow.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
-- [ ] 5.4 Run every check in the piece's copy and commit on branch `statement-import-c-usual-category`; verify all pass
+- [x] 5.1 Build `Choices.usual` in `cashflow/records.py:read_choices` from the posted rows not from a file, sorted by the first three steps, with a tie going to the latest; add the `USUAL` step to `sort` for imported rows only (design Decision 5); add `tests/test_categories.py::test_imported_vendor_usual_category` (11.1's three new scenarios) and keep `::test_first_category_that_applies` passing; verify `uv run pytest tests/test_categories.py tests/test_cash_flow.py` passes
+- [x] 5.2 Show the new step's source wherever the categories view names a step today, with a test in its screen's test file; verify `npm --prefix ui test` passes
+- [x] 5.3 Write Calc 5's new step in `docs/calculations.md`, the categories section of `docs/statement-import.md`, and where the older months come from in `docs/cash-flow.md`; verify `uv run pytest tests/test_calculations_doc.py tests/test_feature_docs.py` passes
+- [x] 5.4 Run every check in the piece's copy and commit on branch `statement-import-c-usual-category`; verify all pass
 
 ## 6. Piece D: the History screen
 

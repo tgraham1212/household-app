@@ -339,6 +339,7 @@ def _row(
     owner=None,
     amount=-1250,
     merchant=None,
+    import_id=None,
 ) -> dict:
     return {
         "description": description,
@@ -347,6 +348,7 @@ def _row(
         "category": primary,
         "owner_category_id": owner,
         "amount_minor": amount,
+        "import_id": import_id,
     }
 
 
@@ -592,3 +594,103 @@ def test_essential_and_everyday(store):
     assert sum(flags[name][0] for name in spending) == 38
     assert sum(flags[name][1] for name in spending) == 10
     profile.close()
+
+
+def _visit(profile, vendor, category_id, day, *, import_id=None, pending=0) -> int:
+    """One visit to a vendor on a December day, optionally sorted by the owner or from a file."""
+    with profile.change() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO accounts (id, name, kind, currency)"
+            " VALUES (1, 'Everyday', 'checking', 'USD')"
+        )
+        return connection.execute(
+            "INSERT INTO transactions (account_id, posted_on, description, amount_minor,"
+            " currency, owner_category_id, import_id, pending)"
+            " VALUES (1, ?, ?, -2500, 'USD', ?, ?, ?)",
+            (f"2026-12-{day:02d}", vendor, category_id, import_id, pending),
+        ).lastrowid
+
+
+def _a_file(profile) -> int:
+    """An import record, so rows can say they came from a file."""
+    with profile.change() as connection:
+        return connection.execute(
+            "INSERT INTO imports (account_id, first_day, last_day, transactions, imported_on)"
+            " VALUES (1, '2026-01-02', '2026-01-30', 3, '2026-12-17')"
+        ).lastrowid
+
+
+def _from_a_file(vendor: str, import_id: int, **more) -> dict:
+    return _row(vendor.upper(), import_id=import_id, **more)
+
+
+def test_imported_vendor_usual_category(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.read() as connection:
+        groceries = _category(connection, "Groceries")
+        household = _category(connection, "Furniture & household")
+        dining = _category(connection, "Dining out")
+    _visit(profile, "x", None, 1)  # makes the account the visits need
+    file = _a_file(profile)
+
+    # Of 20 visits to Maple Street Market not from a file, 17 are Groceries and 3 Household.
+    for day in range(20):
+        _visit(profile, "MAPLE STREET MARKET", household if day < 3 else groceries, day + 1)
+    # A tie: 4 and 4, the latest in Dining out.
+    for day, found in enumerate([groceries, dining, groceries, dining] * 2, start=1):
+        _visit(profile, "Harbor Grill", found, day)
+    # Seen only in files, and a visit from a file that is the only one for its vendor.
+    _visit(profile, "FILE ONLY CAFE", dining, 9, import_id=file)
+    # Not posted yet, so not counted: it would have made Dining out the usual.
+    for day in range(1, 4):
+        _visit(profile, "Corner Bakery", dining, day, pending=1)
+    _visit(profile, "Corner Bakery", groceries, 5)
+    choices = _choices(profile)
+    profile.close()
+
+    assert choices.usual["maple street market"] == groceries
+    assert choices.usual["harbor grill"] == dining
+    assert choices.usual["corner bakery"] == groceries
+    assert "file only cafe" not in choices.usual
+
+    # An imported payment to a known vendor takes its usual category, and says so.
+    found = categories.sort(_from_a_file("Maple Street Market #8841", file), choices)
+    assert (found.category.id, found.source) == (groceries, categories.USUAL)
+    assert found.vendor == "Maple Street Market"
+    found = categories.sort(_from_a_file("Harbor Grill", file), choices)
+    assert (found.category.id, found.source) == (dining, categories.USUAL)
+
+    # A vendor seen only in files waits to be sorted.
+    found = categories.sort(_from_a_file("File Only Cafe", file), choices)
+    assert (found.category, found.source) == (None, categories.TO_SORT)
+
+    # The first three steps still come first.
+    found = categories.sort(_from_a_file("Maple Street Market", file, owner=dining), choices)
+    assert (found.category.id, found.source) == (dining, categories.OWNER)
+    ruled = categories.Choices(
+        choices.categories, {"maple street market": household}, choices.label_matches, choices.usual
+    )
+    found = categories.sort(_from_a_file("Maple Street Market", file), ruled)
+    assert (found.category.id, found.source) == (household, categories.VENDOR_RULE)
+    found = categories.sort(
+        _from_a_file("Maple Street Market", file, detailed="FOOD_AND_DRINK_RESTAURANT"), choices
+    )
+    assert (found.category.id, found.source) == (dining, categories.BANK_LABEL)
+
+    # Plaid's rows (no file) are never given the step.
+    found = categories.sort(_row("MAPLE STREET MARKET"), choices)
+    assert (found.category, found.source) == (None, categories.TO_SORT)
+
+
+def test_every_source_has_a_name_on_the_register():
+    from household.cashflow import views
+
+    sources = {
+        categories.OWNER,
+        categories.VENDOR_RULE,
+        categories.BANK_LABEL,
+        categories.USUAL,
+        categories.TO_SORT,
+    }
+    assert set(views._FROM) == sources
+    assert views._FROM[categories.USUAL] == "usual"
