@@ -938,8 +938,16 @@ here is stored.
 owner's accounts and their last 4 digits, and the transactions already stored, from the
 profile.
 
-**Description:** To be written with the import, with a worked example (piece B of change
-statement-import).
+**Description:** Everyday Checking (ending 4410) has Plaid rows from 2026-10-16. A file for
+account 4410 holds four transactions: -45.10 on 2026-10-14, 2850.00 on 2026-10-15, -9.99 on
+2026-10-16 and one on 2026-10-14 with no amount. The first two are added, stored as -4510 and
+285000. The one on 2026-10-16 is Plaid's day, so it is left to Plaid. The one with no amount
+is counted and skipped. Importing the same file again adds none and counts the two as
+repeats, because `ofx:` + their ids are stored. The file's closing balance on 2026-12-15 is
+4,812.33 (481233) and the app works out 4,799.93 (479993) for that day, so the answer is
+"off" by 1,240 cents, 12.40. For a card the file's -250.00 is 250.00 owed, so it agrees with
+an app balance of 25000. A "held" balance (Calc 17 holds a figure on days before an account's
+first transaction) is treated as not worked out, so the check says "unknown".
 
 **Assumptions:**
 

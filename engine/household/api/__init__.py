@@ -446,11 +446,13 @@ def create_app(
     @app.post("/api/accounts/history/imports")
     def import_statement(body: StatementFile) -> dict:
         profile = sign_in.opened()
-        return import_history.import_file(profile, file_bytes(body.file), day_for(profile))
+        return import_history.import_file(
+            profile, file_bytes(body.file), day_for(profile), profiles
+        )
 
     @app.delete("/api/accounts/history/imports/{import_id}", status_code=204)
     def remove_import(import_id: int) -> None:
-        import_history.remove(sign_in.opened(), import_id)
+        import_history.remove(sign_in.opened(), import_id, profiles)
 
     @app.get("/api/accounts/{account_id}/transactions")
     def list_transactions(account_id: int, page: int = 1, show: str = "all") -> dict:

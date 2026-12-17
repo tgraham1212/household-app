@@ -16,7 +16,7 @@ contacts nothing outside the PC, and the file itself is not kept (`docs/privacy.
   transaction's import), `ui/src/screens/HistoryScreen.tsx` (Settings › History)
 - **Runs:** when the owner imports a file or removes an import in Settings › History, and
   each time that view is opened
-- **Tests:** `tests/test_layout.py`
+- **Tests:** `tests/test_layout.py`, `tests/test_statement_import.py`
 
 ## The file
 
@@ -55,7 +55,19 @@ accounts. Only bank and card accounts are read."
 
 ## Which days are added
 
-To be written with the import (piece B).
+Each account in the file is matched to one of the owner's checking, savings or credit card
+accounts by the last 4 digits of its number. An account in the file that matches none of the
+owner's, or more than one, is skipped and named in the message; if no account matches, the
+whole import is refused and nothing changes.
+
+For each matched account only the transactions dated before the first transaction Plaid
+gave for it are added (a pending one does not count as Plaid's first). An account with
+nothing from Plaid gets every transaction in the file. A transaction is kept once, under
+`ofx:` followed by the id the file gives it, so the same file imported twice, or a longer
+file later, adds only what is new, and the message counts the repeats. A transaction whose
+amount cannot be read is skipped and counted. Amounts are kept as the file gives them: money
+out negative, money in positive, for bank and card accounts alike. If nothing is added and
+nothing was a repeat, the import is refused with "Nothing to add".
 
 ## Categories
 
@@ -63,11 +75,24 @@ To be written with the vendor's usual category (piece C).
 
 ## The balance check
 
-To be written with the import (piece B).
+After the rows are in, the app compares each account's closing balance in the file with the
+balance it works out for the file's balance day (Calc 17, as the net worth over time does).
+A card's balance in a file is negative when money is owed; the app keeps what is owed as
+positive, so it is turned over first. The answer is "agrees", "off" by an amount (the file's
+less the app's), or "unknown" when the file gives no balance or the app can only hold a
+figure for that day. An "off" answer never stops the import: it tells the owner a
+transaction may be missing or doubled. Both figures are kept with the import.
 
 ## Removing an import
 
-To be written with the import (piece B).
+Settings › History lists each import: its account, the first and last day it covers, how
+many transactions it added and the day it was made. A file that goes into two accounts is two
+imports, each removed alone. Removing an import deletes its transactions, with any category
+the owner set on them, and its entry in the list; the account's other transactions are
+untouched. Both an import and a removal first make a safety copy of the profile
+(`docs/backups.md`); if the copy cannot be made, nothing is changed. If a later import
+skipped some days as repeats of the removed one, those days are empty until the file is
+imported again.
 
 ## Where it is stored
 
