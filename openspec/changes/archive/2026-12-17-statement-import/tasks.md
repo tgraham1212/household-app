@@ -59,8 +59,8 @@ done by Claude. A helper ticks only its own group's boxes.
 - [x] 7.2 Add `tests/test_statement_import.py::test_file_not_kept` (2.19: no copy of the file, no full account number in the profile) and `::test_import_stays_local` (10.26: 0 requests leave the PC, no file written but the profile and its safety copy); describe both in `docs/privacy.md`; verify they pass
 - [x] 7.3 Add the demo profile's import (design Decision 9); open Settings › History, Assets › Net worth and Projections › Monthly on the demo profile, screenshot them and compare with round 8 C revised; verify the bar shows both colours, net worth reaches back 6 months further, and `uv run pytest tests/test_demo_profile.py` passes
 - [x] 7.4 Update `docs/screen-map.md` (Settings › History, built, with its mock-up) and run `openspec validate statement-import --strict`; verify `uv run pytest tests/test_feature_docs.py tests/test_requirements.py` passes
-- [ ] 7.5 Push `statement-import`, open one pull request closing #50 and its four sub-issues and naming #17, and wait for CI; verify Checks, Window and Secret scan are green
-- [ ] 7.6 Demonstration with the owner at the PC: import Bank C's real file (the owner chooses it; only counts are read back), check the message, the bar, the balance check and Monthly's income, try Remove and import again; also the in-person checks still waiting (#53's fixed header and #54's split-adjusted chart in the real window); verify the owner confirms the history and figures make sense
+- [x] 7.5 Push `statement-import`, open one pull request closing #50 and its four sub-issues and naming #17, and wait for CI; verify Checks, Window and Secret scan are green
+- [x] 7.6 Demonstration with the owner at the PC: import Bank C's real file (the owner chooses it; only counts are read back), check the message, the bar, the balance check and Monthly's income, try Remove and import again; also the in-person checks still waiting (#53's fixed header and #54's split-adjusted chart in the real window); verify the owner confirms the history and figures make sense
 
 ## Workflow follow-up
 
