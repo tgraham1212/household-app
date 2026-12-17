@@ -136,6 +136,9 @@ _CATEGORIES = {
     "dining": ("FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
     "fuel": ("TRANSPORTATION", "TRANSPORTATION_GAS"),
     "card payment": ("LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+    "water": ("RENT_AND_UTILITIES", "RENT_AND_UTILITIES_WATER"),
+    "travel": ("TRAVEL", "TRAVEL_LODGING"),
+    "repairs": ("HOME_IMPROVEMENT", "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE"),
 }
 
 
@@ -195,6 +198,15 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
         power = -rng.randint(9000, 13500)
         rows.append((CHECKING, day(12), "City Power & Light", power, "utilities"))
         rows.append((CHECKING, day(18), "Clearwave Internet", -6500, "internet"))
+        # Bills less often than monthly, for Projections: water every three months, and a
+        # cabin booked each August.
+        if first.month in (1, 4, 7, 10):
+            rows.append((CHECKING, day(10), "Riverbend Water & Sewer", -18600, "water"))
+        if first.month == 8:
+            rows.append((CHECKING, day(14), "Lakeview Cabin Rentals", -95000, "travel"))
+        # A new roof: a one-time cost large enough to be listed on its own.
+        if (first.year, first.month) == (2026, 9):
+            rows.append((CHECKING, day(8), "Ridgeline Roofing", -186000, "repairs"))
         rows.append((SAVINGS, day(days), "Interest", rng.randint(900, 1400), "interest"))
 
         # Everyday spending, on the card.

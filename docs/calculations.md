@@ -798,3 +798,117 @@ investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: mark
   first month.
 - Interest and dividends left in a bank account count in saved; in an investment account,
   in markets.
+
+## Calc 18: A usual month and cash ahead
+
+**Module:** `engine/household/calculations/usual_month.py`
+
+**Formula:**
+
+- **Kind** of a spending entry: Scheduled when its vendor's money out is recurring (Calc 6,
+  the owner's marks included); otherwise Everyday when its category is Everyday; otherwise
+  One-time. Spending with no category is Discretionary.
+- **Months used:** the whole months of history, up to 12.
+- **Income** = Σ recurring money in, each `a year ÷ 12`. **Scheduled** = Σ recurring money
+  out, each `a year ÷ 12`, split by its category's Essential setting.
+- **Everyday** = Σ over Everyday categories of the usual month (Calc 7) of their Everyday
+  entries.
+- **Set-aside** = Σ One-time spending in the months used ÷ their number.
+- **Left over** = income − (scheduled + everyday + set-aside). **To investments** = money put
+  into Brokerage accounts (Calc 11) ÷ months used, never below 0. **Cash grows by** = left
+  over − to investments.
+- **Cushion** = checking and savings balances ÷ the Essential part of a usual month, to 0.1
+  months.
+- **Cash ahead:** today's cash, then at each of the next 12 month ends the one before, plus
+  income due and less bills due, less everyday + set-aside + to investments (the first month
+  × days left ÷ days in the month). Each bill falls on the days found by stepping on from its
+  next date by its rhythm (Calc 6); only bills after today count in the first month. Bills
+  every three months or every year are named at the month they fall due.
+- **Loan payments** (Calc 15): a loan with a known next payment whose payment has no
+  recurring money out within 1% of it (the recurring item's usual amount against the
+  payment) is added as a Scheduled Essential bill of the payment every month, named after
+  the loan and due from its next payment day. A recurring payment settles one loan only.
+- **Each month:** for each of the whole months used, the Scheduled, Everyday and One-time
+  spending and the income as posted. Then this month, counted whole (days already gone
+  included, so its bar compares with the past months), and the 5 after it: the bills and
+  income falling due in the month, a usual month's everyday spending and the set-aside.
+- **One-time costs list:** each One-time entry of 250.00 or more, largest first, then the
+  smaller ones grouped by category (count and total, largest first). The rows add up to all
+  the One-time spending of the months used.
+- **No whole month of history:** the usual month, set-aside, cushion, months and cash ahead
+  are not known, and the answer says so.
+
+**Data sources:** posted transactions and their categories (`transactions`, `categories`),
+the recurring items (Calc 6), the latest balances of checking and savings accounts, the money
+put into Brokerage accounts (Calc 11), and each loan's next payment (Calc 15). Nothing worked
+out here is stored.
+
+**Description:** A household with 6,240.00 of recurring pay a month, 2,760.00 of recurring
+bills, 1,281.00 of usual everyday spending and 5,880.00 of one-time costs over 12 months has
+a set-aside of 490.00 and 1,709.00 left over each month.
+
+**Assumptions:**
+
+- The months ahead repeat the usual month; a bill or pay rise not yet seen is not foreseen.
+- A loan payment not found among the recurring bills is added as one (requirement 14.5).
+- A loan whose next payment day is not known is added from the 1st of next month.
+- Money taken out of Brokerage accounts over the months used counts as nothing put in
+  (money to investments is never below 0); Retirement contributions come from pay before it
+  reaches the bank and do not change the cash.
+- A recurring item that has ended is not projected, but its old payments stay Scheduled.
+
+## Calc 19: The long term
+
+**Module:** `engine/household/calculations/long_term.py`
+
+**Formula:**
+
+- The model steps one month at a time for 240 months; step `k` ends on the last day of the
+  month `k` months after this one. `y` is the whole years passed (0 for steps 1 to 12),
+  `m = (1 + R)^(1/12) − 1` for a yearly return `R`. Every rate is an exact decimal and each
+  balance is rounded half to even to the cent after each step. A "year" is 12 steps; the
+  answer has today and every 12th step after it (21 points).
+- **Cash** (checking and savings): + income × (1 + raise)^y − other spending ×
+  (1 + inflation)^y − each loan's escrow × (1 + inflation)^y − principal and interest while
+  the loan runs − to investments. **Other spending** is the usual month's spending less the
+  payment of each loan carried on its schedule; that payment is taken back as principal and
+  interest (fixed, until the payoff month) plus escrow (raised by inflation, for as long as
+  the projection runs). A loan without a schedule keeps its whole payment inside other
+  spending.
+- **Left over:** when the owner chose that money left over goes to investments, a step's cash
+  growth (income − spending − escrow − principal and interest − to investments) above 0 is
+  added to Brokerage instead of cash.
+- **Investments (Brokerage):** × (1 + m) + to investments (+ the cash growth above).
+  **Retirement:** × (1 + m) + the Retirement money put in a month. Brokerage contributions
+  come out of cash; Retirement contributions do not, as they come straight from pay.
+- **Homes:** today's value × (1 + g)^(k ÷ 12), from each home's yearly growth (Calc 16),
+  not compounded on rounded values.
+- **Debts** (negative): a loan follows Calc 15's schedule: each payment's interest is the
+  balance × the monthly rate, the last payment clears the balance, and a payment falls in the
+  step of its month (a payment still to come this month falls in step 1). After the payoff
+  the loan owes 0. Cards and loans without a schedule hold at what they owe. **Other** (the
+  accounts that are neither bank, investment, card nor loan) holds.
+- **Range:** expected uses the expected return and each home's typical growth; low the low
+  return and slowest growth; high the high return and fastest growth. Cash, debts and other
+  are the same in all three. A home without growth figures is held in all three.
+- **Today's dollars:** figure ÷ (1 + inflation)^(k ÷ 12), to the cent.
+- **Mortgage paid off:** the payoff month (Calc 15) of the loan linked to the primary
+  residence, else of the largest loan with a schedule. **Cash below zero:** the first year
+  whose point has cash below 0.
+- **With no whole month of history** there is no usual month: cash is held, nothing is put
+  into investments, and the loans still follow their schedules.
+
+**Data sources:** the usual month (Calc 18: its income, its spending, the loan payments it
+holds, and the money put into Brokerage and Retirement accounts), today's balances (Calc 9),
+the money put into investment accounts (Calc 11), each loan's schedule (Calc 15), each home's
+value and growth (Calc 16), and the assumptions in Settings › Assumptions. Nothing worked out
+here is stored.
+
+**Description:** 10,000.00 invested at 7.5% a year with 100.00 put in each month is
+21,562.82 after 60 steps; with 2.5% inflation that is 19,058.39 in today's dollars.
+
+**Assumptions:**
+
+- Returns and growth are steady from year to year; markets that rise and fall are shown
+  only by the low and high range.
+- Figures are before tax.

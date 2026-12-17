@@ -17,7 +17,7 @@ import {
 } from "./checks";
 import { faviconSvg, tokensCss } from "./generate";
 import { oklchToHex, tokenHex } from "./hex";
-import { categoryColor, categoryColors, colors, pairings } from "./tokens";
+import { categoryColor, categoryColors, colors, kindOrder, pairings } from "./tokens";
 
 const withChange = (change: Palette): Palette => ({ ...colors, ...change });
 
@@ -79,6 +79,14 @@ test("neighbouring category colours stay apart for colour-blind readers", () => 
   const alike = colourBlindFindings(withChange({ "category-2": [0.57, 0.1, 245] }), categoryColors);
   expect(alike.length).toBeGreaterThanOrEqual(3);
   expect(alike[0]).toMatch(/^category-1 and category-2 differ by \d+\.\d under protanopia; they need at least 8\.$/);
+});
+
+test("the kinds of spending stay apart for colour-blind readers, in the order they are shown", () => {
+  expect(colourBlindFindings(colors, kindOrder)).toEqual([]);
+  expect(colourBlindFindings(colors, ["kind-scheduled", "kind-one-time"])).toEqual([]);
+
+  const alike = colourBlindFindings(withChange({ "kind-everyday": [0.57, 0.1, 245] }), kindOrder);
+  expect(alike[0]).toMatch(/^kind-scheduled and kind-everyday differ by \d+\.\d under /);
 });
 
 test("category tokens reproduce the approved hex values", () => {

@@ -25,6 +25,7 @@ from household.calculations.vendors import vendor_key
 from household.cashflow.records import CashFlowProblem, read_choices
 from household.connections.views import money
 from household.investments import views as investment_views
+from household.projections import settings as projection_settings
 from household.protection.opened import OpenProfile
 
 CURRENCY = "USD"
@@ -546,6 +547,7 @@ def categories_view(profile: OpenProfile, today: date) -> dict:
     """Groups and categories, vendor rules and the bank labels seen in the last 12 months
     (requirement 11.9)."""
     held = _read(profile)
+    flags = projection_settings.category_flags(profile)
     with profile.read() as connection:
         group_rows = connection.execute(
             "SELECT * FROM category_groups ORDER BY position"
@@ -559,7 +561,13 @@ def categories_view(profile: OpenProfile, today: date) -> dict:
             "name": group["name"],
             "counts_as": group["counts_as"],
             "categories": [
-                {"id": c.id, "name": c.name}
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    # Requirement 11.28: Essential or Discretionary, Everyday or not.
+                    "essential": flags[c.id].essential,
+                    "everyday": flags[c.id].everyday,
+                }
                 for c in sorted(
                     (c for c in held.choices.categories.values() if c.group_id == group["id"]),
                     key=lambda c: c.position,

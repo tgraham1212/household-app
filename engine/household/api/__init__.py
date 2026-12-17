@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, StrictFloat, StrictInt, StrictStr
+from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt, StrictStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
@@ -35,6 +35,9 @@ from household.investments import accounts as investment_accounts
 from household.investments import views as investment_views
 from household.investments.views import InvestmentProblem
 from household.profiles import ProfileError, ProfileStore
+from household.projections import ProjectionProblem
+from household.projections import settings as projection_settings
+from household.projections import views as projection_views
 from household.protection import ProtectionError, clipboard
 from household.protection.signin import SignIn
 from household.real_estate import reading as home_reading
@@ -71,6 +74,7 @@ _CONNECTION_REFUSALS = {
 _CASH_FLOW_REFUSALS = {"invalid": 400, "missing": 404, "exists": 409}
 _INVESTMENT_REFUSALS = {"invalid": 400, "missing": 404}
 _REAL_ESTATE_REFUSALS = {"invalid": 400, "missing": 404}
+_PROJECTION_REFUSALS = {"invalid": 400, "missing": 404, "not_built": 501}
 # The standard answer to a badly formed request repeats what was sent, which for
 # these requests could be a password. This sentence is sent instead.
 NOT_UNDERSTOOD = "The request was not understood."
@@ -184,8 +188,23 @@ class NewCategory(BaseModel):
     name: StrictStr
 
 
-class CategoryName(BaseModel):
-    name: StrictStr
+class CategoryChange(BaseModel):
+    # Any of: a new name, Essential (true) or Discretionary (false), Everyday or not.
+    name: StrictStr | None = None
+    essential: StrictBool | None = None
+    everyday: StrictBool | None = None
+
+
+class NewAssumptions(BaseModel):
+    # Percentages a year with at most 2 decimals, where money left over goes, or
+    # defaults: true to put them back (requirement 14.19).
+    return_low: StrictInt | StrictFloat | StrictStr | None = None
+    return_expected: StrictInt | StrictFloat | StrictStr | None = None
+    return_high: StrictInt | StrictFloat | StrictStr | None = None
+    raise_: StrictInt | StrictFloat | StrictStr | None = Field(default=None, alias="raise")
+    inflation: StrictInt | StrictFloat | StrictStr | None = None
+    left_over: StrictStr | None = None
+    defaults: StrictBool | None = None
 
 
 class TransactionCategory(BaseModel):
@@ -298,6 +317,10 @@ def create_app(
     @app.exception_handler(RealEstateProblem)
     async def real_estate_refused(request: Request, error: RealEstateProblem) -> JSONResponse:
         return refusal(_REAL_ESTATE_REFUSALS.get(error.kind, 500), str(error))
+
+    @app.exception_handler(ProjectionProblem)
+    async def projection_refused(request: Request, error: ProjectionProblem) -> JSONResponse:
+        return refusal(_PROJECTION_REFUSALS.get(error.kind, 500), str(error))
 
     @app.exception_handler(clipboard.ClipboardError)
     async def clipboard_refused(request: Request, error: clipboard.ClipboardError) -> JSONResponse:
@@ -508,8 +531,14 @@ def create_app(
         return {"id": records.add_category(sign_in.opened(), body.group_id, body.name)}
 
     @app.put("/api/categories/{category_id}", status_code=204)
-    def rename_category(category_id: int, body: CategoryName) -> None:
-        records.rename_category(sign_in.opened(), category_id, body.name)
+    def change_category(category_id: int, body: CategoryChange) -> None:
+        profile = sign_in.opened()
+        if body.name is not None:
+            records.rename_category(profile, category_id, body.name)
+        if body.essential is not None or body.everyday is not None:
+            projection_settings.set_category_flags(
+                profile, category_id, body.essential, body.everyday
+            )
 
     @app.put("/api/categories/transactions/{transaction_id}", status_code=204)
     def set_transaction_category(transaction_id: int, body: TransactionCategory) -> None:
@@ -531,6 +560,27 @@ def create_app(
         profile = sign_in.opened()
         decision = body.decision.replace("-", "_") if body.decision else None
         records.mark_vendor(profile, body.vendor, decision, day_for(profile))
+
+    # -- projections (docs/projections.md) -------------------------------------------
+
+    @app.get("/api/projections/monthly")
+    def show_monthly() -> dict:
+        profile = sign_in.opened()
+        return projection_views.monthly(profile, day_for(profile))
+
+    @app.get("/api/projections/long-term")
+    def show_long_term() -> dict:
+        profile = sign_in.opened()
+        return projection_views.long_term(profile, day_for(profile))
+
+    @app.get("/api/settings/assumptions")
+    def show_assumptions() -> dict:
+        return projection_settings.assumptions_answer(sign_in.opened())
+
+    @app.put("/api/settings/assumptions")
+    def set_assumptions(body: NewAssumptions) -> dict:
+        given = body.model_dump(exclude_none=True, by_alias=True)
+        return projection_settings.set_assumptions(sign_in.opened(), given)
 
     # -- real estate --------------------------------------------------------------
 

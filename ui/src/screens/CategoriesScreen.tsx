@@ -46,13 +46,15 @@ export interface CategoriesScreenProps {
   onChangeGroup: (groupId: number, change: GroupChange) => Promise<unknown>;
   onAddCategory: (groupId: number, name: string) => Promise<unknown>;
   onRenameCategory: (categoryId: number, name: string) => Promise<unknown>;
+  /** Mark a category Essential or Discretionary, Everyday or not (requirement 11.28). */
+  onSetCategorySettings: (categoryId: number, settings: { essential?: boolean; everyday?: boolean }) => Promise<unknown>;
   onRemoveRule: (ruleId: number) => Promise<unknown>;
   /** Send a label to a category, or with null to To sort. */
   onMatchLabel: (label: string, categoryId: number | null) => Promise<unknown>;
 }
 
 /** Where a refusal is shown: beside the form or table that sent the change. */
-type Place = "groups" | "edit" | "add" | "rules" | "labels";
+type Place = "groups" | "edit" | "add" | "settings" | "rules" | "labels";
 
 function counted(count: number, one: string, many: string): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
@@ -64,6 +66,7 @@ export function CategoriesScreen({
   onChangeGroup,
   onAddCategory,
   onRenameCategory,
+  onSetCategorySettings,
   onRemoveRule,
   onMatchLabel,
 }: CategoriesScreenProps) {
@@ -203,6 +206,64 @@ export function CategoriesScreen({
             />
           )}
           <AddGroup busy={busy} refusal={refusal("add")} onAdd={(name, countsAs) => send("add", () => onAddGroup(name, countsAs))} />
+        </div>
+      </Panel>
+
+      <Panel title="Essential and everyday" note="spending categories">
+        <div className={styles.section}>
+          {refusal("settings")}
+          {groups
+            .filter((group) => group.counts_as === "spending")
+            .map((group, index) => (
+              <div key={group.id} className={styles.settings}>
+                <h3 className={styles.settingsTitle}>{group.name}</h3>
+                <DataTable
+                  caption={`Settings for ${group.name}`}
+                  rows={group.categories}
+                  rowKey={(category) => String(category.id)}
+                  showHeadings={index === 0}
+                  columns={[
+                    { id: "category", header: "Category", rowHeader: true, cell: (category) => category.name },
+                    {
+                      id: "essential",
+                      header: "Essential or Discretionary",
+                      cell: (category) => (
+                        <select
+                          aria-label={`${category.name}: Essential or Discretionary`}
+                          className={`${views.select} ${styles.counts}`}
+                          value={category.essential ? "essential" : "discretionary"}
+                          disabled={busy}
+                          onChange={(event) =>
+                            void send("settings", () =>
+                              onSetCategorySettings(category.id, { essential: event.target.value === "essential" }),
+                            )
+                          }
+                        >
+                          <option value="essential">Essential</option>
+                          <option value="discretionary">Discretionary</option>
+                        </select>
+                      ),
+                    },
+                    {
+                      id: "everyday",
+                      header: "Everyday",
+                      cell: (category) => (
+                        <input
+                          type="checkbox"
+                          aria-label={`${category.name}: Everyday`}
+                          className={styles.tick}
+                          checked={category.everyday}
+                          disabled={busy}
+                          onChange={(event) =>
+                            void send("settings", () => onSetCategorySettings(category.id, { everyday: event.target.checked }))
+                          }
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            ))}
         </div>
       </Panel>
 

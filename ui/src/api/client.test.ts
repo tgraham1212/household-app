@@ -27,6 +27,7 @@ import {
   transactionPage,
   yearGrid,
 } from "../fixtures/sample";
+import { assumptions, assumptionDefaults, longTerm, monthly } from "../fixtures/projections";
 import {
   addCategory,
   addGroup,
@@ -43,6 +44,11 @@ import {
   getPerformance,
   getTaxRates,
   getTrades,
+  getAssumptions,
+  getLongTerm,
+  getMonthly,
+  setAssumptions,
+  setCategorySettings,
   setInvestmentType,
   setTaxRates,
   getCalendar,
@@ -320,6 +326,7 @@ test("the owner's category changes are local records with the bodies the engine 
     { status: 204 },
     { status: 204 },
     { status: 204 },
+    { status: 204 },
   );
 
   await setTransactionCategory(596, 15, true);
@@ -328,6 +335,7 @@ test("the owner's category changes are local records with the bodies the engine 
   await changeGroup(17, { position: 2 });
   expect(await addCategory(17, "Moorings")).toBe(78);
   await renameCategory(78, "Mooring fees");
+  await setCategorySettings(78, { essential: true, everyday: false });
   await removeVendorRule(1);
   await matchBankLabel("TRAVEL/FLIGHTS", null);
   await markVendor("Tunebox", "one_time");
@@ -339,6 +347,7 @@ test("the owner's category changes are local records with the bodies the engine 
     { method: "PUT", path: "/api/categories/groups/17", body: { position: 2 } },
     { method: "POST", path: "/api/categories", body: { group_id: 17, name: "Moorings" } },
     { method: "PUT", path: "/api/categories/78", body: { name: "Mooring fees" } },
+    { method: "PUT", path: "/api/categories/78", body: { essential: true, everyday: false } },
     { method: "DELETE", path: "/api/categories/vendor-rules/1", body: undefined },
     { method: "PUT", path: "/api/categories/bank-labels/TRAVEL%2FFLIGHTS", body: { category_id: null } },
     { method: "PUT", path: "/api/recurring/vendors", body: { vendor: "Tunebox", decision: "one_time" } },
@@ -397,6 +406,30 @@ test("the investment requests go to the addresses of docs/local-api.md and give 
     { method: "GET", path: "/api/settings/tax-rates", body: undefined },
     { method: "PUT", path: "/api/settings/tax-rates", body: { income: "22", long_term: "20", state: "5" } },
     { method: "PUT", path: "/api/settings/tax-rates", body: { defaults: true } },
+  ]);
+});
+
+test("the projections requests go to the addresses of docs/local-api.md and give back what the engine sent", async () => {
+  answers.push(
+    { status: 200, body: monthly },
+    { status: 200, body: longTerm },
+    { status: 200, body: assumptions },
+    { status: 200, body: { ...assumptions, inflation: "3" } },
+    { status: 200, body: assumptions },
+  );
+
+  expect(await getMonthly()).toEqual(monthly);
+  expect(await getLongTerm()).toEqual(longTerm);
+  expect(await getAssumptions()).toEqual(assumptions);
+  expect((await setAssumptions({ ...assumptionDefaults, inflation: "3" })).inflation).toBe("3");
+  expect(await setAssumptions("defaults")).toEqual(assumptions);
+
+  expect(sent).toEqual([
+    { method: "GET", path: "/api/projections/monthly", body: undefined },
+    { method: "GET", path: "/api/projections/long-term", body: undefined },
+    { method: "GET", path: "/api/settings/assumptions", body: undefined },
+    { method: "PUT", path: "/api/settings/assumptions", body: { ...assumptionDefaults, inflation: "3" } },
+    { method: "PUT", path: "/api/settings/assumptions", body: { defaults: true } },
   ]);
 });
 

@@ -217,11 +217,33 @@ const STARTING: readonly [string, "spending" | "income" | "not_counted", readonl
   ["Transfers", "not_counted", ["To savings", "To investments", "Card payments", "Between my accounts"]],
 ];
 
+/** The starting list's Essential categories, as the engine marks them (requirement 11.28). */
+const ESSENTIAL: ReadonlySet<string> = new Set([
+  "Mortgage/rent", "Property taxes", "HOA/common charges", "Home insurance", "Maintenance & repairs",
+  "Electricity", "Gas/oil", "Water & sewer", "Trash", "Phone", "Internet",
+  "Groceries",
+  "Car payment/lease", "Fuel", "Auto insurance", "Repairs", "Parking & tolls", "Public transit", "Registration & fees", "Tickets",
+  "Health insurance", "Doctor & dentist", "Pharmacy", "Life insurance",
+  "Personal supplies",
+  "Childcare & babysitting", "Tuition & school fees", "School supplies",
+  "Pet supplies", "Vet",
+  "Federal tax", "State & local tax", "Lawyer", "Accountant & tax prep",
+  "Student loan", "Personal loan",
+  "Bank fees", "Postage",
+]);
+
+/** The starting list's Everyday categories. */
+const EVERYDAY: ReadonlySet<string> = new Set([
+  "Groceries", "Dining out", "Fast food & coffee",
+  "Fuel", "Parking & tolls", "Public transit", "Taxi & rideshare",
+  "Pharmacy", "Personal supplies", "Pet supplies",
+]);
+
 export interface SampleGroup {
   id: number;
   name: string;
   counts_as: "spending" | "income" | "not_counted";
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; essential: boolean; everyday: boolean }[];
 }
 
 export const startingGroups: SampleGroup[] = (() => {
@@ -230,7 +252,12 @@ export const startingGroups: SampleGroup[] = (() => {
     id: index + 1,
     name,
     counts_as,
-    categories: names.map((category) => ({ id: next++, name: category })),
+    categories: names.map((category) => ({
+      id: next++,
+      name: category,
+      essential: ESSENTIAL.has(category),
+      everyday: EVERYDAY.has(category),
+    })),
   }));
 })();
 

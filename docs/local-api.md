@@ -114,12 +114,12 @@ logs warnings only, and never the body of a request.
 | GET | `/api/cash-flow/by-category` | no | One group's (`?group=`) or category's (`?category=`) last 12 months against its usual month, and its transactions. |
 | GET | `/api/cash-flow/income` | no | Income from each source in each of the last 12 months, and the latest month's deposits. |
 | GET | `/api/cash-flow/recurring` | no | Recurring items by how often they come, the recurring money in and out a month, and the vendors to sort. |
-| GET | `/api/categories` | no | The groups in the owner's order with their categories, the vendor rules, and the bank labels seen in the last 12 months with their categories. |
+| GET | `/api/categories` | no | The groups in the owner's order with their categories, each with whether it is Essential and whether it is Everyday, the vendor rules, and the bank labels seen in the last 12 months with their categories. |
 | GET | `/api/categories/transactions/{transaction_id}/reach` | no | How many other transactions a rule "every time" for this transaction's vendor would move into `?category=`. |
 | POST | `/api/categories/groups` | yes | Adds a group, last in the owner's order, with what it counts as. |
 | PUT | `/api/categories/groups/{group_id}` | yes | Renames a group, changes what it counts as, or moves it to a place in the order. |
 | POST | `/api/categories` | yes | Adds a category, last in the group it names. |
-| PUT | `/api/categories/{category_id}` | yes | Renames a category. |
+| PUT | `/api/categories/{category_id}` | yes | Renames a category, marks it Essential or Discretionary, or marks it Everyday or not; any of the three may be given. |
 | PUT | `/api/categories/transactions/{transaction_id}` | yes | Sets one transaction's category, or with `every_time` the rule for its vendor. A category of null clears the change. |
 | DELETE | `/api/categories/vendor-rules/{rule_id}` | yes | Removes a vendor rule. |
 | PUT | `/api/categories/bank-labels/{label}` | yes | Matches a bank label to a category, or with null sends it to "To sort". |
@@ -137,6 +137,10 @@ logs warnings only, and never the body of a request.
 | GET | `/api/investments/trades` | no | Trades for `?accounts=`, `?term=any`, `long` or `short`, and `?sold=last-2-years` or a year: the figures, each trade sold, the groups, and for Brokerage whatever the filters, the tax for each year and the lots long term soon. |
 | GET | `/api/settings/tax-rates` | no | The tax rates for income, long term and state, and their defaults. |
 | PUT | `/api/settings/tax-rates` | yes | Keeps the tax rates `{income, long_term, state}`, each a percent from 0 to 60 with at most 2 decimal places; `{defaults: true}` puts back 22, 15 and 5. |
+| GET | `/api/settings/assumptions` | no | The projections' assumptions: the market return low, expected and high, income raises and inflation, each a percent a year, where money left over goes, and their defaults (`docs/projections.md`). |
+| PUT | `/api/settings/assumptions` | yes | Keeps the projections' assumptions `{return_low, return_expected, return_high, raise, inflation, left_over}`: returns from -20 to 30 with low ≤ expected ≤ high, raises from -10 to 20, inflation from 0 to 20, each with at most 2 decimal places, and `cash` or `investments`; `{defaults: true}` puts back 4.5, 7.5, 9.5, 3.5, 2.5 and `cash`, leaving the tax rates as they are. |
+| GET | `/api/projections/monthly` | no | Projections › Monthly: a usual month from income to cash growth with its six kinds of spending, the set-aside for one-time costs, the cash cushion, each of the last 12 months and the next 6 by kind, cash at each of the next 12 month ends with the bills named, and the one-time costs of the last 12 months. Worked out on request; nothing is kept. |
+| GET | `/api/projections/long-term` | no | Projections › Long term: net worth and each of its parts today and every year for 20 years, expected, low and high, with today's dollars; the assumptions used, the contributions, the year the mortgage is paid off, the parts held level, and the first year cash falls below 0. Worked out on request; nothing is kept. |
 | GET | `/api/connections` | no | Lists the connected institutions and what needs attention, how many logins held on this PC are waiting to be taken over, how many of Plaid's 10 logins are used, and how a refresh or a linking page under way is going. Contacts nothing outside the PC. |
 | POST | `/api/connections/take-over` | yes | Attaches the logins already held on this PC to the open profile. Asks Plaid once about each; creates no login. |
 | POST | `/api/connections` | yes | Starts connecting a new institution: opens Plaid's page in the owner's default browser and waits for it in the background. |

@@ -22,6 +22,14 @@
   --color-category-5: oklch(0.62 0.105 95);
   --color-category-6: oklch(0.53 0.105 340);
   --color-category-7: oklch(0.694 0.105 24.5);
+  --color-kind-scheduled: oklch(0.56 0.106 250.2);
+  --color-kind-scheduled-light: oklch(0.74 0.07 250.2);
+  --color-kind-everyday: oklch(0.681 0.105 190);
+  --color-kind-everyday-light: oklch(0.83 0.06 190);
+  --color-kind-one-time: oklch(0.5592 0.1046 69.9);
+  --color-kind-one-time-light: oklch(0.75 0.075 69.9);
+  --color-range-band: oklch(0.24 0.03 92);
+  --color-range-edge: oklch(0.6 0.045 92);
   --shade-min: 10%;
   --shade-max: 40%;
   --font-heading: "Zilla Slab", Georgia, serif;

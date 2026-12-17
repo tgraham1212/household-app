@@ -107,3 +107,35 @@
   gap: var(--space-6) 30px;
   align-items: start;
 }
+
+/* Essential and everyday: each spending group's categories with their two settings. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The same columns in every group's table, so the settings line up down the panel. (Not
+   table-layout: fixed: with the headings hidden, it shares the width out evenly.) */
+.settings :is(th, td):nth-child(1) {
+  width: 40%;
+}
+
+.settings :is(th, td):nth-child(2) {
+  width: 220px;
+}
+
+.settingsTitle {
+  margin: 0;
+  color: var(--color-text-quiet);
+  font: inherit;
+  font-weight: 600;
+}
+
+.tick {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}

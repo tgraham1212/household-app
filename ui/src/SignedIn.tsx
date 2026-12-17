@@ -16,7 +16,10 @@ import {
   getByCategory,
   getCalendar,
   getCategories,
+  getAssumptions,
   getDebts,
+  getLongTerm,
+  getMonthly,
   getHolding,
   getIncome,
   getInvestmentHoldings,
@@ -46,9 +49,14 @@ import {
   renewConnection,
   setAccountKind,
   setInvestmentType,
+  setAssumptions,
+  setCategorySettings,
   setTaxRates,
   takeOverConnections,
   type Account,
+  type Assumptions,
+  type LongTerm,
+  type Monthly,
   type AccountChoice,
   type AccountKind,
   type ByCategory,
@@ -93,6 +101,8 @@ import { CategoriesScreen } from "./screens/CategoriesScreen";
 import { DebtsScreen } from "./screens/DebtsScreen";
 import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
 import { IncomeScreen } from "./screens/IncomeScreen";
+import { LongTermScreen } from "./screens/LongTermScreen";
+import { MonthlyScreen } from "./screens/MonthlyScreen";
 import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
 import { OverviewScreen } from "./screens/OverviewScreen";
 import { RealEstateScreen } from "./screens/RealEstateScreen";
@@ -246,6 +256,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const debts = useEngine<Debts>(shown === "assets/debts" ? getDebts : null, [asked], failed);
   const properties = useEngine<Properties>(shown === "settings/real-estate" ? getProperties : null, [asked], failed);
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
+  const assumptions = useEngine<Assumptions>(shown === "settings/assumptions" ? getAssumptions : null, [asked], failed);
+  // A projections view not built yet asks the engine nothing.
+  const built = isBuilt(place.section, place.view);
+  const monthly = useEngine<Monthly>(shown === "projections/monthly" && built ? getMonthly : null, [asked], failed);
+  const longTerm = useEngine<LongTerm>(shown === "projections/long-term" && built ? getLongTerm : null, [asked], failed);
   const overview = useEngine<Overview>(
     shown === "overview/overview" ? () => getOverview(period) : null,
     [period, asked],
@@ -400,6 +415,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onChangeGroup={(id, change) => changeGroup(id, change).then(changed)}
         onAddCategory={(groupId, name) => addCategory(groupId, name).then(changed)}
         onRenameCategory={(id, name) => renameCategory(id, name).then(changed)}
+        onSetCategorySettings={(id, settings) => setCategorySettings(id, settings).then(changed)}
         onRemoveRule={(id) => removeVendorRule(id).then(changed)}
         onMatchLabel={(label, categoryId) => matchBankLabel(label, categoryId).then(changed)}
       />
@@ -455,8 +471,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     view = (
       <AssumptionsScreen
         rates={taxRates}
+        assumptions={assumptions ?? undefined}
         onSave={(rates) => setTaxRates(rates).then(changed)}
-        onDefaults={() => setTaxRates("defaults").then(changed)}
+        onSaveAssumptions={(values) => setAssumptions(values).then(changed)}
+        onDefaults={() => Promise.all([setTaxRates("defaults"), setAssumptions("defaults")]).then(changed)}
       />
     );
   } else if (shown === "settings/real-estate" && properties) {
@@ -469,6 +487,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onRemove={(id) => removeProperty(id).then(changed)}
       />
     );
+  } else if (shown === "projections/monthly" && monthly) {
+    view = <MonthlyScreen monthly={monthly} />;
+  } else if (shown === "projections/long-term" && longTerm) {
+    view = <LongTermScreen longTerm={longTerm} onOpenAssumptions={() => go("settings", "assumptions")} />;
   } else if (shown === "settings/status") {
     view = <StatusScreen status={status} />;
   }

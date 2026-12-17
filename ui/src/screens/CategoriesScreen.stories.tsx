@@ -16,6 +16,7 @@ const meta = {
     onChangeGroup: done,
     onAddCategory: done,
     onRenameCategory: done,
+    onSetCategorySettings: done,
     onRemoveRule: done,
     onMatchLabel: done,
   },
@@ -65,8 +66,19 @@ export const Changing: Story = {
           setChoices({
             ...choices,
             groups: groups.map((group) =>
-              group.id === groupId ? { ...group, categories: [...group.categories, { id: next++, name }] } : group,
+              group.id === groupId ? { ...group, categories: [...group.categories, { id: next++, name, essential: false, everyday: false }] } : group,
             ),
+          });
+        }}
+        onSetCategorySettings={async (categoryId, settings) => {
+          setChoices({
+            ...choices,
+            groups: groups.map((group) => ({
+              ...group,
+              categories: group.categories.map((category) =>
+                category.id === categoryId ? { ...category, ...settings } : category,
+              ),
+            })),
           });
         }}
         onRemoveRule={async (ruleId) => {

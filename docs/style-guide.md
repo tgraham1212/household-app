@@ -103,6 +103,14 @@ never the only sign.
 Gains are teal and losses red-orange, not green and red, because that pair stays apart for
 the commonest form of colour blindness. A gain or loss always carries a sign as well.
 
+Projections colour spending by its kind, not its category: `kind-scheduled`,
+`kind-everyday` and `kind-one-time` take the hues of categories 1 to 3, and each has a
+lighter `-light` step for the Discretionary part (`kindColors` and `kindOrder` in
+`ui/src/tokens/tokens.ts`). The six stay apart for colour-blind readers in the order the
+usual month shows them, Essential then Discretionary, and a test checks it. A projection's
+range is a `range-band` fill between low and high, with the low and high lines in
+`range-edge` and the expected line in the accent colour over the band.
+
 ## How to add or change a token
 
 1. Edit `ui/src/tokens/tokens.ts`. For a colour, derive it from an existing hue where you can.
@@ -242,7 +250,7 @@ chart takes its colours from the tokens through that file.
 | Chart | The question it answers | Looks like |
 |---|---|---|
 | `ui/src/charts/TrendChart.tsx` | Where is this figure heading? | A line over time. A projection is a dashed line inside a band for its likely range. The value axis does not start at zero, so the direction of travel is visible. |
-| `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. |
+| `ui/src/charts/StackedColumns.tsx` | How big is the total each period, and what is it made of? | One column per period, split into parts with a small gap between them. Good for the total and for the bottom part; the parts higher up are hard to compare across periods, so use the next chart for those. It may carry a line across the columns, named in the legend (income on Monthly), and mark the last few periods as ahead: fainter, with "ahead" at the top of their band. |
 | `ui/src/charts/ColumnsAgainstUsual.tsx` | Is this period out of the ordinary? | One column per period, the latest in the accent colour, against a dashed line at the usual level. |
 | `ui/src/charts/ReturnChart.tsx` | How has each account done against the market? | One line per account in the category colours, in the order of the by-account table, with the S&P 500 as a dashed line in the quiet text colour. Each line is named in the legend and again at its right end with its latest value; names that would touch are moved apart, and the room on the right fits the longest name. Shows returns with a line at zero, or values in dollars. |
 | `ui/src/charts/PriceChart.tsx` | How does what was paid compare with the price? | A holding's close over 24 months in the text colour, a ringed dot (category 2) at each buy, and a dashed accent line at the average price paid, with the latest close written at the line's end. The price axis does not start at zero. |
@@ -251,6 +259,10 @@ chart takes its colours from the tokens through that file.
 | `ui/src/charts/NetWorthLine.tsx` | How has net worth moved? | Net worth at each month end as an accent line over a faint area, the latest figure marked and written at the line's end. When every month end is above 0, the axis starts at a round figure near the lowest one, not at 0 (requirement 13.27). |
 | `ui/src/charts/MonthParts.tsx` | How much came from saving, markets and home values? | A bar a month: the parts that added stacked above 0 and those that took away below it, 2px apart, with a short text-coloured line at the month's net change, ringed in the surface colour where it crosses a bar. Saved takes category 5 and markets category 2, as in the mock-up; home values takes category 6. The three pass the palette validator next to each other on both surfaces (`netWorthPartColors` in `ui/src/tokens/tokens.ts`). |
 | `ui/src/charts/LoanYears.tsx` | How much of each year's payments pays the loan down? | The stacked columns: a column a year until the loan is paid off, principal (category 2) at the bottom and interest in the muted colour above it (`loanPartColors`). Interest is quiet on purpose; it is named in the legend. |
+| `ui/src/charts/UsualSteps.tsx` | Where does a usual month's income go? | A row for each step, named at the left with its signed amount at the right: income as a text-coloured bar, each cost a bar stepping in from the right end of what was left in its kind's colour (`kindColors`: Essential in the strong step, Discretionary in the light one; "Moved to investments" in the muted colour), and each subtotal ("Essentials covered", "Left over", "Cash grows by") as an outlined bar in bold. Rows are named directly, so there is no legend. Pointing at a row names it and its amount. |
+| `ui/src/charts/CushionBar.tsx` | How many months would the cash last, against the usual 3 to 6? | One 12px bar in the accent colour over a track, the usual range shaded and named above it, months along the foot. The scale runs to 9 months and then grows in steps of 3 so a figure past it is never cut short. |
+| `ui/src/charts/CashAhead.tsx` | Will the cash cover what is coming? | Cash from today and at each of the next 12 month ends as an accent line, the value axis starting at 0, a dashed muted line at 3 months of essentials named beside it, a ringed dot with the bill's name where a bill paid every three months or every year falls due, and the last figure written at the line's end. Pointing at a month names its cash and any bill due. |
+| `ui/src/charts/RangeLine.tsx` | Where is this heading, and how far off could it be? | The expected path as a solid 2px line (accent, or the part's category colour), a dashed 1px low line and high line (`range-edge`) either side of it and the band between them (`range-band`). Pointing at a year gives the year, the expected, low and high figures and today's dollars. The large version has a value axis through 0 when a figure is below 0, a legend naming the three series and a dashed marker for a moment on the way, such as a loan paid off. The small version has no value axis and no legend, writes the last expected figure at the line's end and is given its ticks by the screen so that charts beside each other share one scale. |
 
 Rules every chart follows:
 
