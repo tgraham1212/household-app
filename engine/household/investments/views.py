@@ -356,12 +356,24 @@ def holding(profile: OpenProfile, today: date, security_id: int, accounts: str =
         groups.append({"account": _account(held, account_id), "lots": shown})
     first = (today - timedelta(days=CHART_DAYS)).isoformat()
     series = held.book.closes.get(symbol) if symbol else None
-    if series is None:
+    if series is not None:
+        splits = held.book.splits.get(symbol, {})
+    else:
         series = held.book.broker.get(security_id, prices_calc.Series())
+        # No market price: the ratio of each split comes from Plaid's split entries, and
+        # when one cannot be worked out the prices stay as they are.
+        splits = (
+            hh.reported_splits(
+                [(held.rows[a], held.histories[a]) for a in held.accounts], security_id
+            )
+            or {}
+        )
     buys = [
         {
             "on": item.on,
-            "price": format(item.price, "f") if item.price is not None else None,
+            "price": format(prices_calc.split_adjust(item.price, item.on, splits), "f")
+            if item.price is not None
+            else None,
             "shares": format(abs(item.quantity or Decimal(0)).normalize(), "f"),
             "account_id": account_id,
         }
@@ -378,7 +390,8 @@ def holding(profile: OpenProfile, today: date, security_id: int, accounts: str =
         else None,
         "gain_by_term": {term: _money(amount) for term, amount in gains.items()},
         "prices": [
-            {"on": on, "close": format(close, "f")} for on, close in series.between(first, day)
+            {"on": on, "close": format(close, "f")}
+            for on, close in prices_calc.split_adjusted(series.between(first, day), splits)
         ],
         "buys": sorted(buys, key=lambda buy: buy["on"]),
         "groups": groups,

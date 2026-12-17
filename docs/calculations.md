@@ -450,6 +450,19 @@ the right price for a past day's holding, because the quantity held is the quant
 day. The adjusted close counts later splits and dividends as reinvested, which is what a
 fund's own return does, so it is used only for the S&P 500.
 
+The price chart of an opened holding (Investments › Holdings) is the one place a close is
+shown in today's shares, so that a split leaves no step. A price on day `d` is divided by
+the product of the factors of the splits dated after `d`; a split's own day is not divided,
+as its close is already after the split. A buy before a split is marked at the price paid
+divided the same way. The factor is Tiingo's `splitFactor`; for a security Tiingo does not
+price, it is the quantity after over the quantity before in Plaid's `transfer` / `split`
+entry (the quantity at the end of the day before, plus the entry's quantity), and when any
+of them cannot be worked out the prices stay as they are. For example, a close of 400.00
+on 31 August before a 4-for-1 split on 1 September shows as 100.00, and a buy of 10 shares
+at 400.00 on 1 June is marked at 100.00. A price that does not divide to six decimal
+places is rounded half to even at the sixth. Values, gains, lots and Performance use the
+raw prices and quantities; only the chart's prices and buy marks change.
+
 **Assumptions:**
 
 - One record is kept per symbol per trading day. Reading a day again replaces its figures

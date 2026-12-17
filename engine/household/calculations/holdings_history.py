@@ -187,6 +187,33 @@ def tiingo_splits(rows: AccountRows, book: PriceBook) -> dict[str, dict[int, Dec
     return found
 
 
+def reported_splits(
+    accounts: list[tuple[AccountRows, History]], security_id: int
+) -> dict[str, Decimal] | None:
+    """The splits of one security that Plaid reports, by day, as the quantity after over the
+    quantity before (Calc 10). None when any of them cannot be worked out: nothing held
+    the day before, or the day before is outside the rebuilt history."""
+    found: dict[str, Decimal] = {}
+    for rows, history in accounts:
+        for item in rows.items:
+            if (
+                item.security_id != security_id
+                or (item.kind or "").lower() != "transfer"
+                or (item.subkind or "").lower() != "split"
+            ):
+                continue
+            at = history.index(item.on)
+            if at is None or at == 0 or item.quantity is None:
+                return None
+            before = history.quantities[at - 1].get(security_id, Decimal(0))
+            if before <= 0 or before + item.quantity <= 0:
+                return None
+            ratio = (before + item.quantity) / before
+            if ratio != 1:
+                found[item.on] = ratio
+    return found
+
+
 def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> History:
     """Each day's holdings, cash and value from `first` to `last` (12.9 to 12.11)."""
     days = _days(first, last)
