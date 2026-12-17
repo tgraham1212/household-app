@@ -278,7 +278,9 @@ what they are listening on, and where its window is.
   on your PC checks exactly that. GitHub's Windows machines are about 2.5 times slower, and in
   December 2026 they began taking just over 10 seconds, so there (`CI=true`) the tests allow
   25 seconds (`OPEN_SECONDS` in `tests/window_tools.py`). The owner agreed this on
-  2026-12-17.
+  2026-12-17. In some runs no window came even in 25 seconds, so a test that waits in vain
+  now says what the program was doing: whether it had ended and with what exit code, the
+  windows it had shown or hidden, any message box's words, and the programs it had started.
 
 ### On GitHub
 

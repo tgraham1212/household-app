@@ -380,6 +380,20 @@ def visible_windows(pids) -> list[int]:
     return found
 
 
+def hidden_windows(pid: int) -> list[int]:
+    """The top-level windows of one program that are not shown."""
+    found = []
+
+    @_ENUM
+    def each(window, _):
+        if _pid_of(window) == pid and not _user32.IsWindowVisible(window):
+            found.append(window)
+        return True
+
+    _user32.EnumWindows(each, 0)
+    return found
+
+
 def windows_of(pid: int, class_name: str) -> list[int]:
     return [window for window in visible_windows([pid]) if class_of(window) == class_name]
 
@@ -749,9 +763,27 @@ class Running:
 
     def window(self, seconds: float = OPEN_SECONDS) -> int:
         """The one app window, once it is open."""
-        found = wait_until(self.windows, seconds, "the window program has opened no window.")
+        try:
+            found = wait_until(self.windows, seconds, "the window program has opened no window.")
+        except AssertionError as error:
+            raise AssertionError(f"{error} {self.state()}") from None
         assert len(found) == 1, f"expected 1 app window, found {len(found)}"
         return found[0]
+
+    def state(self) -> str:
+        """What the program is doing, for a test that fails while waiting on it."""
+        code = self.process.poll()
+        if code is not None:
+            return f"It has ended, with exit code {code}."
+        shown = [class_of(window) for window in visible_windows([self.pid])]
+        hidden = [class_of(window) for window in hidden_windows(self.pid)]
+        boxes = [message_text(box) for box in self.messages()]
+        programs = sorted(set(self.started().values()))
+        return (
+            f"It is still running. Shown windows: {shown or 'none'}. Hidden windows: "
+            f"{hidden or 'none'}. Message boxes: {boxes or 'none'}. Programs it started: "
+            f"{programs or 'none'}."
+        )
 
     def messages(self) -> list[int]:
         return windows_of(self.pid, MESSAGE_CLASS)
