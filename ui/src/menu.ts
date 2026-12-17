@@ -37,7 +37,7 @@ export const VIEWS: readonly MenuView[] = [
   { section: "projections", view: "monthly", label: "Monthly", built: true },
   { section: "projections", view: "long-term", label: "Long term", built: true },
   { section: "settings", view: "connections", label: "Connections", built: true },
-  { section: "settings", view: "history", label: "History", built: false },
+  { section: "settings", view: "history", label: "History", built: true },
   { section: "settings", view: "categories", label: "Categories", built: true },
   { section: "settings", view: "account-kinds", label: "Account kinds", built: true },
   { section: "settings", view: "real-estate", label: "Real estate", built: true },
