@@ -263,5 +263,9 @@ The app header SHALL list the 5 sections Overview, Cash flow, Investments, Asset
 - **THEN** the header shows Overview, Cash flow, Investments, Assets and Projections, and the app shows the Overview
 
 #### Scenario: A view not built yet
-- **WHEN** the owner opens Projections › Outlook before it is built
+- **WHEN** the owner opens a view that is planned but not built yet
 - **THEN** the view shows "Not built yet." and nothing else
+
+#### Scenario: Projections' views
+- **WHEN** the owner opens Projections
+- **THEN** its views are Monthly and Long term, and Monthly is shown first
