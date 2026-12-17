@@ -74,7 +74,7 @@ The demo profile is invented data, down to the names of its institutions and sec
 
 | Account | Kind | Institution | Holds |
 |---|---|---|---|
-| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments |
+| Everyday Checking | checking | Lakeshore Bank | 18 months of pay, mortgage payments, bills and card payments, and the 6 months before them as one import from a bank's file, so Settings › History shows both colours and Remove the import can be tried (`docs/statement-import.md`) |
 | Rainy Day Savings | savings | Lakeshore Bank | A monthly transfer in, and interest |
 | Rewards Card | credit card | Summit Card Services | Subscriptions on fixed days of the month, groceries, a weekly market, dining, fuel and shopping, paid in full each month; this month's payment is still to come; statement details |
 | Retirement Account | investment, reported as `ira` | Northfield Investments | 5 positions (4 funds and a money market fund for its cash); each month a contribution that buys each fund, a dividend every third month, 3 sales and 1 transfer of shares in |

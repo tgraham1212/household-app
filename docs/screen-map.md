@@ -71,6 +71,7 @@ its own views.
 | View | What it shows | Decided in | State |
 |---|---|---|---|
 | Connections | Each connected institution, its last refresh and what needs attention; connecting a new one | Accounts, round 2, 2026-12-13 | Built by connected-accounts |
+| History | Importing an OFX file a bank gives, with what it added for each account; each bank and card account's history as one bar on a shared month scale, from Plaid and imported, with Remove the import | Frame, round 8, option C revised, 2026-12-17 | Built by statement-import |
 | Categories | The owner's groups and categories with what each counts as; each spending category Essential or Discretionary, and Everyday or not; the vendor rules, and which category each bank label goes to | Frame, rounds 2 and 3, 2026-12-13; essential and everyday in round 4, 2026-12-14 | Built by frame-cash-flow; essential and everyday by projections |
 | Account kinds | Each account's kind, as the institution reports it or as the owner sets it; an investment account's type, Retirement or Brokerage | Accounts, round 2, 2026-12-13; the type added by frame-investments | Built by connected-accounts; extended by frame-investments |
 | Real estate | Each property: its address and details, its value from RentCast or the owner's own figure, the loan linked to it, its equity and its ZIP code's growth; adding, changing and removing a property | Frame, round 6, option B without rentals, 2026-12-14 | Built by frame-assets |

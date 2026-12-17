@@ -131,6 +131,14 @@ Settings › History has two panels.
   Each import has "Remove the import", which asks once, naming the account, the import's days
   and its number of transactions, before removing it. The bars can also be read as a table.
 
+## In the demo profile
+
+The demo profile (`docs/profiles.md`) holds one import: Everyday Checking's 6 months before
+its own 18, January to June 2025, invented as the rest of the demo is, with `ofx:demo-NNNN`
+ids. Those rows have no bank label, so each takes its vendor's usual category. Rainy Day
+Savings and Rewards Card are Plaid-only, and Store Card has no transactions. Removing the
+demo's import changes only the demo; building the demo again puts it back.
+
 ## Keeping This Document Current
 
 Update it with the code: a change to any file named under Code updates this document in the
