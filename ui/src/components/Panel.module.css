@@ -3,8 +3,8 @@
   border-top: 2px solid var(--color-text);
 }
 
-/* A panel holding a growing chart passes its height down to it (requirement 7.21). */
-.panel:has([data-chart-grow="true"]) {
+/* A panel holding a row chart passes its row's height down to it (requirement 7.21). */
+.panel:has([data-chart-grow="row"]) {
   display: flex;
   flex-direction: column;
 }

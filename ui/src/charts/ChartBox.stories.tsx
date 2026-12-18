@@ -37,14 +37,29 @@ export const FillsItsWidth: Story = {
   ],
 };
 
-/** A screen's main chart: it takes the height its column gives it, here a column 520 pixels
- * tall, and is never shorter than its smallest height. */
-export const GrowsWithItsColumn: Story = {
-  args: { grow: true },
+/** A main chart beside another panel: it is as tall as its row, here a row 520 pixels tall,
+ * and never shorter than its smallest height. */
+export const GrowsWithItsRow: Story = {
+  args: { grow: "row" },
   decorators: [
     (Story) => (
       <div style={{ padding: "var(--space-7)", maxWidth: 900, height: 520, display: "flex", flexDirection: "column" }}>
         <Story />
+      </div>
+    ),
+  ],
+};
+
+/** A main chart alone across the width: it takes the height left in the window, up to 1.5
+ * times its smallest height (here 220 to 330 pixels). */
+export const GrowsWithTheWindow: Story = {
+  args: { grow: "window" },
+  decorators: [
+    (Story) => (
+      <div style={{ padding: "var(--space-7)", maxWidth: 900 }}>
+        <Panel title="Net worth" note="1Y">
+          <Story />
+        </Panel>
       </div>
     ),
   ],

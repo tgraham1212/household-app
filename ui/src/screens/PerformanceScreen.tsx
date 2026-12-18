@@ -154,7 +154,7 @@ function Chart({ performance }: { performance: Performance }) {
           <Switch label="Chart" options={SHOW_OPTIONS} value={show} onChange={setShow} />
         </div>
         {chart.days.length > 1 ? (
-          <ChartBox height={300} fallbackWidth={1180} grow>
+          <ChartBox height={300} fallbackWidth={1180} grow="window">
             {(size) => (
               <ReturnChart
                 title={show === "return" ? "Return since the start" : "Value"}

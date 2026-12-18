@@ -62,7 +62,7 @@ export function YearGridScreen({ grid, show, initiallyOpen = [] }: YearGridScree
     const folded = grid.groups.slice(series.length - (series.some((entry) => entry.name === OTHER) ? 1 : 0));
     return (
       <Panel title="Spending by group" note={span}>
-        <ChartBox height={340} fallbackWidth={1040} grow>
+        <ChartBox height={340} fallbackWidth={1040} grow="window">
           {(size) => (
             <StackedColumns
               title="Spending by group"

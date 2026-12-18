@@ -89,7 +89,7 @@ export function IncomeScreen({ income, show: showAs }: IncomeScreenProps) {
           />
         </div>
       ) : (
-        <ChartBox height={260} fallbackWidth={1100} grow>
+        <ChartBox height={260} fallbackWidth={1100} grow="window">
           {(size) => (
             <StackedColumns
               title="Income by source and month"

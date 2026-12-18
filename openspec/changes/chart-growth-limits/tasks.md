@@ -36,17 +36,19 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
 
 ## 3. Two ways to grow (design Decisions 1 to 3)
 
-- [ ] 3.1 Change `ui/src/charts/ChartBox.tsx`: `grow` becomes `"row"` or `"window"`; add the shared store for the window's spare height, and `GROWTH_LIMIT`. Write Vitest tests in `ChartBox.test.tsx`:
+- [x] 3.1 Change `ui/src/charts/ChartBox.tsx`: `grow` becomes `"row"` or `"window"`; add the shared store for the window's spare height, and `GROWTH_LIMIT`. Write Vitest tests in `ChartBox.test.tsx`:
   - a window chart is given an equal share of the spare height, never past its largest height and never below its smallest;
   - two window charts share it;
   - a page taller than the window keeps them at their smallest;
   - a row chart takes its box's height less what it draws besides.
 
   Update the story (`ChartBox.stories.tsx`) with one entry for each way. Verify `npm --prefix ui test` passes, including `ui/src/stories.test.tsx`.
-- [ ] 3.2 Change the layout: remove the page's `min-height` and the `flex-grow` chain from `ui/src/App.module.css`; keep stretching and the panel column for row charts only. Give each chart in design Decision 1's table its kind. Verify:
+- [x] 3.2 Change the layout: remove the page's `min-height` and the `flex-grow` chain from `ui/src/App.module.css`; keep stretching and the panel column for row charts only. Give each chart in design Decision 1's table its kind. Verify:
   - the check's 7.20 and 7.21 tests pass at both sizes;
   - screenshots at 2560 × 1440 show the Overview's Net worth level with the table beside it and Performance's Return at 450 pixels;
   - at 1280 × 800 every chart is the height it had before this change.
+
+  Run (2026-12-17): with each chart given its kind but the old layout kept, the 7.21 test failed at 2560 × 1440 on the Overview (Net worth 523 to 786 pixels and Spending by month 520, "taller than its row"), on Trades (497) and on Long term (481). The Year grid's chart could not grow at all ("the screen ends 847 pixels above the window's foot"), because the page's `min-height` made it as tall as the window. The 7.22 test also named Debts at 1280 × 800 (23% empty). After the layout change all 9 tests pass at both sizes. Screenshots at 2560 × 1440: the Overview's Net worth ends level with Spending by group beside it; Performance's Return is 450 pixels, then its table. Monthly is at 420, Net worth at 390, Debts at 330. At 1280 × 800 each page is as tall as before (Overview 914, Performance 993, Trades 1409, Net worth 1227, Monthly 1273), so every chart is the height it had.
 
 ## 4. Known gaps and overlaps (design Decisions 5 to 7)
 

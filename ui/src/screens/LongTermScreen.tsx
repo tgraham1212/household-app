@@ -107,7 +107,7 @@ function NetWorthChart({ longTerm, points, horizon }: { longTerm: LongTerm; poin
   const paid = longTerm.mortgage_paid_off?.slice(0, 4);
   return (
     <Panel title="Net worth">
-      <ChartBox height={300} fallbackWidth={820} grow>
+      <ChartBox height={300} fallbackWidth={820} grow="row">
         {(size) => (
           <RangeLine
             title={`Net worth over ${horizon} years`}
