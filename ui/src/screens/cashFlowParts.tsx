@@ -1,27 +1,17 @@
 // Parts the Year grid, Calendar and By category views share: month names,
-// the Table or Charts choice for the header, figures in whole dollars, and a
+// figures in whole dollars, and a
 // figure shaded against its row's usual month.
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { Amount } from "../api/client";
+import { DataTable } from "../components/DataTable";
 import { Money } from "../components/Money";
-import { Switch } from "../components/Switch";
-import { formatMoney, formatWholeUnits } from "../format/money";
+import { formatMoney, formatWholeUnits, MINUS } from "../format/money";
+import { colorVar } from "../charts/theme";
 import { shading } from "../tokens/tokens";
+import { cashFlowColour } from "./cashFlowColours";
 import styles from "./cashFlowParts.module.css";
-
-export type ShowAs = "table" | "charts";
-
-const SHOW_AS = [
-  { id: "table", label: "Table" },
-  { id: "charts", label: "Charts" },
-] as const;
-
-/** The Table or Charts choice, shown at the right of the views row. */
-export function TableOrCharts({ value, onChange }: { value: ShowAs; onChange: (value: ShowAs) => void }) {
-  return <Switch label="Show as" options={SHOW_AS} value={value} onChange={onChange} />;
-}
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
@@ -95,5 +85,157 @@ export function ShadeKey() {
       <span className={styles.swatch} data-shade="over" aria-hidden="true" />
       over usual
     </span>
+  );
+}
+
+/** A share of a whole as a percentage with one decimal; nothing when the whole is nothing. */
+export function share(part: number, whole: number): string {
+  return whole === 0 ? "" : `${((part * 100) / whole).toFixed(1)}%`;
+}
+
+/** A small square in the colour of the group or source at this place in the owner's order. */
+export function ColourMark({ position }: { position: number }) {
+  return <span className={styles.mark} style={{ background: colorVar(cashFlowColour(position)) }} aria-hidden="true" />;
+}
+
+/** The chart's panel (about two thirds) beside a column of smaller panels, as By category lays them out. */
+export function ChartRow({ chart, side }: { chart: ReactNode; side: ReactNode }) {
+  return (
+    <div className={styles.chartRow}>
+      <div className={styles.chartCell}>{chart}</div>
+      <div className={styles.side}>{side}</div>
+    </div>
+  );
+}
+
+export interface ShareRow {
+  key: string;
+  name: string;
+  total: Amount;
+}
+
+/** Each part's 12 months and share of the whole, with a thin bar; the first 7 take their colour. */
+export function SharesTable({
+  caption,
+  heading,
+  rows,
+  whole,
+  wholeName,
+}: {
+  caption: string;
+  heading: string;
+  rows: ShareRow[];
+  whole: Amount;
+  wholeName: string;
+}) {
+  const positioned = rows.map((row, position) => ({ ...row, position }));
+  const biggest = Math.max(1, ...rows.map((row) => row.total.minor));
+  return (
+    <DataTable
+      caption={caption}
+      rows={positioned}
+      rowKey={(row) => row.key}
+      columns={[
+        {
+          id: "name",
+          header: heading,
+          rowHeader: true,
+          cell: (row) => (
+            <>
+              <ColourMark position={row.position} />
+              {row.name}
+            </>
+          ),
+        },
+        { id: "total", header: "12 months", align: "right", cell: (row) => <Money minor={row.total.minor} currency={row.total.currency} /> },
+        { id: "share", header: "Share", align: "right", cell: (row) => <span className="figures">{share(row.total.minor, whole.minor)}</span> },
+        {
+          id: "bar",
+          header: "",
+          cell: (row) => (
+            <span className={styles.track} aria-hidden="true">
+              <span
+                className={styles.bar}
+                style={{
+                  width: `${Math.max(0, (row.total.minor / biggest) * 100)}%`,
+                  background: colorVar(cashFlowColour(row.position)),
+                }}
+              />
+            </span>
+          ),
+        },
+      ]}
+      total={{
+        name: wholeName,
+        total: <Money minor={whole.minor} currency={whole.currency} />,
+        share: rows.length > 0 ? <span className="figures">100.0%</span> : "",
+      }}
+    />
+  );
+}
+
+/** "2026-03" as "Mar 2026". */
+function monthWithYear(month: string): string {
+  return `${monthShort(month)} ${month.slice(0, 4)}`;
+}
+
+/** A whole-dollar gap with its sign: "+12", "−1", or "0". */
+function signedWhole(minor: number, currency: string): string {
+  const dollars = Math.round(minor / 100);
+  if (dollars === 0) return "0";
+  return `${dollars > 0 ? "+" : MINUS}${formatWholeUnits(Math.abs(dollars) * 100, currency)}`;
+}
+
+/**
+ * Each month's figure against the usual month, newest last. The month still under way is
+ * marked "so far" and is not compared. With no usual month, only the figures show.
+ */
+export function EachMonth({
+  caption,
+  heading,
+  months,
+  values,
+  usual,
+  higherIsWorse = false,
+}: {
+  caption: string;
+  heading: string;
+  months: string[];
+  values: Amount[];
+  usual: Amount | null;
+  /** True for spending, where a figure over the usual month is the bad direction. */
+  higherIsWorse?: boolean;
+}) {
+  const soFar = months.length - 1;
+  const rows = months.map((month, index) => ({ month, amount: values[index], index }));
+  return (
+    <DataTable
+      caption={caption}
+      rows={rows}
+      rowKey={(row) => row.month}
+      columns={[
+        { id: "month", header: "Month", rowHeader: true, cell: (row) => (row.index === soFar ? `${monthShort(row.month)} so far` : monthWithYear(row.month)) },
+        { id: "amount", header: heading, align: "right", cell: (row) => <Whole amount={row.amount} /> },
+        ...(usual
+          ? [
+              {
+                id: "against",
+                header: "Against usual",
+                align: "right" as const,
+                cell: (row: (typeof rows)[number]) => {
+                  if (row.index === soFar) return <span className={styles.quiet}>so far</span>;
+                  const away = row.amount.minor - usual.minor;
+                  const direction = Math.round(away / 100) === 0 ? "none" : (away > 0) === higherIsWorse ? "loss" : "gain";
+                  return (
+                    <span className={`figures ${styles.against}`} data-direction={direction}>
+                      {signedWhole(away, usual.currency)}
+                    </span>
+                  );
+                },
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }

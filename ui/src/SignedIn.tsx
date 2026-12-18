@@ -99,13 +99,12 @@ import { type Period, PeriodChoice } from "./components/PeriodChoice";
 import { RefreshLine } from "./components/RefreshLine";
 import { AccountKindsScreen } from "./screens/AccountKindsScreen";
 import { AssumptionsScreen } from "./screens/AssumptionsScreen";
+import { ByCategoryIncome } from "./screens/ByCategoryIncome";
 import { ByCategoryChoice, ByCategoryScreen, type ByCategoryPick } from "./screens/ByCategoryScreen";
 import { CalendarScreen, CalendarStepper } from "./screens/CalendarScreen";
 import { CategoriesScreen } from "./screens/CategoriesScreen";
 import { DebtsScreen } from "./screens/DebtsScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
-import { type ShowAs, TableOrCharts } from "./screens/cashFlowParts";
-import { IncomeScreen } from "./screens/IncomeScreen";
 import { LongTermScreen } from "./screens/LongTermScreen";
 import { MonthlyScreen } from "./screens/MonthlyScreen";
 import { NetWorthChoice, NetWorthScreen } from "./screens/NetWorthScreen";
@@ -120,7 +119,7 @@ import { PerformanceChoice, PerformanceScreen } from "./screens/PerformanceScree
 import { TradesChoice, TradesScreen } from "./screens/TradesScreen";
 import { StatusScreen } from "./screens/StatusScreen";
 import { AccountPicker, RegisterFilters, TransactionsScreen } from "./screens/TransactionsScreen";
-import { FIRST_PLACE, firstView, isBuilt, SECTIONS, SETTINGS } from "./menu";
+import { FIRST_PLACE, firstView, isBuilt, knownPlace, SECTIONS, SETTINGS } from "./menu";
 import { usePlaceHistory } from "./placeHistory";
 
 /** How often the connections are asked about while a refresh or a link is under way. */
@@ -137,7 +136,9 @@ export interface SignedInProps {
 
 export function SignedIn({ status, onLock }: SignedInProps) {
   // The places visited, for the mouse's back and forward buttons. Only section and view.
-  const { place, go: goTo } = usePlaceHistory(FIRST_PLACE);
+  const { place: requested, go: goTo } = usePlaceHistory(FIRST_PLACE);
+  // A view that has gone, such as the old Income view, opens its tab's first view.
+  const place = knownPlace(requested);
   const [problem, setProblem] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [connections, setConnections] = useState<Connections | null>(null);
@@ -156,9 +157,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     show: "all",
   });
   const [registerRow, setRegisterRow] = useState<number | null>(null);
-  // Cash flow's own choices: table or charts, the calendar's month (none is this
-  // month), and By category's group or category (none is the first spending group).
-  const [showAs, setShowAs] = useState<ShowAs>("table");
+  // Cash flow's own choices: the calendar's month (none is this month), and By category's
+  // group, category or Income (none is the first spending group).
   const [calendarAt, setCalendarAt] = useState<string | null>(null);
   const [byPick, setByPick] = useState<ByCategoryPick | null>(null);
   const [takenOver, setTakenOver] = useState<Pick<TakenOver, "taken" | "refused"> | null>(null);
@@ -272,7 +272,6 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     [period, asked],
     failed,
   );
-  const income = useEngine<Income>(shown === "cash-flow/income" ? getIncome : null, [asked], failed);
   const recurring = useEngine<Recurring>(shown === "cash-flow/recurring" ? getRecurring : null, [asked], failed);
   const categoryChoices = useEngine<Categories>(
     shown === "settings/categories" || shown === "cash-flow/register" || shown === "cash-flow/by-category"
@@ -289,6 +288,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   );
   const firstSpending = categoryChoices?.groups.find((group) => group.counts_as === "spending");
   const pick: ByCategoryPick | null = byPick ?? (firstSpending ? { kind: "group", id: firstSpending.id } : null);
+  const income = useEngine<Income>(
+    shown === "cash-flow/by-category" && pick?.kind === "income" ? getIncome : null,
+    [asked],
+    failed,
+  );
   const byCategory = useEngine<ByCategory>(
     shown === "cash-flow/by-category" && pick && pick.kind !== "income" ? () => getByCategory(pick) : null,
     [pick?.kind, pick && pick.kind !== "income" ? pick.id : null, asked],
@@ -378,11 +382,13 @@ export function SignedIn({ status, onLock }: SignedInProps) {
       />
     );
   } else if (shown === "cash-flow/year-grid" && yearGrid) {
-    view = <YearGridScreen grid={yearGrid} show={showAs} />;
+    view = <YearGridScreen grid={yearGrid} />;
   } else if (shown === "cash-flow/calendar" && calendar) {
     view = <CalendarScreen month={calendar} />;
-  } else if (shown === "cash-flow/by-category" && byCategory) {
-    view = <ByCategoryScreen data={byCategory} show={showAs} />;
+  } else if (shown === "cash-flow/by-category" && pick?.kind === "income" && income) {
+    view = <ByCategoryIncome income={income} />;
+  } else if (shown === "cash-flow/by-category" && pick?.kind !== "income" && byCategory) {
+    view = <ByCategoryScreen data={byCategory} />;
   } else if (shown === "cash-flow/register" && accounts) {
     view = (
       <TransactionsScreen
@@ -400,8 +406,6 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         }}
       />
     );
-  } else if (shown === "cash-flow/income" && income) {
-    view = <IncomeScreen income={income} show={showAs} />;
   } else if (shown === "cash-flow/recurring" && recurring) {
     view = (
       <RecurringScreen
@@ -516,20 +520,12 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   }
 
   let controls = undefined;
-  const tableOrCharts = <TableOrCharts value={showAs} onChange={setShowAs} />;
   if (shown === "overview/overview") {
     controls = <PeriodChoice value={period} onChange={setPeriod} />;
-  } else if (shown === "cash-flow/year-grid" || shown === "cash-flow/income") {
-    controls = tableOrCharts;
   } else if (shown === "cash-flow/calendar" && calendar) {
     controls = <CalendarStepper month={calendar} onChoose={setCalendarAt} />;
   } else if (shown === "cash-flow/by-category" && categoryChoices && pick) {
-    controls = (
-      <>
-        <ByCategoryChoice groups={categoryChoices.groups} value={pick} onChange={setByPick} />
-        {tableOrCharts}
-      </>
-    );
+    controls = <ByCategoryChoice groups={categoryChoices.groups} value={pick} onChange={setByPick} />;
   } else if (shown === "assets/net-worth") {
     controls = <NetWorthChoice value={netWorthPeriod} onChange={setNetWorthPeriod} />;
   } else if (shown === "investments/holdings") {

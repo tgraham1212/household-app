@@ -1,5 +1,31 @@
 /* The Year grid: a wide table that scrolls in its own box when the window is narrow. */
 
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* The two charts share a row, half and half; each grows to the row's height (requirement 7.21). */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-7) 30px;
+}
+
+@media (max-width: 1000px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.soFar {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
 .scroll {
   overflow-x: auto;
 }

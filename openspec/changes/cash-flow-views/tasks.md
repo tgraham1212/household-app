@@ -36,17 +36,17 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 ## 3. Year grid and By category screens (wave 2, piece B)
 
-- [ ] 3.1 Test first, then rebuild `YearGridScreen` (requirement 11.15):
+- [x] 3.1 Test first, then rebuild `YearGridScreen` (requirement 11.15):
   - the table on top;
   - "Spending by group" and "Income by source" side by side below it, the second with each source's total and share, and the "so far" line.
 
   Verify that `YearGridScreen.test.tsx` passes and its story shows both panels.
-- [ ] 3.2 Test first, then put "Income" first in `ByCategoryChoice`, and add `ByCategoryIncome` from `IncomeScreen` (requirement 11.19): figures, chart beside "Shares" over "Each month", deposits beneath. Verify with `ByCategoryIncome.test.tsx::shows each income source by month`.
-- [ ] 3.3 Test first, then give `ByCategoryScreen` the one layout (requirement 11.17): the chart beside "Each month" (and "Shares" for a group), transactions beneath, the chart `grow="row"`. Verify that `ByCategoryScreen.test.tsx` passes.
-- [ ] 3.4 Remove `TableOrCharts`, `ShowAs` and `showAs` with their tests; remove the Income view from `views.tsx` and `SignedIn`; fetch `getIncome` when Income is chosen. Verify:
+- [x] 3.2 Test first, then put "Income" first in `ByCategoryChoice`, and add `ByCategoryIncome` from `IncomeScreen` (requirement 11.19): figures, chart beside "Shares" over "Each month", deposits beneath. Verify with `ByCategoryIncome.test.tsx::shows each income source by month`.
+- [x] 3.3 Test first, then give `ByCategoryScreen` the one layout (requirement 11.17): the chart beside "Each month" (and "Shares" for a group), transactions beneath, the chart `grow="row"`. Verify that `ByCategoryScreen.test.tsx` passes.
+- [x] 3.4 Remove `TableOrCharts`, `ShowAs` and `showAs` with their tests; remove the Income view from `views.tsx` and `SignedIn`; fetch `getIncome` when Income is chosen. Verify:
   - an unknown `#cash-flow/income` address opens the first view;
   - `npm test` and `npm run build` pass.
-- [ ] 3.5 Update `docs/cash-flow.md` (Year grid, By category, Income) and drop the Table and Charts example from `docs/style-guide.md`. Verify that the feature-docs check passes.
+- [x] 3.5 Update `docs/cash-flow.md` (Year grid, By category, Income) and drop the Table and Charts example from `docs/style-guide.md`. Verify that the feature-docs check passes.
 
 ## 4. Calendar screen (wave 2, piece C)
 

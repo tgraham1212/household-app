@@ -993,6 +993,7 @@ export const noHistory: {
     to_sort: noneRow(yearGrid.months),
     total: noneRow(yearGrid.months),
     usual_rests_on: 0,
+    income: { sources: [], total: noneRow(yearGrid.months), latest_month: null, latest_deposits: [] },
   },
   byGroup: {
     ...byGroup,
@@ -1002,7 +1003,16 @@ export const noHistory: {
     categories: byGroup.categories.map((category) => ({ ...category, ...noneRow(byGroup.months) })),
     transactions: [],
   },
-  income: { ...income, sources: [], total: noneRow(income.months), latest_month: null, deposits: [] },
+  income: {
+    ...income,
+    sources: [],
+    total: noneRow(income.months),
+    latest_month: null,
+    latest_deposits: [],
+    deposits: [],
+    usual_month: null,
+    usual_rests_on: 0,
+  },
   recurring: { in_a_month: none, out_a_month: none, groups: [], to_sort: [] },
   calendar: {
     ...calendarMonth,
