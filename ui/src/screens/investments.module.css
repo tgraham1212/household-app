@@ -92,6 +92,71 @@
   min-width: 0;
 }
 
+/* A share: its percentage, then a plain bar in proportion to the biggest share. */
+.shareCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.shareText {
+  flex: none;
+  min-width: 3.4ch;
+  text-align: right;
+}
+
+.shareTrack {
+  flex: 1 1 auto;
+  min-width: 40px;
+  max-width: 180px;
+  height: 8px;
+}
+
+.shareBar {
+  display: block;
+  height: 100%;
+  background: var(--color-category-1);
+}
+
+.shareBar[data-share-bar="cash"] {
+  background: var(--color-mark-muted);
+}
+
+/* Gain by holding beside What it is in: equal columns, the second as tall as the first. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  column-gap: 30px;
+}
+
+@media (max-width: 1000px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-6);
+  }
+}
+
+/* What the money is in: one bar split by kind, above the table. */
+.kindBar {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.kindSegment {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-4);
+}
+
 /* A group's heading row in a table: an account, or Retirement and Brokerage. */
 .groupRow > th,
 .groupRow > td {
