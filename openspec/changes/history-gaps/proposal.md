@@ -19,7 +19,7 @@ On Assets › Accounts, the chosen account's chart cuts off its latest figure at
 - **Never below zero shares.** Working back from today never leaves an account holding fewer than 0 shares. Each account and day where it would have done so is named, as a far value is today (12.18).
 - **Not held before it was listed.** A stock that the market prices is not held before the market's first price for it, when that price comes well after the market's prices begin.
 - **Estimates before the first price.**
-  - Before a holding's first known price, its shares are valued at that first price. Until now only bonds were valued this way.
+  - Before a holding's first known price, its shares are valued at that first price. Until now only bonds were valued this way, and a bond's carried-back price still counts as known.
   - On Net worth those days stay dashed, and the key and the mark speak of estimates, not only of balances held flat.
   - Performance still starts on the first day every value is known, so its returns use no estimate.
 - **An empty account counts as 0.** An investment account that has never held anything, has no activity and has a zero balance counts as exactly 0. It is no longer named among the accounts held flat.

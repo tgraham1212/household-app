@@ -206,12 +206,12 @@ def test_value_on_a_day():
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-11") == 190050
 
-    # A bond priced only later takes the broker's first price on the days before it, as an
-    # estimate.
+    # A bond priced only later takes the broker's first price on the days before it. A bond's
+    # price changes little, so that counts as known, not as an estimate (owner, 2026-12-18).
     book = _book(broker={NFBND: {"2026-03-16": "98.40"}}, bonds={NFBND})
     history = hh.rebuild(_rows({"2026-12-13": {NFBND: 20}}), book, "2025-06-01", "2026-12-13")
     assert history.value_on("2025-06-02") == 196800
-    assert "2025-06-02" in history.estimated and "2026-03-16" not in history.estimated
+    assert not history.estimated
 
     # A fund priced only later: 50 held since before 2025-01-02, no market price, and its
     # first price 30.00 from a contribution of 10 more on 2025-12-15, so no cash moves.

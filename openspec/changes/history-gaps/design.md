@@ -76,6 +76,7 @@ See proposal.md for why. What the code does today:
 ### 6. The first known price, as an estimate
 
 - **The price.** `PriceBook.close` falls back to the security's first known price, market or broker, whichever is earlier, for every holding, not only bonds. It returns whether the price was carried back, through a new method `close_known(...) -> (price, estimated)`, so callers that need the flag get it. `close` keeps its signature.
+  - *Changed when built:* a bond's first broker price, carried back, counts as known, as it did before this change: a bond's price changes little. On the owner's profile one bond, 1 to 10% of an account and priced only in the latest month, dashed that account, and most of Net worth's line, for the whole two years (owner, 2026-12-18).
 - **The days.** `rebuild` records the days whose value used a carried-back price: `History.estimated`, a set of days. Most accounts have none.
 - **Net worth.** `investment_value` returns `Part(value, held=True)` on an estimated day. `held_parts` then lists the account with the first non-estimated day as its "worked out from" day. The dashed stretch, the mark and the key need no new logic.
 - **Returns.** `returns.py` treats an estimated day as blank, so Performance starts where it does today, or earlier only through Decisions 1 to 5, which give known values (12.54).

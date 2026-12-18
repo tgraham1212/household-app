@@ -506,7 +506,8 @@ in `engine/household/sources/tiingo.py`
   bond and 1 for anything else. Every broker price is multiplied by it, so each price is
   the price of one unit held.
 - A holding with no price on or before `day` is valued at its first known price, from
-  either source, the market's on a tie. That day's value is an estimate: Net worth draws
+  either source, the market's on a tie. Unless the holding is a bond, whose price changes
+  little, that day's value is an estimate: Net worth draws
   it dashed (Calc 17) and returns leave it out (Calc 12). For other uses, such as a
   transfer's worth, only a bond (a security of the kind `fixed income`) takes the
   broker's first price; any other holding has none.
@@ -526,7 +527,7 @@ and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1
 11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
 1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
 held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
-at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025, as an estimate. A fund
+at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025, counted as known. A fund
 with no market price, held since before January 2025 and first priced at 30.00 by a
 contribution on 15 December 2025, is valued at 30.00 before then too: 50 shares are worth
 1,500.00 on 2 June 2025, as an estimate.
@@ -604,7 +605,8 @@ and 101.00 on Friday 25 September gives 101.00 for that week.
   close, when that comes more than 7 days after the benchmark's (`SPY`) first close.
 - `value(d)` = `cash(d)` + Σ over the securities held of
   `round_half_even(quantity × price(security, d), 0.01)` (Calc 10). When a holding's
-  price is its first known one, carried back, the day's value is an estimate.
+  price is its first known one, carried back, the day's value is an estimate, unless that
+  holding is a bond.
 - A day after the last refresh keeps that refresh's holdings, through any later split.
 - The check: on each day with a recorded balance and a later refresh, the value worked
   back from that later refresh is compared with the balance. A difference of more than 1%
@@ -659,7 +661,7 @@ right.
   contributions this way. An item with no shares stays cash.
 - An item on the day of a refresh is counted as already in that refresh's positions.
 - A holding with no price on or before a day is valued at its first known price, and the
-  day's value is an estimate (Calc 10). A holding with no price at all leaves the day
+  day's value is an estimate, unless the holding is a bond (Calc 10). A holding with no price at all leaves the day
   without a value. Returns pass over both kinds of day (Calc 12).
 - A cancel, or a type not in the table, is applied to the quantity and cash as Plaid gives
   them and named alongside the check.

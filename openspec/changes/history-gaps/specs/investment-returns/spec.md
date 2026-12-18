@@ -1,9 +1,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: 12.10 A day's value uses the newest price
-The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, and a holding with no earlier price at its first known price as an estimate, rounded half to even to the nearest cent.
+The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, and a holding with no earlier price at its first known price, as an estimate unless it is a bond, rounded half to even to the nearest cent.
 
-**Rationale:** The broker's price can be newer than the last close held. With no earlier price, the first known one is a better guess than leaving the whole account flat (#83).
+**Rationale:** The broker's price can be newer than the last close held. With no earlier price, the first known one is a better guess than leaving the whole account flat (#83). A bond's price changes little, so its first price counts as known (owner, 2026-12-18).
 **Traces to:** 12, 12.7, 4
 **Verified by:** Test: `tests/test_investment_returns.py::test_value_on_a_day`
 
@@ -25,7 +25,7 @@ The app SHALL value a holding on a day at its quantity times the newest price da
 
 #### Scenario: A bond priced only later
 - **WHEN** an account has held 20 of the bond fund `NFBND` since before 2025-06-02, and the broker's first price for it is 98.40 on 2026-03-16
-- **THEN** the holding is worth 1,968.00 USD on 2025-06-02, as an estimate
+- **THEN** the holding is worth 1,968.00 USD on 2025-06-02, and that day's value is not an estimate
 
 #### Scenario: A fund priced only later
 - **WHEN** an account has held 50 of the fund `NFIDX` since before 2025-01-02, with no market price, and its first price is 30.00 from a buy on 2025-12-15

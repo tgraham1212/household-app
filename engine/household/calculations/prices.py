@@ -110,8 +110,9 @@ class PriceBook:
         self, security_id: int, symbol: str | None, day: str
     ) -> tuple[Decimal | None, bool]:
         """A day's price for a holding's value, and whether it is an estimate: the newest
-        price on or before the day, or else its first known price (12.10)."""
-        found = self.newest(security_id, symbol, day)
+        price on or before the day, or else its first known price (12.10). A bond's first
+        broker price counts as known: a bond's price changes little."""
+        found = self.close(security_id, symbol, day)
         if found is not None:
             return found, False
         first = self.first_price(security_id, symbol)
