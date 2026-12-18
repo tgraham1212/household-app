@@ -54,11 +54,11 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 - [x] 5.1 Verify that `uv run pytest`, `ruff check`, `npm test`, `npx tsc --noEmit`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap, no overlap and no text past a chart's edge.
 - [x] 5.2 Screenshot Assets › Net worth and Assets › Accounts in the demo at both sizes. Verify that the end figure is whole and inside the chart, and that the dashed stretch and its key read as designed.
-- [ ] 5.3 Ask the owner to run `held_check2.py`, `held_check4.py` and `held_check5.py` on their profile, with counts and months only. Verify:
+- [x] 5.3 Ask the owner to run `held_check2.py`, `held_check4.py` and `held_check5.py` on their profile, with counts and months only. Verify:
   - account 4 is dashed only before December 2025;
   - account 2 is no longer named;
   - no rebuilt shares are below 0;
   - account 1 is not held before its listing month.
-  - Found when run (held_check6.py and held_check7.py, which ask the engine itself): account 2 is empty, counted as 0 and not named; account 3 names 1 holding below 0 (latest m21), with no share count still below 0; account 1 shows none of its 4 later-listed stocks before listing; account 4 now has every figure known, with no dashed stretch at all. But account 1 was estimated for the whole period, from one bond priced only in the latest month. The owner chose to count a bond's carried-back price as known again (Decision 6, 12.10).
+  - Found when run (held_check6.py and held_check7.py, which ask the engine itself): account 2 is empty, counted as 0 and not named; account 3 names 1 holding below 0 (latest m21), with no share count still below 0; account 1 shows none of its 4 later-listed stocks before listing; account 4 now has every figure known, with no dashed stretch at all. But account 1 was estimated for the whole period, from one bond priced only in the latest month. The owner chose to count a bond's carried-back price as known again (Decision 6, 12.10). Run again after that: account 1 has no estimated months and is no longer held; account 3 is estimated only until m12.
 - [x] 5.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
 - [ ] 5.5 Remind the owner of the in-person check at 3840 × 2160: Net worth's line and key, and the Accounts figure for a large account.
