@@ -19,6 +19,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Some entries draw a whole screen, which takes several seconds on CI's slower machines, so each
+// has the same 30 s limit as the other whole-screen tests.
+const WHOLE_SCREEN_LIMIT = 30_000;
+
 // One test for each entry, so each has its own time limit and a broken one is named.
 const entries = Object.entries(modules).flatMap(([path, module]) =>
   Object.entries(composeStories(module) as Record<string, ComponentType>).map(
@@ -38,7 +42,7 @@ describe("every catalogue entry draws without error", () => {
 
     expect(container.innerHTML, "drew nothing").not.toBe("");
     expect(errors.mock.calls, "reported an error while drawing").toEqual([]);
-  });
+  }, WHOLE_SCREEN_LIMIT);
 });
 
 // A row that opens or is chosen answers a click anywhere in it, not only a click on its small
@@ -76,5 +80,5 @@ describe("rows that open or are chosen answer a click anywhere in them", () => {
         fromControl,
       );
     }
-  });
+  }, WHOLE_SCREEN_LIMIT);
 });
