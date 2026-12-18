@@ -112,10 +112,10 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/accounts/history/imports/{import_id}` | yes | Removes an import: its transactions, with any category the owner gave them, after a safety copy. |
 | GET | `/api/transactions` | no | The same for every account together; each transaction names its account. |
 | GET | `/api/overview` | no | The Overview for `?period=mtd`, `3m`, `6m`, `ytd` or `1y` (MTD when none is given): net worth, spending, income and the usual, spending by group, the latest transactions, and for MTD what is still to come this month. |
-| GET | `/api/cash-flow/year-grid` | no | Spending of each group and its categories in each of the last 12 months. |
-| GET | `/api/cash-flow/calendar` | no | Spending on each day of `?month=YYYY-MM` (this month when none is given). |
+| GET | `/api/cash-flow/year-grid` | no | Spending of each group and its categories in each of the last 12 months, and income from each source over the same months. |
+| GET | `/api/cash-flow/calendar` | no | Spending on each day of `?month=YYYY-MM` (this month when none is given), split by group, with each day's money in and bills due, the month's transactions, and a usual month added up by day. |
 | GET | `/api/cash-flow/by-category` | no | One group's (`?group=`) or category's (`?category=`) last 12 months against its usual month, and its transactions. |
-| GET | `/api/cash-flow/income` | no | Income from each source in each of the last 12 months, and the latest month's deposits. |
+| GET | `/api/cash-flow/income` | no | Income from each source in each of the last 12 months against a usual month, with the deposits of the 12 months; shown in By category with Income chosen. |
 | GET | `/api/cash-flow/recurring` | no | Recurring items by how often they come, the recurring money in and out a month, and the vendors to sort. |
 | GET | `/api/categories` | no | The groups in the owner's order with their categories, each with whether it is Essential and whether it is Everyday, the vendor rules, and the bank labels seen in the last 12 months with their categories. |
 | GET | `/api/categories/transactions/{transaction_id}/reach` | no | How many other transactions a rule "every time" for this transaction's vendor would move into `?category=`. |
