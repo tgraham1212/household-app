@@ -69,6 +69,16 @@ export function formatWholeUnits(minor: number, currency: string): string {
   return `${sign}${group(rounded)}`;
 }
 
+// The amount in whole currency units with its currency, for a figure with little room:
+// 4485453 minor units of USD -> "$44,855". Rounds as formatWholeUnits does.
+export function formatMoneyWhole(minor: number, currency: string): string {
+  const number = formatWholeUnits(minor, currency);
+  const sign = number.startsWith(MINUS) ? MINUS : "";
+  const magnitude = number.replace(MINUS, "");
+  const symbol = SYMBOLS[currency];
+  return symbol ? `${sign}${symbol}${magnitude}` : `${sign}${magnitude} ${currency}`;
+}
+
 /** Decimal text with its whole part grouped by thousands, and at least `minFraction` decimals. */
 export function formatDecimal(text: string, minFraction = 0): string {
   const negative = text.startsWith("-");

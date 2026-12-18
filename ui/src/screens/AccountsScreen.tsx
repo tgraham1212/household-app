@@ -22,7 +22,7 @@ import { DataTable } from "../components/DataTable";
 import { Money } from "../components/Money";
 import { Panel } from "../components/Panel";
 import { formatDay, formatMonth } from "../format/dates";
-import { formatMoney, formatWholeUnits } from "../format/money";
+import { formatMoney, formatMoneyWhole, formatWholeUnits } from "../format/money";
 import styles from "./views.module.css";
 import { accountTitle, AmountOrNot, KIND_GROUPS, NotGiven, OWED_KINDS, PositionsTable, sumOf, TransactionsTable } from "./views";
 
@@ -191,6 +191,7 @@ export function AccountsScreen({ accounts, chosenId, detail, months, onChoose, o
                       values={chosen.months.map(({ balance }) => balance.minor)}
                       formatTick={(minor) => formatWholeUnits(Math.round(minor), chosen.months[0].balance.currency)}
                       formatValue={(minor) => formatMoney(Math.round(minor), chosen.months[0].balance.currency)}
+                      formatLatest={(minor) => formatMoneyWhole(Math.round(minor), chosen.months[0].balance.currency)}
                       {...size}
                     />
                   )}

@@ -151,7 +151,8 @@ sign of the quantity, because brokers differ in it (Calc 11).
 | `buy` | `contribution` | in | none: the money came from outside | put in |
 | `buy` | any other, including reinvestments | in | out | a trade |
 | `sell` | any | out | in | a trade |
-| `cash` | `contribution`, `deposit` | | in | put in |
+| `cash` | `contribution`, `deposit`, carrying shares of a holding | in | none | put in |
+| `cash` | `contribution`, `deposit`, with no shares | | in | put in |
 | `cash` | `withdrawal` | | out | taken out |
 | `cash` | `dividend`, `qualified dividend`, `non-qualified dividend`, `long-term capital gain`, `short-term capital gain` | | in | dividends |
 | `cash` or `fee` | anything else (interest, fees, tax withheld) | | in or out | part of the return |
@@ -162,6 +163,10 @@ sign of the quantity, because brokers differ in it (Calc 11).
 
 Buying or selling a cash fund, such as a money market sweep, moves money within the
 account's cash and changes nothing here.
+
+In an account whose refreshes have only ever listed one holding besides cash, an item that
+carries shares but names no holding counts as that holding's. Plaid sends some 401(k)
+contributions without naming the fund.
 
 ## Past holdings and value
 

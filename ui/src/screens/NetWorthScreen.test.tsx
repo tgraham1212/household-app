@@ -104,7 +104,7 @@ test("starts the axis near the figures", () => {
 
 test("draws the held stretch dashed and names it when pointed at", () => {
   const chart = () => screen.getByRole("figure", { name: "Net worth at each month end" });
-  const key = () => screen.getByRole("button", { name: "Some accounts held flat before their first known balance" });
+  const key = () => screen.getByRole("button", { name: "Some accounts estimated before their first known figures" });
   const box = () => document.getElementById(key().getAttribute("aria-controls") ?? "");
   const named = () =>
     within(box() as HTMLElement)
@@ -121,7 +121,7 @@ test("draws the held stretch dashed and names it when pointed at", () => {
     />,
   );
   expect(chart().querySelectorAll(".recharts-area-curve[stroke-dasharray]")).toHaveLength(1);
-  expect(chart().textContent).toContain("every balance known from 15 Dec 2025");
+  expect(chart().textContent).toContain("every figure known from 15 Dec 2025");
   expect(screen.queryByText(/is held at its earliest balance/)).toBeNull();
   expect(key().getAttribute("aria-expanded")).toBe("false");
   expect(box()?.hidden).toBe(true);
@@ -153,7 +153,7 @@ test("draws the held stretch dashed and names it when pointed at", () => {
       }}
     />,
   );
-  expect(chart().textContent).toContain("every balance known from 31 Jul 2025");
+  expect(chart().textContent).toContain("every figure known from 31 Jul 2025");
   expect(screen.queryByText(/is held at its earliest balance/)).toBeNull();
   fireEvent.focus(key());
   expect(named()).toHaveLength(8);
@@ -172,7 +172,7 @@ test("draws the held stretch dashed and names it when pointed at", () => {
       }}
     />,
   );
-  expect(chart().textContent).toContain("every balance known from 31 Jul 2025");
+  expect(chart().textContent).toContain("every figure known from 31 Jul 2025");
   fireEvent.focus(key());
   expect(named()).toEqual(["Store Card, throughout", "Home Loan, before 31 Jul 2025"]);
   cleanup();
@@ -180,7 +180,7 @@ test("draws the held stretch dashed and names it when pointed at", () => {
   // Nothing held: solid, no mark and no key.
   render(<NetWorthScreen netWorth={netWorthSample} />);
   expect(chart().querySelectorAll(".recharts-area-curve[stroke-dasharray]")).toHaveLength(0);
-  expect(chart().textContent).not.toContain("every balance known");
+  expect(chart().textContent).not.toContain("every figure known");
   expect(screen.queryByRole("button", { name: /held flat/ })).toBeNull();
   cleanup();
 

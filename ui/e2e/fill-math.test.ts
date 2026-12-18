@@ -1,8 +1,8 @@
 // The screen-fill check's arithmetic, on grids small enough to work out by hand
-// (requirements 7.20, 7.22 and 7.23).
+// (requirements 7.20, 7.22, 7.23 and 7.24).
 
 import { describe, expect, it } from "vitest";
-import { largestEmpty, overlaps, usedSquares, widthShare } from "./fill-math";
+import { largestEmpty, overlaps, pastEdge, usedSquares, widthShare } from "./fill-math";
 
 const grid = (rows: string[]) => rows.map((row) => [...row].map((square) => square === "#"));
 
@@ -87,5 +87,24 @@ describe("overlapping text", () => {
     // Boxes 16 tall share 3 pixels down (19%): they touch. 4 pixels (25%): they overlap.
     expect(overlaps([word(0, 0), word(10, 13)])).toEqual([]);
     expect(overlaps([word(0, 0), word(10, 12)])).toEqual([[0, 1]]);
+  });
+});
+
+describe("text past the edge of its chart", () => {
+  const chart = { x: 100, y: 50, width: 400, height: 200 };
+
+  it("measures how far a figure runs past the right edge", () => {
+    // "$44,854.5…": the figure starts at 460 and is 64 wide, so it ends at 524, 24 past 500.
+    expect(pastEdge({ x: 460, y: 60, width: 64, height: 14 }, chart)).toBe(24);
+  });
+
+  it("passes text that ends at the edge or inside", () => {
+    expect(pastEdge({ x: 436, y: 60, width: 64, height: 14 }, chart)).toBe(0);
+    expect(pastEdge({ x: 100, y: 50, width: 10, height: 10 }, chart)).toBe(0);
+  });
+
+  it("measures each side", () => {
+    expect(pastEdge({ x: 90, y: 60, width: 30, height: 14 }, chart)).toBe(10);
+    expect(pastEdge({ x: 200, y: 245, width: 30, height: 14 }, chart)).toBe(9);
   });
 });

@@ -18,11 +18,11 @@ import {
   tradesSample,
   usual,
 } from "../fixtures/sample";
-import { formatMoney, formatWholeUnits, MINUS } from "../format/money";
+import { formatMoney, formatMoneyWhole, formatWholeUnits, MINUS } from "../format/money";
 import { ColumnsAgainstUsual } from "./ColumnsAgainstUsual";
 import { LoanYears } from "./LoanYears";
 import { MonthParts } from "./MonthParts";
-import { lineTicks, NetWorthLine } from "./NetWorthLine";
+import { endLabelRoom, lineTicks, NetWorthLine } from "./NetWorthLine";
 import { PriceChart } from "./PriceChart";
 import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
@@ -401,22 +401,61 @@ test("draws the held stretch dashed up to the day every balance is known", () =>
 
   const inside = draw("2025-07-31");
   expect([inside.dashed, inside.solid]).toEqual([1, 1]);
-  expect(inside.text).toContain("every balance known from 31 Jul 2025");
+  expect(inside.text).toContain("every figure known from 31 Jul 2025");
 
   // On or before the first month end: nothing is dashed and no mark is drawn.
   const before = draw("2025-05-31");
   expect([before.dashed, before.solid]).toEqual([0, 1]);
-  expect(before.text).not.toContain("every balance known");
+  expect(before.text).not.toContain("every figure known");
 
   // After today (the last day): the whole line is dashed, with no mark.
   const after = draw("2025-12-15");
   expect([after.dashed, after.solid]).toEqual([1, 0]);
-  expect(after.text).not.toContain("every balance known");
+  expect(after.text).not.toContain("every figure known");
 
   // None given, as on the Accounts balance chart: solid, no mark.
   const none = draw();
   expect([none.dashed, none.solid]).toEqual([0, 1]);
 });
 
-// Planned by the history-gaps change (#82), written when it is built.
-test.todo("writes the latest figure without cents, with room for it");
+test("writes the latest figure without cents, with room for it", () => {
+  // Requirement 7.25 (design Decision 8). Where the page can measure text, the room is the
+  // figure's width as the chart draws it, plus the label's offset (10) and a margin (8). It is
+  // measured in a text like the label's: its size and weight, with figures of equal width.
+  const seen: string[] = [];
+  Object.defineProperty(SVGElement.prototype, "getBBox", {
+    configurable: true,
+    value(this: SVGElement) {
+      const drawing = this.closest("svg");
+      seen.push(
+        [this.getAttribute("font-size"), this.getAttribute("font-weight"), drawing?.getAttribute("class")].join(" "),
+      );
+      expect(drawing?.isConnected).toBe(true);
+      return { x: 0, y: 0, width: (this.textContent ?? "").length * 7.5, height: 16 };
+    },
+  });
+  expect(endLabelRoom("$1,234,568")).toBe(Math.ceil(10 * 7.5) + 18);
+  expect(seen).toEqual(["13 600 figures"]);
+  // Taken out of the page again once measured.
+  expect(document.querySelectorAll("svg").length).toBe(0);
+  delete (SVGElement.prototype as Partial<SVGGraphicsElement>).getBBox;
+
+  // With nothing to measure with, as in the tests' stand-in browser, it is the old guess.
+  expect(endLabelRoom("$44,854.53")).toBe(10 * 8 + 24);
+
+  // The figure at the line's end can be written apart from the pointer box's: here in whole units.
+  const { container } = render(
+    <NetWorthLine
+      title="Balance"
+      days={["2026-10-31", "2026-11-30", "2026-12-13"]}
+      values={[4_170_836, 4_414_901, 4_485_453]}
+      {...formats}
+      formatLatest={(minor) => formatMoneyWhole(Math.round(minor), CURRENCY)}
+      width={600}
+      height={240}
+    />,
+  );
+  const end = [...container.querySelectorAll("text")].map((text) => text.textContent);
+  expect(end).toContain("$44,855");
+  expect(end).not.toContain("$44,854.53");
+});

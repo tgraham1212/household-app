@@ -76,6 +76,7 @@ See proposal.md for why. What the code does today:
 ### 6. The first known price, as an estimate
 
 - **The price.** `PriceBook.close` falls back to the security's first known price, market or broker, whichever is earlier, for every holding, not only bonds. It returns whether the price was carried back, through a new method `close_known(...) -> (price, estimated)`, so callers that need the flag get it. `close` keeps its signature.
+  - *Changed when built:* a bond's first broker price, carried back, counts as known, as it did before this change: a bond's price changes little. On the owner's profile one bond, 1 to 10% of an account and priced only in the latest month, dashed that account, and most of Net worth's line, for the whole two years (owner, 2026-12-18).
 - **The days.** `rebuild` records the days whose value used a carried-back price: `History.estimated`, a set of days. Most accounts have none.
 - **Net worth.** `investment_value` returns `Part(value, held=True)` on an estimated day. `held_parts` then lists the account with the first non-estimated day as its "worked out from" day. The dashed stretch, the mark and the key need no new logic.
 - **Returns.** `returns.py` treats an estimated day as blank, so Performance starts where it does today, or earlier only through Decisions 1 to 5, which give known values (12.54).
@@ -88,9 +89,10 @@ See proposal.md for why. What the code does today:
 
 ### 8. The end figure is measured
 
-- **Measuring.** `endLabelRoom(text)` keeps its signature. It measures the text with a canvas in the end label's font: the value size, weight 600, and the page's font family, read once from the document. It adds the label's offset (10) and a margin (8).
-- **When there is no canvas,** as in jsdom, it falls back to the old guess, so it never returns less than before.
-- **Accounts.** It passes a new `formatLatest` prop, `formatWholeUnits`, for the end figure. `formatValue` stays for the box that follows the pointer, so cents show there. `NetWorthLine` uses `formatLatest ?? formatValue`, so Net worth is unchanged.
+- **Measuring.** `endLabelRoom(text)` keeps its signature. It measures the text as the chart draws it: in an SVG text with the end label's size (13) and weight (600), inside a drawing with the charts' `figures` class, so it has the page's font and figures of equal width. The drawing is put in the page only while it is measured. It adds the label's offset (10) and a margin (8).
+  - *Changed when built:* the plan measured with a canvas. A canvas cannot draw figures of equal width (`font-variant-numeric: tabular-nums`), so it measured "$72,510" at 41.8 px where the chart draws 49.6 px, and the new edge rule failed on Projections › Monthly.
+- **When the page cannot measure,** as in jsdom, it falls back to the old guess, so it never returns less than before.
+- **Accounts.** It passes a new `formatLatest` prop for the end figure: `formatMoneyWhole`, new in `ui/src/format/money.ts`, which writes whole units with the currency ("$44,855"), rounding as `formatWholeUnits` does. `formatValue` stays for the box that follows the pointer, so cents show there. `NetWorthLine` uses `formatLatest ?? formatValue`, so Net worth is unchanged.
 
 ### 9. The edge rule in the screen check
 
@@ -105,7 +107,7 @@ See proposal.md for why. What the code does today:
 - **[Implied prices from fees]** → An amount that includes a fee gives a slightly higher price. *Mitigation:* the error is the fee's share, well under 12.46's 10%, and positions overrule trades on refresh days.
 - **[The listing rule and a ticker change]** → A renamed symbol whose market history starts at the rename would drop its shares before it. *Mitigation:* the old symbol's shares are their own security, so the total holds when the broker reports the change as two items. If it does not, the account is named by 12.18 on a refresh day.
 - **[Estimates hide a missing price]** → A carried-back price can look like a real value. *Mitigation:* the dashed line and the key name every such account and day.
-- **[Canvas fonts]** → If the web font has not loaded when measured, the width comes from the fallback font. *Mitigation:* the margin, and the new screen check catches any figure still cut off.
+- **[Fonts not yet loaded]** → If the web font has not loaded when measured, the width comes from the fallback font. *Mitigation:* the margin, and the new screen check catches any figure still cut off.
 
 ## Migration Plan
 

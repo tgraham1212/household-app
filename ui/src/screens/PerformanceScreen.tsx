@@ -86,6 +86,9 @@ function checkText(check: PerformanceCheck): string {
   if ("unlisted" in check) {
     return `${check.unlisted} ${check.unlisted === 1 ? "activity is" : "activities are"} of a kind not counted.`;
   }
+  if ("below_zero" in check) {
+    return `Working back from the activity, ${check.holding} would fall below 0 shares on ${formatDay(check.below_zero)} and before, so a sale may be missing. It is counted as 0 there.`;
+  }
   if ("holding" in check) {
     return `On ${formatDay(check.day)} ${check.holding} was worth ${dollars(check.rebuilt.minor)} at the app's price and ${dollars(check.broker.minor)} at the broker's, so its values may be wrong.`;
   }

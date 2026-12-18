@@ -1,7 +1,8 @@
 // Net worth at each month end as one line over a faint area. Answers "how has
 // net worth moved?". When every figure is above 0 the axis starts at a round
 // figure near the lowest one, not at 0, so the line is not flattened (13.27). Given the day
-// every balance is known, the stretch before it, held at earliest balances, is dashed (13.28).
+// every figure is known, the stretch before it, estimated, is dashed (13.28). The latest figure
+// is written at the line's end, in room measured for it (7.25).
 
 import { Area, CartesianGrid, ComposedChart, ReferenceDot, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -18,8 +19,12 @@ export interface NetWorthLineProps {
   values: readonly number[];
   /** Turns a value into the short text on the axis. */
   formatTick: (value: number) => string;
-  /** Turns a value into the full text at the line's end and in the pointer box. */
+  /** Turns a value into the full text in the pointer box, and at the line's end unless
+   * `formatLatest` is given. */
   formatValue: (value: number) => string;
+  /** Turns the latest value into the text at the line's end, when it is written apart from
+   * the pointer box's: shorter, without cents (7.25). */
+  formatLatest?: (value: number) => string;
   width?: number;
   height?: number;
   /**
@@ -57,12 +62,47 @@ export function lineTicks(values: readonly number[]): number[] {
 
 const AREA_OPACITY = 0.1;
 const HELD_OPACITY = 0.05;
-const LABEL_CHARACTER = 8; // the width of a character of the end label, near enough
+const LABEL_CHARACTER = 8; // a guess at a character's width, when the text cannot be measured
+const LABEL_OFFSET = 10; // from the dot to the latest figure
+const LABEL_MARGIN = 8; // the dot's own width, and a little to spare at the edge
+const LABEL_WEIGHT = 600;
 
-/** The room on the right for the latest figure, written past the line's end. A chart
- * drawn under this one can take the same room so that their months line up. */
+const SVG = "http://www.w3.org/2000/svg";
+
+// A drawing kept aside to measure figures in: a text like the end label, in a drawing with the
+// charts' class, so it has the page's font and its figures of equal width. A canvas cannot draw
+// those, and would measure figures narrower than the chart draws them.
+let measuring: SVGSVGElement | undefined;
+
+function labelWidth(text: string): number | null {
+  if (!measuring) {
+    measuring = document.createElementNS(SVG, "svg");
+    measuring.setAttribute("class", "figures");
+    measuring.setAttribute("aria-hidden", "true");
+    measuring.style.cssText = "position: absolute; visibility: hidden; width: 0; height: 0";
+    const label = document.createElementNS(SVG, "text");
+    label.setAttribute("font-size", String(chartTheme.valueSize));
+    label.setAttribute("font-weight", String(LABEL_WEIGHT));
+    measuring.append(label);
+  }
+  const label = measuring.firstElementChild as Partial<SVGTextElement> & Element;
+  if (typeof label.getBBox !== "function") return null; // a page with no layout to measure with
+  label.textContent = text;
+  // In the page only while it is measured, so nothing else ever finds it.
+  document.body.append(measuring);
+  const width = label.getBBox().width;
+  measuring.remove();
+  return width;
+}
+
+/** The room on the right for the latest figure, written past the line's end: its width as the
+ * chart draws it, measured, plus the offset and a margin (7.25). Where it cannot be measured, a
+ * guess per character. A chart drawn under this one can take the same room so that their
+ * months line up. */
 export function endLabelRoom(text: string): number {
-  return Math.ceil(text.length * LABEL_CHARACTER) + 24;
+  const width = labelWidth(text);
+  if (width === null) return Math.ceil(text.length * LABEL_CHARACTER) + 24;
+  return Math.ceil(width) + LABEL_OFFSET + LABEL_MARGIN;
 }
 
 export function NetWorthLine({
@@ -71,6 +111,7 @@ export function NetWorthLine({
   values,
   formatTick,
   formatValue,
+  formatLatest,
   width = 1180,
   height = 260,
   heldUntil,
@@ -89,7 +130,8 @@ export function NetWorthLine({
   const ticks = lineTicks(values);
   const lastDay = days[days.length - 1];
   const lastValue = values[values.length - 1];
-  const room = lastDay === undefined ? 20 : endLabelRoom(formatValue(lastValue));
+  const latest = lastDay === undefined ? "" : (formatLatest ?? formatValue)(lastValue);
+  const room = lastDay === undefined ? 20 : endLabelRoom(latest);
 
   return (
     <figure className={`${styles.chart} figures`} aria-label={title}>
@@ -137,7 +179,7 @@ export function NetWorthLine({
                 </div>
                 {names.length > 0 && (
                   <>
-                    <div style={{ ...tooltipStyle.labelStyle, marginTop: 6 }}>Held flat before the first known balance</div>
+                    <div style={{ ...tooltipStyle.labelStyle, marginTop: 6 }}>Estimated before the first known figures</div>
                     {names.map((name) => (
                       <div key={name} style={tooltipStyle.itemStyle}>
                         {name}
@@ -188,7 +230,7 @@ export function NetWorthLine({
             stroke={chartTheme.label}
             strokeWidth={1.5}
             label={{
-              value: `every balance known from ${formatDay(heldUntil)}`,
+              value: `every figure known from ${formatDay(heldUntil)}`,
               position: "top",
               offset: 10,
               fill: chartTheme.label,
@@ -205,12 +247,12 @@ export function NetWorthLine({
             stroke={chartTheme.surface}
             strokeWidth={2}
             label={{
-              value: formatValue(lastValue),
+              value: latest,
               position: "right",
-              offset: 10,
+              offset: LABEL_OFFSET,
               fill: chartTheme.value,
               fontSize: chartTheme.valueSize,
-              fontWeight: 600,
+              fontWeight: LABEL_WEIGHT,
             }}
           />
         )}

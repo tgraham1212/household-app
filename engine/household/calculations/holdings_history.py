@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
-from household.calculations.prices import PriceBook
+from household.calculations.prices import PriceBook, holding_of, only_holdings
 
 # What each kind of activity does (design Decision 5). Plaid's type decides the
 # direction; the sign of the quantity does not, because brokers differ in it.
@@ -28,6 +28,8 @@ DIVIDENDS = {
     "long-term capital gain",
     "short-term capital gain",
 }
+# Shares below 0 by less than this are rounding, set to 0 without naming them (12.52).
+DUST = Decimal("0.0001")
 MISMATCH = Decimal("0.01")  # a rebuilt value more than 1% from the balance is named (12.18)
 # A holding more than 10% from the broker's value on a refresh day is named (12.46).
 HOLDING_LIMIT = Decimal("0.10")
@@ -99,6 +101,10 @@ class History:
     unlisted: list[Item]  # items of a kind the table does not list
     # Holdings far from the broker's value on a refresh day (12.46).
     far_holdings: list[dict] = field(default_factory=list)
+    # Days whose value used a holding's first known price, carried back (12.10).
+    estimated: set[str] = field(default_factory=set)
+    # Holdings that working back took below 0 shares, each with the latest such day (12.52).
+    below_zero: list[dict] = field(default_factory=list)
 
     def index(self, day: str) -> int | None:
         """The place of `day`, or of the latest day before it; None before the first."""
@@ -142,6 +148,9 @@ def effect(item: Item, security: Security | None, book: PriceBook) -> Effect:
     if kind == "sell":
         return Effect(shares=-quantity, cash=cash)
     if kind == "cash":
+        if sub in PUT_IN and not in_cash and quantity:
+            # Shares put in, such as an employer's match paid in fund shares (12.51).
+            return Effect(shares=quantity, put_in=abs(cash))
         if sub in PUT_IN or sub in TAKEN_OUT:
             return Effect(cash=cash, put_in=cash)
         if sub in DIVIDENDS:
@@ -231,18 +240,45 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         if not made.listed:
             unlisted.append(item)
     splits = tiingo_splits(rows, book)
+    listing = {
+        security_id: day
+        for security_id, security in rows.securities.items()
+        if (day := book.listing_day(security.symbol)) is not None
+    }
 
-    def value(held: dict[int, Decimal], cash: int, day: str) -> int | None:
-        total = cash
+    def shown(held: dict[int, Decimal], day: str) -> dict[int, Decimal]:
+        """The holdings of a day, less the securities not yet listed (12.53)."""
+        if not listing:
+            return dict(held)
+        return {sid: q for sid, q in held.items() if not (sid in listing and day < listing[sid])}
+
+    estimated: set[str] = set()
+
+    def value(held: dict[int, Decimal], cash: int, day: str) -> tuple[int | None, bool]:
+        """The day's value, and whether a holding's price in it is an estimate (12.10)."""
+        total, guessed = cash, False
         for security_id, quantity in held.items():
             if quantity == 0:
                 continue
             security = rows.securities[security_id]
-            price = book.close(security_id, security.symbol, day)
+            price, estimate = book.close_known(security_id, security.symbol, day)
             if price is None:
-                return None
+                return None, False
+            guessed = guessed or estimate
             total += worth(quantity, price)
-        return total
+        return total, guessed
+
+    def known(held: dict[int, Decimal], cash: int, day: str) -> int | None:
+        """The day's value when no price in it is an estimate, for the checks (12.18)."""
+        found, guessed = value(shown(held, day), cash, day)
+        return None if guessed else found
+
+    def record(day: str, held: dict[int, Decimal], cash: int) -> None:
+        quantities[place[day]], cash_by_day[place[day]] = shown(held, day), cash
+        found, guessed = value(quantities[place[day]], cash, day)
+        values[place[day]] = found
+        if guessed:
+            estimated.add(day)
 
     quantities: list[dict[int, Decimal]] = [{} for _ in days]
     cash_by_day = [0] * len(days)
@@ -273,24 +309,23 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         for security_id, factor in splits.get(day, {}).items():
             if security_id in held:
                 held[security_id] *= factor
-        quantities[place[day]], cash_by_day[place[day]] = dict(held), cash
-        values[place[day]] = value(held, cash, day)
+        record(day, held, cash)
 
     # Back from the last refresh, starting again at each earlier one.
+    below: dict[int, str] = {}
     held, cash = dict(rows.positions[latest]), rows.cash.get(latest, 0)
     cursor = date.fromisoformat(latest)
     while cursor >= date.fromisoformat(first):
         day = cursor.isoformat()
         if day in rows.positions:
             if day != latest and day in rows.balances:
-                _check(rows, mismatches, day, value(held, cash, day))
+                _check(rows, mismatches, day, known(held, cash, day))
             held, cash = dict(rows.positions[day]), rows.cash.get(day, 0)
             _check_holdings(rows, book, far_holdings, day, held)
         elif day in rows.balances:
-            _check(rows, mismatches, day, value(held, cash, day))
+            _check(rows, mismatches, day, known(held, cash, day))
         if day in place:
-            quantities[place[day]], cash_by_day[place[day]] = dict(held), cash
-            values[place[day]] = value(held, cash, day)
+            record(day, held, cash)
         # Undo the day: first its items, then a split that took effect that morning.
         for item, made in reversed(by_day.get(day, [])):
             if made.shares and item.security_id is not None:
@@ -300,6 +335,14 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
             if security_id in held:
                 held[security_id] /= factor
         cursor -= timedelta(days=1)
+        # A sale never sent would leave fewer than 0 shares: none are held (12.52).
+        for security_id, quantity in list(held.items()):
+            if quantity >= 0:
+                continue
+            held[security_id] = Decimal(0)
+            on = cursor.isoformat()
+            if quantity < -DUST and security_id not in below and on >= first:
+                below[security_id] = on
     for held_on in quantities:
         for security_id in [sid for sid, quantity in held_on.items() if quantity == 0]:
             del held_on[security_id]
@@ -314,6 +357,11 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         mismatches,
         unlisted,
         far_holdings,
+        estimated,
+        [
+            {"day": on, "security_id": security_id}
+            for security_id, on in sorted(below.items(), key=lambda one: (one[1], one[0]))
+        ],
     )
 
 
@@ -375,6 +423,7 @@ def load(connection) -> dict[int, AccountRows]:
             costs[row["security_id"]] = row["cost_basis_minor"]
             values = rows.broker_values.setdefault(row["on_date"], {})
             values[row["security_id"]] = row["value_minor"]
+    only = only_holdings(connection)
     for row in connection.execute(
         "SELECT id, account_id, security_id, on_date, kind, subkind, quantity, price,"
         " amount_minor FROM investment_activity"
@@ -385,7 +434,9 @@ def load(connection) -> dict[int, AccountRows]:
                 on=row["on_date"],
                 kind=row["kind"],
                 subkind=row["subkind"],
-                security_id=row["security_id"],
+                security_id=holding_of(
+                    row["security_id"], row["account_id"], row["quantity"], only
+                ),
                 quantity=Decimal(row["quantity"]) if row["quantity"] is not None else None,
                 price=Decimal(row["price"]) if row["price"] is not None else None,
                 amount_minor=row["amount_minor"],

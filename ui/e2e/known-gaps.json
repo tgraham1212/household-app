@@ -1,4 +1,4 @@
 {
-  "about": "Pages allowed, for now, to break a rule: \"empty\" (7.22, over 20% of the screen empty) or \"overlap\" (7.23, text over other text). Each names the issue that will fix it. The check fails when a listed page passes: then take it off. See docs/style-guide.md, Filling the window.",
+  "about": "Pages allowed, for now, to break a rule: \"empty\" (7.22, over 20% of the screen empty), \"overlap\" (7.23, text over other text) or \"edge\" (7.24, chart text past the edge of its chart). Each names the issue that will fix it. The check fails when a listed page passes: then take it off. See docs/style-guide.md, Filling the window.",
   "gaps": []
 }

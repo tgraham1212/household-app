@@ -186,7 +186,9 @@ def test_value_on_a_day():
     book = _book(closes={"AAPL": {"2026-12-11": "189.98"}})
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-12") == 189980
-    assert history.value_on("2026-12-10") is None, "no price yet: no value, never a guess"
+    # No price yet: the first known one, as an estimate (12.10).
+    assert history.value_on("2026-12-10") == 189980
+    assert history.estimated == {"2026-12-10"}
 
     # A fund with no market price takes the broker's price from the last refresh before.
     book = _book(broker={FUND: {"2026-11-20": "41.2537"}})
@@ -204,14 +206,22 @@ def test_value_on_a_day():
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-11") == 190050
 
-    # A bond priced only later takes the broker's first price on the days before it.
+    # A bond priced only later takes the broker's first price on the days before it. A bond's
+    # price changes little, so that counts as known, not as an estimate (owner, 2026-12-18).
     book = _book(broker={NFBND: {"2026-03-16": "98.40"}}, bonds={NFBND})
     history = hh.rebuild(_rows({"2026-12-13": {NFBND: 20}}), book, "2025-06-01", "2026-12-13")
     assert history.value_on("2025-06-02") == 196800
-    # A fund that is not a bond, with no price before a day, has no value on that day.
-    book = _book(broker={FUND: {"2026-03-16": "98.40"}})
-    history = hh.rebuild(_rows({"2026-12-13": {FUND: 20}}), book, "2025-06-01", "2026-12-13")
-    assert history.value_on("2025-06-02") is None
+    assert not history.estimated
+
+    # A fund priced only later: 50 held since before 2025-01-02, no market price, and its
+    # first price 30.00 from a contribution of 10 more on 2025-12-15, so no cash moves.
+    buy = _item(1, "2025-12-15", "buy", "contribution", FUND, "10", "30.00", -30000)
+    book = _book(broker={FUND: {"2025-12-15": "30.00"}})
+    history = hh.rebuild(_rows({"2026-12-13": {FUND: 60}}, [buy]), book, "2025-01-02", "2026-12-13")
+    assert history.value_on("2025-06-02") == 150000
+    assert "2025-06-02" in history.estimated
+    assert max(history.estimated) == "2025-12-14"
+    assert history.value_on("2025-12-15") == 180000
 
 
 # -- requirement 12.11 ------------------------------------------------------------
@@ -259,7 +269,8 @@ def test_rebuilt_value_is_checked():
 
 
 def _with_rows(profile, securities, positions=(), activity=()):
-    """An investment account holding invented rows; returns the security ids by name."""
+    """An investment account holding invented rows; returns the security ids by name. An
+    item named None names no holding."""
     with profile.change() as db:
         account = db.execute(
             "INSERT INTO accounts (name, kind, currency)"
@@ -284,7 +295,8 @@ def _with_rows(profile, securities, positions=(), activity=()):
                 "INSERT INTO investment_activity (account_id, security_id, source_id, on_date,"
                 " kind, subkind, quantity, price, amount_minor, currency)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD')",
-                (account, ids[name], f"item-{number}", on, kind, subkind, quantity, price, amount),
+                (account, ids.get(name), f"item-{number}", on, kind, subkind)
+                + (quantity, price, amount),
             )
     return ids
 
@@ -303,11 +315,17 @@ def test_broker_prices_come_from_trades(home):
             ("Invented Note", "2026-11-30", "cash", "interest", "0", "0.98", 9800),
             # A buy is a price.
             ("Invented Trust Fund", "2026-12-02", "buy", "buy", "10", "42.00", -42000),
+            # A buy with no price: its amount over its shares, 375.00 / 12.5 = 30.00 (12.44).
+            ("Invented Trust Fund", "2026-11-13", "buy", "buy", "12.5", None, -37500),
+            # A price of 0 is no price either: 100.00 / 3 = 33.333333, to six places.
+            ("Invented Trust Fund", "2026-11-16", "buy", "contribution", "3", "0", -10000),
         ],
     )
     with home.read() as db:
         book = prices.load(db)
     fund, note = ids["Invented Trust Fund"], ids["Invented Note"]
+    assert book.close(fund, None, "2026-11-13") == Decimal("30.00")
+    assert book.close(fund, None, "2026-11-16") == Decimal("33.333333")
     assert book.close(fund, None, "2026-12-01") == Decimal("41.25")
     assert hh.worth(Decimal(100), book.close(fund, None, "2026-12-01")) == 412500
     assert book.close(fund, None, "2026-12-03") == Decimal("42.00")
@@ -487,25 +505,137 @@ def test_change_in_value():
     assert split.start + split.put_in + split.dividends + split.price_changes == split.end
 
 
-# Planned by the history-gaps change (#83); each is written when that change is built.
-PLANNED = "planned in openspec/changes/history-gaps, written when it is built"
-
-
 def test_returns_use_no_estimate():
-    pytest.skip(PLANNED)
+    # A fund priced only from 2025-12-15: the days before it are estimates (12.10), which
+    # returns leave out, alone or with another account (12.54).
+    buy = _item(1, "2025-12-15", "buy", "contribution", FUND, "10", "30.00", -30000)
+    book = _book(broker={FUND: {"2025-12-15": "30.00"}, NFBND: {"2024-12-01": "98.40"}})
+    fund = hh.rebuild(_rows({"2026-12-13": {FUND: 60}}, [buy]), book, "2024-12-13", "2026-12-13")
+    other = hh.rebuild(_rows({"2026-12-13": {NFBND: 5}}), book, "2024-12-13", "2026-12-13")
+    assert fund.value_on("2025-06-02") == 150000, "Net worth still sees the estimate"
+    for found in (returns.series(fund), returns.combined([fund, other])):
+        assert found.value_on("2025-12-14") is None
+        assert found.value_on("2025-12-15") is not None
+    known = zip(fund.days, returns.series(fund).values, strict=True)
+    assert next(day for day, value in known if value) == "2025-12-15"
 
 
-def test_items_with_no_holding_belong_to_the_only_holding():
-    pytest.skip(PLANNED)
+def _account_holding(accounts, security_id):
+    return next(rows for rows in accounts.values() if security_id in rows.positions.get(
+        max(rows.positions, default=""), {}))
+
+
+def test_items_with_no_holding_belong_to_the_only_holding(home):
+    # A 401(k) whose refreshes list only one fund: contributions that carry shares and an
+    # amount, but no price and no holding, are that fund's (12.50).
+    ids = _with_rows(
+        home,
+        [("Invented Index Fund", None, "mutual fund")],
+        positions=[("Invented Index Fund", "2026-11-20", "60", "31.00", 186000)],
+        activity=[
+            (None, "2026-09-15", "buy", "contribution", "10", None, -29000),
+            (None, "2026-10-15", "buy", "contribution", "10", None, -30000),
+            # No shares: a cash deposit stays cash.
+            (None, "2026-09-30", "cash", "deposit", None, None, 5000),
+        ],
+    )
+    # Two holdings: an item with no holding is given to neither.
+    two = _with_rows(
+        home,
+        [("Invented Fund A", None, "mutual fund"), ("Invented Fund B", None, "mutual fund")],
+        positions=[
+            ("Invented Fund A", "2026-11-20", "5", "10.00", 5000),
+            ("Invented Fund B", "2026-11-20", "5", "10.00", 5000),
+        ],
+        activity=[(None, "2026-10-15", "buy", "buy", "1", None, -1000)],
+    )
+    fund = ids["Invented Index Fund"]
+    with home.read() as db:
+        accounts = hh.load(db)
+        book = prices.load(db)
+    rows = _account_holding(accounts, fund)
+    assert [item.security_id for item in sorted(rows.items, key=lambda one: one.on)] == [
+        fund,
+        None,
+        fund,
+    ]
+    history = hh.rebuild(rows, book, "2026-09-01", "2026-11-20")
+    assert history.quantity_on(fund, "2026-10-15") == 60
+    assert history.quantity_on(fund, "2026-10-14") == 50
+    assert history.quantity_on(fund, "2026-09-14") == 40
+    assert history.put_in == {"2026-09-15": 29000, "2026-09-30": 5000, "2026-10-15": 30000}
+    # Each contribution prices the fund: 290.00 / 10 = 29.00.
+    assert book.close(fund, None, "2026-09-20") == Decimal("29.00")
+    # 50 shares at 29.00, less the 50.00 deposit not yet made: today's cash is 0.
+    assert history.value_on("2026-09-20") == 50 * 2900 - 5000
+
+    other = _account_holding(accounts, two["Invented Fund A"])
+    assert [item.security_id for item in other.items] == [None]
 
 
 def test_shares_with_a_deposit_are_put_in():
-    pytest.skip(PLANNED)
+    # An employer's match of 150.00 arrives as 5 shares of the fund on a deposit entry: 5
+    # shares in, cash unchanged, 150.00 put in (12.51).
+    match = _item(1, "2026-11-30", "cash", "deposit", FUND, "5", amount=15000)
+    plain = _item(2, "2026-11-25", "cash", "contribution", amount=20000)
+    rows = _rows({"2026-12-13": {FUND: 25}}, [match, plain], cash={"2026-12-13": 20000})
+    book = _book(broker={FUND: {"2026-11-01": "30"}})
+    history = hh.rebuild(rows, book, "2026-11-20", "2026-12-13")
+    assert history.quantity_on(FUND, "2026-11-30") == 25
+    assert history.quantity_on(FUND, "2026-11-29") == 20
+    cash = dict(zip(history.days, history.cash, strict=True))
+    assert cash["2026-11-30"] == cash["2026-11-29"] == 20000
+    # A contribution with no shares stays cash put in, as before.
+    assert cash["2026-11-24"] == 0
+    assert history.put_in == {"2026-11-25": 20000, "2026-11-30": 15000}
 
 
 def test_past_shares_never_go_below_zero():
-    pytest.skip(PLANNED)
+    # No FUND today; 30 bought on 2026-03-02 and 20 on 2026-06-01, and the sale never sent.
+    # Working back would give -20 and then -50: shares stop at 0, and the latest day that
+    # would have been below 0 is named (12.52).
+    items = [
+        _item(1, "2026-03-02", "buy", "buy", FUND, "30", "10", -30000),
+        _item(2, "2026-06-01", "buy", "buy", FUND, "20", "11", -22000),
+    ]
+    rows = _rows({"2026-12-13": {AAPL: 1}}, items, cash={"2026-12-13": 100000})
+    history = hh.rebuild(rows, _book(), "2026-01-01", "2026-12-13")
+    assert all(held.get(FUND, 0) == 0 for held in history.quantities)
+    assert history.below_zero == [{"day": "2026-05-31", "security_id": FUND}]
+    # The money from the sale is in today's cash: the cash before the buys holds it back.
+    assert history.cash[history.days.index("2026-03-01")] == 152000
+
+    # Within a ten-thousandth of a share, rounding is not named.
+    dust = _item(3, "2026-06-01", "buy", "buy", AAPL, "1.00005", "10", -1000)
+    rows = _rows({"2026-12-13": {AAPL: 1}}, [dust])
+    history = hh.rebuild(rows, _book(), "2026-05-01", "2026-12-13")
+    assert history.quantity_on(AAPL, "2026-05-31") == 0
+    assert history.below_zero == []
 
 
 def test_a_stock_is_not_held_before_it_is_listed():
-    pytest.skip(PLANNED)
+    # A spin-off: the market prices AAPL only from 2025-06-02, the benchmark from 2024-12-16,
+    # and the account sold its 40 on 2026-01-15 with no item bringing them in (12.53).
+    sale = _item(1, "2026-01-15", "sell", "sell", AAPL, "-40", "25", 100000)
+    rows = _rows({"2026-12-13": {}}, [sale], cash={"2026-12-13": 100000})
+    spy = {"2024-12-16": "590", "2025-06-02": "600"}
+    book = _book(closes={"SPY": spy, "AAPL": {"2025-06-02": "20", "2026-01-15": "25"}})
+    history = hh.rebuild(rows, book, "2024-12-13", "2026-12-13")
+    assert history.quantity_on(AAPL, "2025-06-01") == 0
+    assert history.quantity_on(AAPL, "2025-06-02") == 40
+    assert history.quantity_on(AAPL, "2026-01-14") == 40
+    assert history.quantity_on(AAPL, "2026-01-15") == 0
+    assert history.below_zero == [] and history.estimated == set()
+    # Before it is listed, the account is its cash alone: worked out, not an estimate.
+    assert history.value_on("2025-06-01") == 0
+    assert history.value_on("2025-06-02") == 80000
+
+    # Prices from the first day asked, within 7 days of the benchmark's: held as before.
+    book = _book(closes={"SPY": spy, "AAPL": {"2024-12-20": "20"}})
+    history = hh.rebuild(rows, book, "2024-12-13", "2026-12-13")
+    assert history.quantity_on(AAPL, "2024-12-13") == 40
+
+    # With no benchmark prices, nothing changes either.
+    book = _book(closes={"AAPL": {"2025-06-02": "20"}})
+    history = hh.rebuild(rows, book, "2024-12-13", "2026-12-13")
+    assert history.quantity_on(AAPL, "2025-06-01") == 40

@@ -30,6 +30,10 @@ export interface Text {
   box: Box;
   /** Its first 30 characters, to name it in a message. */
   text: string;
+  /** For text in a chart: its box before anything cuts it, and the box of the outermost
+   * drawing it sits in (requirement 7.24). A drawing cuts what runs past its edge. */
+  whole?: Box;
+  chart?: Box;
 }
 
 export interface Measure {
@@ -70,7 +74,13 @@ export async function measure(page: Page): Promise<Measure> {
       // Every piece of text that is shown (7.23), chart labels included. Text that is hidden,
       // kept for screen readers only, or scrolled or cut out of its box is left out or cut to
       // what shows.
-      const texts: { box: { x: number; y: number; width: number; height: number }; text: string }[] = [];
+      type Found = { x: number; y: number; width: number; height: number };
+      const texts: { box: Found; text: string; whole?: Found; chart?: Found }[] = [];
+      const outermost = (element: Element): SVGSVGElement | null => {
+        let found: SVGSVGElement | null = null;
+        for (let at = element.closest("svg"); at; at = at.parentElement?.closest("svg") ?? null) found = at;
+        return found;
+      };
       const clips = new Map<Element, DOMRect | null>();
       const clipOf = (element: Element): DOMRect | null => {
         if (clips.has(element)) return clips.get(element) ?? null;
@@ -107,6 +117,7 @@ export async function measure(page: Page): Promise<Measure> {
           rects = [parent.getBoundingClientRect()];
         }
         const clip = clipOf(parent);
+        const drawing = outermost(parent);
         for (const rect of rects) {
           let { left, top, right, bottom } = rect;
           if (clip) {
@@ -117,7 +128,11 @@ export async function measure(page: Page): Promise<Measure> {
           }
           // Text cut to under 2 pixels is not shown (text for screen readers only is cut to 1).
           if (right - left < 2 || bottom - top < 2) continue;
-          texts.push({ box: { x: left, y: top, width: right - left, height: bottom - top }, text: words.slice(0, 30) });
+          texts.push({
+            box: { x: left, y: top, width: right - left, height: bottom - top },
+            text: words.slice(0, 30),
+            ...(drawing ? { whole: box(rect), chart: box(drawing.getBoundingClientRect()) } : {}),
+          });
         }
       }
 

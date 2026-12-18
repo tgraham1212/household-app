@@ -204,6 +204,33 @@ def test_performance_names_a_holding_far_from_the_broker(app, store, double, tii
     assert _minor(checks[0]["rebuilt"]) > value * 9 // 10
 
 
+def test_performance_names_shares_below_zero(app, store, double, tiingo):
+    # A buy of 10 shares on 2026-06-01 that no refresh lists, as if their sale were never
+    # sent: working back from today's 0 would go below 0 shares (12.52).
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    with profile.change() as db:
+        security = db.execute(
+            "INSERT INTO securities (source_id, ticker, name, kind, cash_like)"
+            " VALUES ('src-nfstk', 'NFSTK', 'Invented Stock', 'equity', 0)"
+        ).lastrowid
+        db.execute(
+            "INSERT INTO investment_activity (account_id, security_id, source_id, on_date,"
+            " kind, subkind, quantity, price, amount_minor, currency)"
+            " VALUES (?, ?, 'item-nfstk', '2026-06-01', 'buy', 'buy', '10', '20', -20000, 'USD')",
+            (demo.BROKERAGE, security),
+        )
+    profile.close()
+    client = enter(app)
+    assert sign_in(client, demo.DEMO_NAME, demo.DEMO_PASSWORD).status_code == 200
+
+    checks = client.get("/api/investments/performance").json()["checks"]
+    below = [check for check in checks if "below_zero" in check]
+    assert [(c["account"]["id"], c["holding"], c["below_zero"]) for c in below] == [
+        (demo.BROKERAGE, "NFSTK", "2026-05-31")
+    ]
+
+
 def test_trades(shown):
     answer = shown.get("/api/investments/trades").json()
     assert (answer["accounts"], answer["term"], answer["sold"]) == ("all", "any", "last-2-years")

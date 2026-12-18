@@ -118,3 +118,15 @@ export function widthShare(chartWidth: number, spaceWidth: number): number {
 export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
+
+/** How far a piece of text runs past the edge of its chart, in pixels, on its worst side;
+ * 0 when it ends at the edge or inside (requirement 7.24). */
+export function pastEdge(text: Box, chart: Box): number {
+  return Math.max(
+    0,
+    chart.x - text.x,
+    chart.y - text.y,
+    text.x + text.width - (chart.x + chart.width),
+    text.y + text.height - (chart.y + chart.height),
+  );
+}

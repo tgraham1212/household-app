@@ -57,21 +57,30 @@ class Series:
         return found
 
 
+def known_values(history: History) -> list[int | None]:
+    """The history's values, with a day valued at an estimate left blank (12.54)."""
+    return [
+        None if day in history.estimated else value
+        for day, value in zip(history.days, history.values, strict=True)
+    ]
+
+
 def series(history: History) -> Series:
-    return Series(history.days, history.values, history.put_in, history.dividends)
+    return Series(history.days, known_values(history), history.put_in, history.dividends)
 
 
 def combined(histories: list[History]) -> Series:
     """A group of accounts as one: their values and money put in added day by day.
 
-    A day on which any of them has no value has no value for the group.
+    A day on which any of them has no value, or only an estimate, has no value for the group.
     """
     if not histories:
         return Series([], [], {}, {})
     days = histories[0].days
+    known = [known_values(history) for history in histories]
     values: list[int | None] = []
     for at in range(len(days)):
-        each = [history.values[at] for history in histories]
+        each = [found[at] for found in known]
         values.append(None if any(value is None for value in each) else sum(each))
     put_in: dict[str, int] = {}
     dividends: dict[str, int] = {}

@@ -1,9 +1,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: 12.10 A day's value uses the newest price
-The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, and a holding with no earlier price at its first known price as an estimate, rounded half to even to the nearest cent.
+The app SHALL value a holding on a day at its quantity times the newest price dated on or before that day, from Tiingo or the broker, using Tiingo's close when both have that date, and a holding with no earlier price at its first known price, as an estimate unless it is a bond, rounded half to even to the nearest cent.
 
-**Rationale:** The broker's price can be newer than the last close held. With no earlier price, the first known one is a better guess than leaving the whole account flat (#83).
+**Rationale:** The broker's price can be newer than the last close held. With no earlier price, the first known one is a better guess than leaving the whole account flat (#83). A bond's price changes little, so its first price counts as known (owner, 2026-12-18).
 **Traces to:** 12, 12.7, 4
 **Verified by:** Test: `tests/test_investment_returns.py::test_value_on_a_day`
 
@@ -25,7 +25,7 @@ The app SHALL value a holding on a day at its quantity times the newest price da
 
 #### Scenario: A bond priced only later
 - **WHEN** an account has held 20 of the bond fund `NFBND` since before 2025-06-02, and the broker's first price for it is 98.40 on 2026-03-16
-- **THEN** the holding is worth 1,968.00 USD on 2025-06-02, as an estimate
+- **THEN** the holding is worth 1,968.00 USD on 2025-06-02, and that day's value is not an estimate
 
 #### Scenario: A fund priced only later
 - **WHEN** an account has held 50 of the fund `NFIDX` since before 2025-01-02, with no market price, and its first price is 30.00 from a buy on 2025-12-15
@@ -79,7 +79,7 @@ The app SHALL count shares carried by a deposit or contribution entry as shares 
 - **THEN** the account holds 5 more shares of the fund from 2026-11-30, its cash does not change, and 150.00 USD is money put in that day
 
 ### Requirement: 12.52 Past shares never go below zero
-The app SHALL hold no fewer than 0 shares of a security on any past day, and name each account and day where working back from a refresh would have given fewer.
+The app SHALL hold no fewer than 0 shares of a security on any past day, and name each account and holding with the latest day on which working back from a refresh would have given fewer.
 
 **Rationale:** A sale the broker never sent made working back give negative shares, which pulled the line down (#83). The money from that sale is already in today's cash.
 **Traces to:** 12, 12.9, 12.18
@@ -87,7 +87,7 @@ The app SHALL hold no fewer than 0 shares of a security on any past day, and nam
 
 #### Scenario: A sale never sent
 - **WHEN** an account holds no `NFSTK` today, bought 30 on 2026-03-02 and 20 on 2026-06-01, and no sale was sent
-- **THEN** it holds 0 `NFSTK` on every day from 2026-03-02, and the account is named with the first day it would have held fewer than 0
+- **THEN** it holds 0 `NFSTK` on every day, and the account and `NFSTK` are named with 31 May 2026, the latest day it would have held fewer than 0
 
 ### Requirement: 12.53 A stock is not held before it is listed
 The app SHALL hold none of a security on days before the market's first price for it, when that first price comes more than 7 days after the market's first price of the benchmark.

@@ -498,12 +498,19 @@ in `engine/household/sources/tiingo.py`
   the market close, or the broker's price from a refresh's positions or from a buy, a sale
   or a share transfer. When both are dated the same day, the market close. The price on a
   dividend or interest entry is the payment per share, and is never a price.
+- A buy, sale or share transfer with no price (or a price of 0) is priced at
+  `|amount| ÷ |shares|`, to six decimal places, rounded half to even. With no amount or
+  no shares, it gives no price.
 - `unit(security)` = the broker's value ÷ (quantity × price) on the latest refresh that
   gives all three, rounded to the nearest power of 10; with no such refresh, 0.01 for a
   bond and 1 for anything else. Every broker price is multiplied by it, so each price is
   the price of one unit held.
-- A bond (a security of the kind `fixed income`) with no price on or before `day` takes
-  the broker's first price for it. No other holding does: with no price, it has no value.
+- A holding with no price on or before `day` is valued at its first known price, from
+  either source, the market's on a tie. Unless the holding is a bond, whose price changes
+  little, that day's value is an estimate: Net worth draws
+  it dashed (Calc 17) and returns leave it out (Calc 12). For other uses, such as a
+  transfer's worth, only a bond (a security of the kind `fixed income`) takes the
+  broker's first price; any other holding has none.
 - `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
   S&P 500, Calc 12).
 
@@ -520,7 +527,14 @@ and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1
 11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
 1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
 held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
-at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025.
+at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025, counted as known. A fund
+with no market price, held since before January 2025 and first priced at 30.00 by a
+contribution on 15 December 2025, is valued at 30.00 before then too: 50 shares are worth
+1,500.00 on 2 June 2025, as an estimate.
+
+Some brokers send a buy with its shares and amount but no price. A buy of 12.5 shares for
+375.00 is priced at 375.00 ÷ 12.5 = 30.00 that day. A fee in the amount makes that price a
+little high, by the fee's share of it.
 
 Brokers quote a bond per 100 of its face value. A bond of 10,000 face value priced at 98.40
 is valued by the broker at 9,840.00, so its unit is 9,840.00 ÷ (10,000 × 98.40) = 0.01 and
@@ -585,8 +599,14 @@ and 101.00 on Friday 25 September gives 101.00 for that week.
     split item, divides the quantity before it by its factor;
   - `cash(d)` = the cash-like holdings on `R` − the cash effect of each item after `d`,
     through `R`.
+  - a quantity below 0 is held as 0. When it is below 0 by more than 0.0001 of a share,
+    the account and the holding are named with the latest such day.
+- A security the market prices is not held before its listing day: its first market
+  close, when that comes more than 7 days after the benchmark's (`SPY`) first close.
 - `value(d)` = `cash(d)` + Σ over the securities held of
-  `round_half_even(quantity × price(security, d), 0.01)` (Calc 10).
+  `round_half_even(quantity × price(security, d), 0.01)` (Calc 10). When a holding's
+  price is its first known one, carried back, the day's value is an estimate, unless that
+  holding is a bond.
 - A day after the last refresh keeps that refresh's holdings, through any later split.
 - The check: on each day with a recorded balance and a later refresh, the value worked
   back from that later refresh is compared with the balance. A difference of more than 1%
@@ -612,6 +632,18 @@ and the account is named. The holding check catches a wrong price instead: a bon
 984,000.00 by the app and 9,840.00 by the broker is named at once. Its limit is 10% because
 the broker's price can be from earlier in the day than the close.
 
+A sale the broker never sent leaves fewer shares today than the buys add up to. Holding
+none of a stock today, with 30 bought on 2 March and 20 on 1 June and no sale, working
+back would give −20 before 1 June and −50 before 2 March. Each is held as 0, and the
+holding is named with 31 May. The sale's money is already in today's cash, so the value
+stays close to what it was.
+
+A spin-off or a new listing can arrive with no item bringing it in. With the market's
+prices of a stock starting on 2 June 2025, and the benchmark's on 16 December 2024, an
+account that sold its 40 shares on 15 January 2026 held none before 2 June 2025 and 40
+from then. In a spin-off the parent's price drops that day, so the account's total is
+right.
+
 **Assumptions:**
 
 - Buying or selling a cash fund moves money within the account's cash, so it changes no
@@ -621,9 +653,16 @@ the broker's price can be from earlier in the day than the close.
   put in.
 - Shares transferred in or out are put in or taken out at the day's price (Calc 10), else
   at the price Plaid gives with the item.
+- A deposit or contribution (Plaid's type `cash`) that carries shares of a holding
+  brings those shares in, as an employer's match paid in fund shares does. No cash moves,
+  and the amount is money put in.
+- In an account whose refreshes have only ever listed one holding besides cash, an item
+  that carries shares but names no holding is that holding's. Plaid sends some 401(k)
+  contributions this way. An item with no shares stays cash.
 - An item on the day of a refresh is counted as already in that refresh's positions.
-- A holding with no price on or before a day leaves that day without a value; no price is
-  guessed. Returns pass over such a day (Calc 12).
+- A holding with no price on or before a day is valued at its first known price, and the
+  day's value is an estimate, unless the holding is a bond (Calc 10). A holding with no price at all leaves the day
+  without a value. Returns pass over both kinds of day (Calc 12).
 - A cancel, or a type not in the table, is applied to the quantity and cash as Plaid gives
   them and named alongside the check.
 
@@ -877,8 +916,11 @@ put together in `engine/household/connections/views.py`)
   transactions after D and on or before the recorded day (money out is negative).
 - **Before its earliest transaction:** the account is held at its worked-back balance at the
   end of that transaction's day.
-- **An investment account:** its value in the rebuilt history (Calc 11); on a day with none,
-  its recorded balance on or before the day, or its earliest recorded balance before that.
+- **An investment account:** its value in the rebuilt history (Calc 11), held when that
+  value is an estimate at a first known price (Calc 10); on a day with none, its recorded
+  balance on or before the day, or its earliest recorded balance before that. An investment
+  account with no recorded holdings, no activity and only zero balances is 0 on every day,
+  never held.
 - **A loan:** worked back from its first balance recorded on or after D, one payment at a
   time (Calc 15); with its principal and interest not known, held at that balance.
 - **A property:** its value at the month end (Calc 16).
@@ -922,9 +964,10 @@ December's is 50,000.00, its change is 25.0%.
   until it posts.
 - A transaction the institution no longer reports, or one it changed after the fact, makes
   every earlier day off by that amount.
-- An account held at its earliest balance, or a property held at today's value, is named
-  with the day its figures are worked out from.
-- The line is drawn dashed up to the day every balance is known: the latest day worked out
+- An account held at its earliest balance or valued at an estimate, or a property held at
+  today's value, is named with the day its figures are worked out from. For an investment
+  account valued at an estimate, that is the day after its last estimated day.
+- The line is drawn dashed up to the day every figure is known: the latest day worked out
   from among the accounts and loans held. A part held throughout and a home with no index
   do not move it. That day at or before the line's first month end leaves nothing dashed;
   after its last, the whole line is dashed with no mark.

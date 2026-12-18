@@ -3,7 +3,6 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-import pytest
 from household.calculations import net_worth_history as nw
 from protection_tools import PASSWORD
 
@@ -14,6 +13,7 @@ class _History:
 
     values: dict[str, int]
     put_in: dict[str, int] = field(default_factory=dict)
+    estimated: set[str] = field(default_factory=set)
 
     def value_on(self, day: str) -> int | None:
         return self.values.get(day)
@@ -78,6 +78,18 @@ def test_before_the_earliest_transaction():
     days = ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31"]
     assert nw.held_parts([savings], [], days) == [nw.Held("Savings", "account", "2025-12-15")]
 
+    # A 401(k) whose only fund is valued at its first known price before 2025-12-15: its
+    # rebuilt value counts, but it is held, and named from that day (13.28).
+    estimated = {"2025-10-31", "2025-11-30", "2025-12-14"}
+    history = _History(
+        {"2025-10-31": 140000, "2025-11-30": 150000, "2025-12-31": 180000, "2026-01-31": 190000},
+        estimated=estimated,
+    )
+    plan = nw.Account(2, "401(k)", "investment", {"2026-12-13": 9000000}, history=history)
+    assert nw.investment_value(plan, "2025-10-31") == nw.Part(140000, held=True)
+    assert nw.investment_value(plan, "2025-12-31") == nw.Part(180000)
+    assert nw.held_parts([plan], [], days) == [nw.Held("401(k)", "investment", "2025-12-15")]
+
 
 def test_net_worth_at_month_ends():
     day = "2026-11-30"
@@ -123,5 +135,31 @@ def test_what_moved_net_worth():
     assert month == nw.Moved("2026-11-30", 40000000, 40000000, 0, 0)
 
 
-def test_an_empty_investment_account_counts_as_0():
-    pytest.skip("planned in openspec/changes/history-gaps, written when it is built")
+def test_an_empty_investment_account_counts_as_0(store):
+    profile, _ = store.create("home", PASSWORD)
+    with profile.change() as connection:
+        # Never held anything, no activity, every balance 0.00: exactly 0, never held (13.31).
+        _account(connection, "Unused Brokerage", "investment", {"2026-11-20": 0, "2026-12-13": 0})
+        # A zero balance with a holding recorded is not empty.
+        sold = _account(connection, "Sold Out", "investment", {"2026-12-13": 0})
+        security = connection.execute(
+            "INSERT INTO securities (source_id, ticker, name, kind, cash_like)"
+            " VALUES ('src-x', NULL, 'Invented Fund', 'mutual fund', 0)"
+        ).lastrowid
+        connection.execute(
+            "INSERT INTO positions (account_id, security_id, on_date, quantity, currency)"
+            " VALUES (?, ?, '2026-11-20', '0', 'USD')",
+            (sold, security),
+        )
+    with profile.read() as connection:
+        accounts, _ = nw.load(connection, {})
+    profile.close()
+    by_name = {account.name: account for account in accounts}
+    empty = by_name["Unused Brokerage"]
+    for day in ("2024-12-31", "2026-11-30", "2026-12-31"):
+        assert nw.investment_value(empty, day) == nw.Part(0)
+    days = ["2025-11-30", "2026-11-30"]
+    assert nw.month_end([empty], [], "2025-11-30").total_minor == 0
+    assert nw.held_parts([empty, by_name["Sold Out"]], [], days) == [
+        nw.Held("Sold Out", "investment", None)
+    ]

@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { formatDecimal, formatMoney, formatPrice, formatWholeUnits, minorDigits } from "./money";
+import { formatDecimal, formatMoney, formatMoneyWhole, formatPrice, formatWholeUnits, minorDigits } from "./money";
 
 test("formats from whole minor units", () => {
   expect(formatMoney(123456, "USD")).toBe("$1,234.56");
@@ -56,4 +56,14 @@ test("decimal text keeps every digit it was given, grouped by thousands", () => 
   expect(formatPrice("1", "USD")).toBe("$1.00");
   expect(formatPrice("10.8612", "USD")).toBe("$10.8612");
   expect(formatPrice("12.5", "CHF")).toBe("12.50 CHF");
+});
+
+test("the whole-unit amount keeps its currency", () => {
+  // Requirement 7.25: the figure at a line's end, without cents.
+  expect(formatMoneyWhole(4485453, "USD")).toBe("$44,855");
+  expect(formatMoneyWhole(4485449, "USD")).toBe("$44,854");
+  expect(formatMoneyWhole(-123450, "USD")).toBe("−$1,235");
+  expect(formatMoneyWhole(-49, "USD")).toBe("$0");
+  expect(formatMoneyWhole(-250, "CHF")).toBe("−3 CHF");
+  expect(formatMoneyWhole(1500, "JPY")).toBe("¥1,500");
 });

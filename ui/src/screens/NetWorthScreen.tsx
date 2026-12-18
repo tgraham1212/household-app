@@ -1,8 +1,9 @@
 // Assets, Net worth (requirements 13.24 to 13.28 and 13.16; mock-up round 5 A).
 // The period's figures; net worth at each month end as a line whose axis starts
 // near the figures; what moved it each month; and each kind at 5 month ends.
-// The stretch held at earliest balances is drawn dashed, its parts named by one key under
-// the line (13.28, round 9 B); the Zillow credit follows when a home value uses its index.
+// The stretch estimated before the first known figures is drawn dashed, its parts named by
+// one key under the line (13.28, round 9 B); the Zillow credit follows when a home value
+// uses its index.
 
 import { type KeyboardEvent, useId, useState } from "react";
 
@@ -88,10 +89,10 @@ function HeldKey({ parts }: { parts: readonly HeldPart[] }) {
           if (event.key === "Escape") change({ pinned: false, dismissed: true });
         }}
       >
-        Some accounts held flat before their first known balance
+        Some accounts estimated before their first known figures
       </button>
       <div id={id} className={keyStyles.box} hidden={!open}>
-        <p className={keyStyles.boxTitle}>Held flat before the first known balance</p>
+        <p className={keyStyles.boxTitle}>Estimated before the first known figures</p>
         <ul className={keyStyles.list}>
           {parts.map((part) => (
             <li key={`${part.kind} ${part.name}`}>{heldEntry(part)}</li>
