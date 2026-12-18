@@ -59,5 +59,5 @@ Every engine test uses invented data only. The demo's figures must not move, exc
   - account 2 is no longer named;
   - no rebuilt shares are below 0;
   - account 1 is not held before its listing month.
-- [ ] 5.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
+- [x] 5.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
 - [ ] 5.5 Remind the owner of the in-person check at 3840 × 2160: Net worth's line and key, and the Accounts figure for a large account.
