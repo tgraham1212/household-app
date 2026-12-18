@@ -152,11 +152,6 @@ export function YearGridScreen({ grid, initiallyOpen = [] }: YearGridScreenProps
               />
             )}
           </ChartBox>
-          {series.some((entry) => entry.name === OTHER) && (
-            <p className={styles.other}>
-              {OTHER}: {folded.map((group) => group.name).join(", ")}
-            </p>
-          )}
         </Panel>
 
         <Panel title="Income by source" note="each month">
@@ -177,9 +172,19 @@ export function YearGridScreen({ grid, initiallyOpen = [] }: YearGridScreenProps
               )}
             </ChartBox>
           )}
+        </Panel>
+
+        <div className={styles.under}>
+          {series.some((entry) => entry.name === OTHER) && (
+            <p className={styles.other}>
+              {OTHER}: {folded.map((group) => group.name).join(", ")}
+            </p>
+          )}
+        </div>
+        <div className={styles.under}>
           <SourceTotals income={grid.income} />
           <p className={styles.soFar}>{soFarLine(grid.income, monthLong(grid.so_far).split(" ")[0])}</p>
-        </Panel>
+        </div>
       </div>
     </div>
   );

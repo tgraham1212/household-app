@@ -52,7 +52,7 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 - [x] 4.1 Test first, then add an optional `reference` line to `TrendChart`: dashed, quiet, labelled at its end. Verify with a `TrendChart.test.tsx` case and a story.
 - [x] 4.2 Test first, then build the month grid (requirements 11.16 and 11.30):
-  - taller day cells, at least 72 px, filling the window down to the chart;
+  - taller day cells of a fixed height, about 88 px, with the chart below growing with the window (design Decision 7);
   - each cell with its spent figure, a bar split by group, "+$N in", and "N due" on later days;
   - a day chosen with a button, marked by an outline;
   - no legend.
@@ -71,20 +71,20 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 ## 5. Join, checks and look (wave 3)
 
-- [ ] 5.1 Merge the three pieces. Verify that `uv run pytest` (the requirements and feature-docs checks included), `npm test` and `npm run build` all pass.
-- [ ] 5.2 Update the screen-fill check (design Decision 8):
+- [x] 5.1 Merge the three pieces. Verify that `uv run pytest` (the requirements and feature-docs checks included), `npm test` and `npm run build` all pass.
+- [x] 5.2 Update the screen-fill check (design Decision 8):
   - `measure.ts` measures By category again with Income chosen, and no longer the "Show as" switch;
   - the eight #22, #23 and #24 entries come off `known-gaps.json`.
 
   Verify that `npm run test:fill` passes at both sizes with no new gap, and that the overlap rule passes.
-- [ ] 5.3 Record the choices in `docs/screen-map.md`:
+- [x] 5.3 Record the choices in `docs/screen-map.md`:
   - the Year grid, Calendar and By category rows, "Round 9, 2026-12-17";
   - the Income row to "Set aside";
   - the round 9 options not chosen for these views set aside;
   - the line about the Table and Charts switch reworded.
 
   Verify that the feature-docs check passes.
-- [ ] 5.4 Screenshot the stories and the demo app at 1280 × 800 and 2560 × 1440 (Year grid; By category for a group, a category and Income; Calendar this month and last). Compare them with the round 9 boards and fix any overlap, clipping or empty band. Tab through the calendar's days and the day list. Verify by looking at each screenshot.
+- [x] 5.4 Screenshot the stories and the demo app at 1280 × 800 and 2560 × 1440 (Year grid; By category for a group, a category and Income; Calendar this month and last). Compare them with the round 9 boards and fix any overlap, clipping or empty band. Tab through the calendar's days and the day list. Verify by looking at each screenshot.
 - [ ] 5.5 Run the window tests that the owner's open app does not block, and the CI checks on the PR (Checks, Window, Secret scan). Verify that all are green.
 
 ## Workflow follow-up

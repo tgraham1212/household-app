@@ -179,7 +179,8 @@ def test_calendar_month_answer(shown):
     assert sum(_money(d["income"]) for d in days) > 0
     assert any(d["groups"] for d in days)
 
-    # Bills due: only on days after today, and as many as the recurring items next due then.
+    # Bills due: only on days after today, and as many as the recurring bills (items that
+    # count as spending) next due then; a paycheck to come is not a bill.
     assert all(d["due"] == 0 for d in days if d["on"] <= found["today"])
     after = [d for d in days if d["on"] > found["today"]]
     assert any(d["due"] > 0 for d in after)
@@ -187,7 +188,9 @@ def test_calendar_month_answer(shown):
         i
         for g in shown.get("/api/cash-flow/recurring").json()["groups"]
         for i in g["items"]
-        if i["next_on"] and "2026-12-13" < i["next_on"] <= "2026-12-31"
+        if i["next_on"]
+        and "2026-12-13" < i["next_on"] <= "2026-12-31"
+        and i["counts_as"] == "spending"
     ]
     assert sum(d["due"] for d in days) == len(items)
     for day in after:

@@ -373,8 +373,9 @@ does not lift the usual month for the year after it.
 - Spending by day and group: for one month, the spending of each group on each day, with
   spending not yet in a category kept apart as To sort. A refund in a spending category
   lowers its group's day. Income by day is the money that came in on each day.
-- Bills next due on a day = the count of recurring items (Calc 6) whose next date is that
-  day. It is set only for days after today in this month. Income items count too.
+- Bills next due on a day = the count of recurring items (Calc 6) that count as spending and
+  whose next date is that day: the same items that spending to come adds up. It is set only
+  for days after today in this month. A paycheck to come is not a bill.
 - The even usual line: for day d of a month with n days, the usual month × d ÷ n, rounded
   to the nearest cent with a half going away from zero. The last day is the usual month
   exactly.

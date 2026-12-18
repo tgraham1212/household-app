@@ -688,8 +688,9 @@ const decemberTransactions: CalendarTransaction[] = [...recentTransactions, ...b
 
 const decemberSpendingGroups = spendingGroups.map((group) => ({ id: group.id, name: group.name }));
 
-/** Recurring items next due after the 13th, counted by day. */
-const dueOn = (day: string) => comingUp.filter((entry) => entry.next_on === day).length;
+/** Recurring bills (items that count as spending) next due after the 13th, counted by day. */
+const dueOn = (day: string) =>
+  comingUp.filter((entry) => entry.next_on === day && entry.counts_as === "spending").length;
 
 function calendarDay(day: string): CalendarDay {
   const onDay = decemberTransactions.filter((transaction) => transaction.posted_on === day);

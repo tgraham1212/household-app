@@ -234,7 +234,8 @@ test("every series is named in words", () => {
     ["Principal", "category-2"],
     ["Interest", "mark-muted"],
   ]);
-});
+  // It draws many charts, and passed 5 s when the machine was busy: the whole-screen limit.
+}, 30_000);
 
 test("the month parts tell a month's figures when the keyboard reaches the chart", () => {
   // The pointer box gets only whole cents, as the screen's money formats require.

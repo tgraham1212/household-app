@@ -211,10 +211,10 @@ test("compares the month with a usual month", () => {
   expect(biggest.on).toBe("2026-12-02");
   expect(figure("Biggest day").textContent).toContain(formatMoney(biggest.spent.minor, "USD"));
   expect(figure("Biggest day").textContent).toContain("Wed 2 Dec");
-  // Still to come, with the number of items due.
+  // Still to come, with the number of bills due.
   const due = calendarMonth.days.reduce((total, day) => total + day.due, 0);
   expect(figure("Still to come").textContent).toContain(formatMoney(calendarMonth.still_to_come!.minor, "USD"));
-  expect(figure("Still to come").textContent).toContain(`${due} due to 31 Dec`);
+  expect(figure("Still to come").textContent).toContain(`${due} bills to 31 Dec`);
 
   // The chart adds up spending through today against the usual line, which ends on the whole usual month.
   const chart = container.querySelector('figure[aria-label="Spending added up by day, December 2026"]') as HTMLElement;

@@ -255,7 +255,7 @@ export function CalendarScreen({ month, chosenOn }: CalendarScreenProps) {
           {
             label: "Still to come",
             value: <Money minor={month.still_to_come.minor} currency={currency} />,
-            note: `${due} due to ${parts(month.days[month.days.length - 1].on).day} ${monthShort(month.month)}`,
+            note: `${due} ${due === 1 ? "bill" : "bills"} to ${parts(month.days[month.days.length - 1].on).day} ${monthShort(month.month)}`,
           },
         ]
       : []),
@@ -355,26 +355,26 @@ export function CalendarScreen({ month, chosenOn }: CalendarScreenProps) {
               </tbody>
             </table>
           </Panel>
-          {addedUp.length > 1 && (
-            <Panel title="Added up by day" note={usualLine ? "against a usual month" : "Not yet a whole month of history."}>
-              <ChartBox height={190} fallbackWidth={520} grow="window">
-                {(size) => (
-                  <TrendChart
-                    title={`Spending added up by day, ${title}`}
-                    seriesName="Spent so far"
-                    points={addedUp}
-                    reference={usualLine}
-                    labelEvery={7}
-                    {...size}
-                    {...moneyFormats(currency)}
-                  />
-                )}
-              </ChartBox>
-            </Panel>
-          )}
         </div>
         <DayList month={month} on={chosen} />
       </div>
+      {addedUp.length > 1 && (
+        <Panel title="Added up by day" note={usualLine ? "against a usual month" : "Not yet a whole month of history."}>
+          <ChartBox height={190} fallbackWidth={520} grow="window">
+            {(size) => (
+              <TrendChart
+                title={`Spending added up by day, ${title}`}
+                seriesName="Spent so far"
+                points={addedUp}
+                reference={usualLine}
+                labelEvery={7}
+                {...size}
+                {...moneyFormats(currency)}
+              />
+            )}
+          </ChartBox>
+        </Panel>
+      )}
     </div>
   );
 }

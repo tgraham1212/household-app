@@ -276,11 +276,13 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
     earned = cash_flow.income_by_day(held.entries, first)
     groups = _spending_groups(held.choices)
     in_this_month = first == periods.month_start(today)
+    # The bills still to come: recurring items that count as spending, next due after today
+    # in this month (requirement 11.30), the same ones "still to come" adds up.
+    ahead = _month_ahead(held, today) if in_this_month else None
     due: dict[date, int] = defaultdict(int)
-    if in_this_month:
-        for item in _recurring_found(held, today).recurring:
-            if item.next_on and item.next_on > today:
-                due[item.next_on] += 1
+    for coming in ahead.coming if ahead else []:
+        if coming.counts_as == "spending":
+            due[coming.item.next_on] += 1
     usual, rests_on = _usual(held, today)
     usual_month = sum(usual.values()) if usual else None
     entry_of = {e.id: e for e in held.entries}
@@ -336,9 +338,7 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
             else None
         ),
         "through": min(today, last).isoformat(),
-        "still_to_come": (
-            _money(_month_ahead(held, today).spend_to_come_minor) if in_this_month else None
-        ),
+        "still_to_come": _money(ahead.spend_to_come_minor) if ahead else None,
     }
 
 
