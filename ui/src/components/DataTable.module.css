@@ -2,6 +2,11 @@
   width: 100%;
 }
 
+/* Columns with set widths keep them, so stacked tables line up. */
+.table[data-fixed] {
+  table-layout: fixed;
+}
+
 /* The caption is for screen readers; the panel's heading is what is drawn. */
 .caption,
 .unseen {

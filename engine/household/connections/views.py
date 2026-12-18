@@ -10,6 +10,11 @@ gave none (requirements 4.3 and 10.9).
 
 from __future__ import annotations
 
+import calendar
+from datetime import date
+from decimal import Decimal
+
+from household.calculations import net_worth_history as nw
 from household.connections import convert
 from household.connections.store import ConnectionProblem
 from household.investments import accounts as investment_accounts
@@ -52,9 +57,78 @@ def _account(row) -> dict:
     }
 
 
-def accounts(profile: OpenProfile) -> list[dict]:
-    """Every account, by kind then name, with its latest balance and that balance's date."""
+MONTHS = 12
+CURRENCY = nw.CURRENCY
+
+
+def _month_key(day: date) -> str:
+    return f"{day.year:04d}-{day.month:02d}"
+
+
+def _month_end(year: int, month: int) -> date:
+    return date(year, month, calendar.monthrange(year, month)[1])
+
+
+def _months_ending(today: date) -> list[tuple[str, date]]:
+    """The last 12 months, oldest first, each with its last day; this month's is today."""
+    found = []
+    for back in range(MONTHS - 1, 0, -1):
+        number = today.year * 12 + today.month - 1 - back
+        year, month = number // 12, number % 12 + 1
+        found.append((f"{year:04d}-{month:02d}", _month_end(year, month)))
+    return [*found, (_month_key(today), today)]
+
+
+def _worked(profile: OpenProfile, today: date) -> dict[int, nw.Account]:
+    """Each account as the net worth view works it, with the investment accounts' rebuilt
+    histories (Calc 11) handed in."""
+    from household.investments import views as investment_views  # a cycle if read at the top
+
+    histories = investment_views.histories(profile, today)
     with profile.read() as connection:
+        found, _ = nw.load(connection, histories)
+    return {account.id: account for account in found}
+
+
+def _months_of(account: nw.Account | None, today: date) -> list[tuple[str, int]]:
+    """An account's month-end balances over the last 12 months, oldest first, ending with this
+    month at the latest balance (Calc 17). They begin at the later of 12 months ago and the
+    account's first day of history, its first transaction or first recorded balance. A month
+    that Calc 17 only holds flat, as before its history begins, is not shown."""
+    if account is None or not account.balances:
+        return []
+    first = min([*account.balances, *(on for on, _ in account.transactions)])[:7]
+    found = []
+    for month, last_day in _months_ending(today)[:-1]:
+        if month < first:
+            continue
+        part = nw.part_of(account, last_day.isoformat())
+        if part.minor is not None and not part.held:
+            found.append((month, part.minor))
+    latest = account.balances[max(account.balances)]
+    return [*found, (_month_key(today), latest)]
+
+
+def _change(months: list[tuple[str, int]]) -> float | None:
+    """The latest balance over the first, less 1, in percent to 0.1."""
+    if len(months) < 2 or months[0][1] == 0:
+        return None
+    first, last = months[0][1], months[-1][1]
+    return float((Decimal(last - first) * 100 / abs(Decimal(first))).quantize(Decimal("0.1")))
+
+
+def accounts(profile: OpenProfile, today: date) -> list[dict]:
+    """Every account, by kind then name, with its latest balance and that balance's date,
+    how many transactions it holds (requirement 11.37), and its month-end balances over
+    12 months with their change (requirement 10.13)."""
+    worked = _worked(profile, today)
+    with profile.read() as connection:
+        counts = {
+            row["account_id"]: row["n"]
+            for row in connection.execute(
+                "SELECT account_id, COUNT(*) AS n FROM transactions GROUP BY account_id"
+            )
+        }
         found = []
         for row in connection.execute(_ACCOUNT):
             latest = connection.execute(
@@ -66,12 +140,52 @@ def accounts(profile: OpenProfile) -> list[dict]:
             account["available"] = latest and money(latest["available_minor"], latest["currency"])
             account["limit"] = latest and money(latest["limit_minor"], latest["currency"])
             account["balance_on"] = latest["on_date"] if latest else None
+            account["transactions"] = counts.get(row["id"], 0)
+            months = _months_of(worked.get(row["id"]), today)
+            # Oldest first, ending with this month: {"month": "YYYY-MM", "balance": money}.
+            account["months"] = [
+                {"month": month, "balance": money(minor, CURRENCY)} for month, minor in months
+            ]
+            # The change over those months, in percent to 0.1, or None.
+            account["change"] = _change(months)
             found.append(account)
     return sorted(
         found,
         key=lambda a: (KIND_ORDER[a["kind"]], (a["institution"] or "").lower(), a["name"].lower()),
     )
 
+
+def account_months(profile: OpenProfile, account_id: int, today: date) -> dict:
+    """One account's last 12 months, newest first: its money in, money out and balance at
+    each month's end, the current month so far (requirement 10.28). Only posted transactions
+    count, in the Register's signs, so a card's payments are money in and its charges out."""
+    with profile.read() as connection:
+        found = connection.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,))
+        if found.fetchone() is None:
+            raise ConnectionProblem("missing", "There is no such account.")
+        holds = connection.execute(
+            "SELECT 1 FROM transactions WHERE account_id = ? LIMIT 1", (account_id,)
+        ).fetchone()
+    account = _worked(profile, today).get(account_id)
+    months = _months_of(account, today)
+    this_month = _month_key(today)
+    # Each month: {"month", "in", "out", "balance", "so_far"}; in and out are None for an
+    # account that holds no transactions.
+    shown = []
+    for month, minor in reversed(months):
+        amounts = [
+            amount for on, amount in (account.transactions if account else []) if on[:7] == month
+        ]
+        shown.append(
+            {
+                "month": month,
+                "in": money(sum(a for a in amounts if a > 0), CURRENCY) if holds else None,
+                "out": money(sum(a for a in amounts if a < 0), CURRENCY) if holds else None,
+                "balance": money(minor, CURRENCY),
+                "so_far": month == this_month,
+            }
+        )
+    return {"account_id": account_id, "months": shown}
 
 def set_kind(profile: OpenProfile, account_id: int, kind: str | None) -> None:
     """The owner sets an account's kind, which later refreshes keep (requirement 10.10).

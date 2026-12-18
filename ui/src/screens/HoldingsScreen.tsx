@@ -6,13 +6,17 @@
 
 import type { ReactNode } from "react";
 
-import type { AccountChoice, Holding, HoldingRow, Holdings, HoldingsBy, InvestmentAccount, Lot } from "../api/client";
+import type { AccountChoice, Holding, HoldingKind, HoldingRow, Holdings, HoldingsBy, InvestmentAccount, Lot } from "../api/client";
 import tableStyles from "../components/DataTable.module.css";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
 import { PriceChart } from "../charts/PriceChart";
 import { ChartBox } from "../charts/ChartBox";
+import { GainBars, ROW_LEAST } from "../charts/GainBars";
+import { Sparkline } from "../charts/Sparkline";
+import { colorVar } from "../charts/theme";
+import type { ColorToken } from "../tokens/tokens";
 import { formatDay } from "../format/dates";
 import { formatDecimal, formatPrice } from "../format/money";
 import styles from "./investments.module.css";
@@ -205,6 +209,15 @@ function Opened({ holding }: { holding: Holding }) {
     <>
       <dl className={styles.openedFacts}>
         <div>
+          <dt>Shares</dt>
+          <dd className="figures">{formatDecimal(holding.shares)}</dd>
+        </div>
+        <div>
+          <dt>Price</dt>
+          <dd className="figures">{holding.price ? formatPrice(holding.price, "USD") : "not known"}</dd>
+        </div>
+
+        <div>
           <dt>Average paid</dt>
           <dd className="figures" title={holding.average_paid ?? undefined}>
             {holding.average_paid ? formatPrice(Number(holding.average_paid).toFixed(2), "USD") : "not known"}
@@ -265,15 +278,134 @@ interface Line {
   inGroup: boolean;
 }
 
+/** A share as its percentage and a plain bar beside it (not a chart): the biggest share
+ * on the screen has the full length and the others are in proportion to it. */
+function ShareCell({ part, whole, most, kind }: { part: number | undefined; whole: number; most: number; kind?: "cash" }) {
+  if (part === undefined || whole === 0) return null;
+  return (
+    <span className={styles.shareCell}>
+      <span className={styles.shareText}>{Math.round((part * 100) / whole)}%</span>
+      <span className={styles.shareTrack} aria-hidden="true">
+        <span
+          className={styles.shareBar}
+          data-share-bar={kind ?? ""}
+          style={{ width: `${most > 0 ? Math.max(0, Math.min(100, Math.round((part * 100) / most))) : 0}%` }}
+        />
+      </span>
+    </span>
+  );
+}
+
+const KIND_NAMES: Record<HoldingKind, string> = {
+  cash: "Cash",
+  funds: "Funds",
+  single_stocks: "Single stocks",
+  bonds: "Bonds",
+  other: "Other",
+};
+
+// Cash is quiet; the others take the categories' colours, in their fixed order.
+const KIND_COLORS: Record<HoldingKind, ColorToken> = {
+  cash: "mark-muted",
+  funds: "category-1",
+  single_stocks: "category-3",
+  bonds: "category-2",
+  other: "category-5",
+};
+
+/** Each holding's gain since it was bought, largest first, as bars. */
+function GainByHolding({ rows }: { rows: HoldingRow[] }) {
+  const bars = rows
+    .filter((row) => row.gain !== null)
+    .map((row) => ({ label: row.symbol ?? row.name, value: row.gain!.minor }))
+    .sort((a, b) => b.value - a.value);
+  return (
+    <Panel title="Gain by holding" note="since bought">
+      {bars.length === 0 ? (
+        <p className={styles.quiet}>No gains to show.</p>
+      ) : (
+        <ChartBox height={Math.max(120, bars.length * ROW_LEAST)} fallbackWidth={560} grow="row">
+          {(size) => (
+            <GainBars
+              title="Gain by holding"
+              bars={bars}
+              formatValue={(minor) => `${minor < 0 ? "-" : "+"}${dollars(Math.abs(minor))}`}
+              {...size}
+            />
+          )}
+        </ChartBox>
+      )}
+    </Panel>
+  );
+}
+
+/** The value shown split by the bank's kind of each security, cash included. */
+function WhatItIsIn({ kinds }: { kinds: Holdings["figures"]["kinds"] }) {
+  const whole = kinds.reduce((sum, each) => sum + each.value.minor, 0);
+  return (
+    <Panel title="What it is in" note="share of the value">
+      <div className={styles.kindBar} aria-hidden="true">
+        {kinds.map((each) => (
+          <span
+            key={each.kind}
+            data-kind={each.kind}
+            className={styles.kindSegment}
+            style={{ flexGrow: each.value.minor / (whole || 1), background: colorVar(KIND_COLORS[each.kind]) }}
+          />
+        ))}
+      </div>
+      <table className={tableStyles.table}>
+        <caption className={tableStyles.caption}>What it is in</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={tableStyles.heading} data-align="left">
+              Kind
+            </th>
+            <th scope="col" className={tableStyles.heading} data-align="right">
+              Value
+            </th>
+            <th scope="col" className={tableStyles.heading} data-align="right">
+              Share
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {kinds.map((each) => (
+            <tr key={each.kind} className={tableStyles.row}>
+              <th scope="row" className={tableStyles.cell} data-align="left">
+                <span className={styles.swatch} style={{ background: colorVar(KIND_COLORS[each.kind]) }} aria-hidden="true" />
+                {KIND_NAMES[each.kind]}
+              </th>
+              <td className={tableStyles.cell} data-align="right">
+                {dollars(each.value.minor)}
+              </td>
+              <td className={tableStyles.cell} data-align="right">
+                {each.share === null ? "" : `${Math.round(each.share)}%`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}
+
 export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpen }: HoldingsScreenProps) {
   const { figures } = holdings;
   const whole = figures.value.minor;
   const byAccount = holdings.by === "account";
   const headers = byAccount
-    ? ["Symbol", "Name", "Shares", "Price", "Value", "Gain", "Gain %", "Share"]
-    : ["Symbol", "Name", "Accounts", "Shares", "Price", "Value", "Gain", "Gain %", "Share"];
+    ? ["Symbol", "Name", "Value", "Gain", "Gain %", "2 years", "Share"]
+    : ["Symbol", "Name", "Accounts", "Value", "Gain", "Gain %", "2 years", "Share"];
   const span = headers.length;
   const leftColumns = byAccount ? 2 : 3;
+  // The biggest holding or cash, the length every share bar is measured against.
+  const most = Math.max(
+    0,
+    figures.cash.minor,
+    ...(byAccount ? holdings.groups.flatMap((group) => [group.cash.minor, ...group.rows.map((row) => row.value?.minor ?? 0)]) : []),
+    ...holdings.rows.map((row) => row.value?.minor ?? 0),
+  );
 
   if (holdings.rows.length === 0 && figures.cash.minor === 0) {
     return (
@@ -329,12 +461,18 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
         </th>
         {cell("left", row.name)}
         {!byAccount && cell("left", row.accounts.map((account) => account.name).join(", "))}
-        {cell("right", formatDecimal(row.shares))}
-        {cell("right", row.price ? formatPrice(row.price, "USD") : <NotGiven text="not known" />)}
         {cell("right", row.value ? dollars(row.value.minor) : <NotGiven text="not known" />)}
         {cell("right", <SignedMoney amount={row.gain} />)}
         {cell("right", <SignedPercent value={row.gain_ratio} />)}
-        {cell("right", shareOf(row.value?.minor, whole))}
+        {cell(
+          "left",
+          row.line.length > 1 ? (
+            <Sparkline values={row.line.map(({ close }) => Number(close))} />
+          ) : (
+            <span className={styles.quiet}>no prices</span>
+          ),
+        )}
+        {cell("left", <ShareCell part={row.value?.minor} whole={whole} most={most} />)}
       </tr>,
       isOpen && (
         <tr key={`${key} opened`} className={styles.opened}>
@@ -354,12 +492,11 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
         </th>
         {cell("left", <span className={styles.quiet}>held in the accounts</span>)}
         {!byAccount && cell("left", holders)}
-        {cell("right", "")}
-        {cell("right", "")}
         {cell("right", dollars(cash))}
         {cell("right", "")}
         {cell("right", "")}
-        {cell("right", shareOf(cash, whole))}
+        {cell("left", "")}
+        {cell("left", <ShareCell part={cash} whole={whole} most={most} kind="cash" />)}
       </tr>
     );
 
@@ -368,13 +505,14 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
     const paid = sumMinor(rows.map((row) => row.paid));
     return (
       <tr key={`account ${account.id}`} className={`${tableStyles.row} ${styles.groupRow}`}>
-        <th scope="rowgroup" colSpan={leftColumns + 2} className={tableStyles.cell} data-align="left">
+        <th scope="rowgroup" colSpan={leftColumns} className={tableStyles.cell} data-align="left">
           <AccountName account={account} />
         </th>
         {cell("right", dollars(total))}
         {cell("right", <SignedMoney amount={{ minor: gain, currency: "USD" }} />)}
         {cell("right", <SignedPercent value={paid ? Math.round((gain * 1000) / paid) / 10 : null} />)}
-        {cell("right", shareOf(total, whole))}
+        {cell("left", "")}
+        {cell("left", shareOf(total, whole))}
       </tr>
     );
   };
@@ -397,7 +535,7 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
                     key={header}
                     scope="col"
                     className={tableStyles.heading}
-                    data-align={index < leftColumns ? "left" : "right"}
+                    data-align={index < leftColumns || index >= span - 2 ? "left" : "right"}
                   >
                     {header}
                   </th>
@@ -418,18 +556,23 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
             </tbody>
             <tfoot>
               <tr data-total="true">
-                <th scope="row" colSpan={leftColumns + 2} className={tableStyles.cell} data-align="left">
+                <th scope="row" colSpan={leftColumns} className={tableStyles.cell} data-align="left">
                   Total
                 </th>
                 {cell("right", dollars(whole))}
                 {cell("right", <SignedMoney amount={figures.gain} />)}
                 {cell("right", <SignedPercent value={figures.gain_ratio} />)}
-                {cell("right", "100%")}
+                {cell("left", "")}
+                {cell("left", "100%")}
               </tr>
             </tfoot>
           </table>
         </div>
       </Panel>
+      <div className={styles.pair}>
+        <GainByHolding rows={holdings.rows} />
+        <WhatItIsIn kinds={figures.kinds} />
+      </div>
     </div>
   );
 }

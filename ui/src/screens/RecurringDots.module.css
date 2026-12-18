@@ -1,0 +1,44 @@
+/* The dots of a recurring item: money in takes the colour the Calendar gives money in, a bill
+   the colour of money out, and a transfer that is not counted is a hollow ring. */
+
+.dots {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.base {
+  stroke: var(--color-rule-hair);
+  stroke-width: 1;
+}
+
+.dot {
+  stroke-width: 1.5;
+}
+
+.dots[data-kind="in"] .dot {
+  fill: var(--color-gain);
+  stroke: var(--color-gain);
+}
+
+.dots[data-kind="bill"] .dot {
+  fill: var(--color-loss);
+  stroke: var(--color-loss);
+}
+
+.dots[data-kind="transfer"] .dot {
+  fill: none;
+  stroke: var(--color-mark-muted);
+}
+
+/* The month names above the dots: the table heading's column, a month wide each. */
+.axis {
+  position: relative;
+  display: block;
+  height: 1.2em;
+}
+
+.axis > span {
+  position: absolute;
+  transform: translateX(-50%);
+}

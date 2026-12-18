@@ -66,7 +66,7 @@ See proposal.md for why. What is there today:
   - the count and first date of its transactions;
   - the usual amount, as the median;
   - its rhythm, when the recurring finder found one;
-  - the total and 12 monthly totals of the last 12 whole months plus the current month so far;
+  - the total and monthly totals of the 12 months to this one, this month so far;
   - its 8 latest other transactions, with the count of all of them.
 - A refund at a shop is in the other direction, so it is not one of the shop's visits.
 - The transaction lists (`/api/transactions`, `/api/accounts/{id}/transactions`) take `vendor=<key>`. "Show all N in the list" sets the account to All accounts, the filter to All, and the vendor. The header shows the vendor's name with a clear button beside the filters.

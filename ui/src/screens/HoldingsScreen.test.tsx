@@ -25,6 +25,8 @@ function holding(id: number, symbol: string | null, name: string, shares: string
     lots_without_cost: 0,
     change: usd(0),
     accounts,
+    line: [],
+    kind: "funds",
   };
 }
 
@@ -47,7 +49,7 @@ function holdingsOf(rows: HoldingRow[]): Holdings {
   };
 }
 
-const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const bodyRows = () => within(screen.getByRole("table", { name: /^Holdings/ })).getAllByRole("row").slice(1);
 
 test("lists each holding rolled up across accounts", () => {
   // 3 positions in Brokerage and 2 in the Rollover IRA, one of the 2 in the same security as one of the 3.
@@ -65,7 +67,7 @@ test("lists each holding rolled up across accounts", () => {
   const rows = bodyRows();
   expect(rows).toHaveLength(4 + 1);
   expect(rows[0].textContent).toBe(
-    "NFTSXNorthfield Total Stock IndexRollover IRA, Brokerage500$10.00$84,210+$24,210+40.4%64%",
+    "NFTSXNorthfield Total Stock IndexRollover IRA, Brokerage$84,210+$24,210+40.4%no prices64%",
   );
   expect(rows[4].textContent).toContain("Total");
   expect(rows[4].textContent).toContain("$130,934");
@@ -104,7 +106,17 @@ test("an opened holding shows its lots and price", () => {
     .getAllByRole("term")
     .slice(4)
     .map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`);
-  expect(facts).toEqual(["Average paid $162.00", "Short-term gain +$322", "Long-term gain +$7,582", "No-tax gain +$2,521"]);
+  // The shares (30 in the IRA and 120 in Brokerage) and the price are given once the row is open.
+  expect(facts).toEqual([
+    "Shares 150",
+    "Price $231.50",
+    "Average paid $162.00",
+    "Short-term gain +$322",
+    "Long-term gain +$7,582",
+    "No-tax gain +$2,521",
+  ]);
+  const closedRow = screen.getByRole("button", { name: "Open NFTSX" }).closest("tr")!;
+  expect(closedRow.textContent).not.toContain("$168.42");
 
   // The price over 24 months, with a mark at each of the 3 buys.
   const chart = screen.getByRole("figure", { name: "AAPL over 24 months" });
@@ -199,7 +211,107 @@ test("shares are added exactly", () => {
   expect(addDecimals([])).toBe("0");
 });
 
-// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
-test.todo("draws each holding's price over 2 years");
-test.todo("charts the gain by holding");
-test.todo("shows what the money is in");
+/** The cell of a body row under a column heading. */
+function cellUnder(row: HTMLElement, heading: string): HTMLElement {
+  const headers = within(screen.getByRole("table", { name: /^Holdings/ }))
+    .getAllByRole("columnheader")
+    .map((header) => header.textContent);
+  return row.children[headers.indexOf(heading)] as HTMLElement;
+}
+
+test("draws each holding's price over 2 years", () => {
+  // Six holdings with 2 years of weekly closes: each draws its line, and a bar for its share.
+  render(<HoldingsScreen holdings={holdingsView} />);
+  const holdingRows = bodyRows().slice(0, 6);
+  expect(holdingRows).toHaveLength(6);
+  for (const row of holdingRows) {
+    const line = cellUnder(row, "2 years").querySelector("polyline");
+    expect(line, row.textContent ?? "").not.toBeNull();
+    expect(line!.getAttribute("points")!.trim().split(" ")).toHaveLength(105);
+    const bar = cellUnder(row, "Share").querySelector<HTMLElement>("[data-share-bar]");
+    expect(bar!.style.width).toMatch(/%$/);
+  }
+  // NFTSX, the biggest, has the full bar; AAPL (second, 15% of the total against its 54%) a part.
+  const barOf = (row: HTMLElement) => cellUnder(row, "Share").querySelector<HTMLElement>("[data-share-bar]")!.style.width;
+  expect(barOf(holdingRows[0])).toBe("100%");
+  expect(parseInt(barOf(holdingRows[1]))).toBeLessThan(100);
+  cleanup();
+
+  // A holding whose security has no closing prices draws no line and reads "no prices" instead.
+  render(<HoldingsScreen holdings={holdingsOf([holding(1, "NOPX", "Unpriced Fund", "10", 100000, 90000)])} />);
+  const cell = cellUnder(bodyRows()[0], "2 years");
+  expect(cell.querySelector("svg")).toBeNull();
+  expect(cell.textContent).toBe("no prices");
+});
+
+test("charts the gain by holding", () => {
+  // Gains of 8,438.00, 2,450.00 and 37.00, and a loss of 120.00 (requirement 12.48).
+  render(
+    <HoldingsScreen
+      holdings={holdingsOf([
+        holding(1, "NFINX", "Northfield International Index", "10", 1000000, 996300),
+        holding(2, "SMTS", "Summit Solar", "10", 388000, 400000),
+        holding(3, "NFBND", "Northfield Bond Index", "10", 1000000, 755000),
+        holding(4, "NFTSX", "Northfield Total Stock Index", "10", 3000000, 2156200),
+      ])}
+    />,
+  );
+  const chart = screen.getByRole("figure", { name: "Gain by holding" });
+  const bars = [...chart.querySelectorAll<SVGRectElement>("[data-bar]")];
+  expect(bars.map((bar) => bar.getAttribute("data-bar"))).toEqual(["NFTSX", "NFBND", "NFINX", "SMTS"]);
+  expect(bars.map((bar) => bar.getAttribute("data-direction"))).toEqual(["gain", "gain", "gain", "loss"]);
+  expect(chart.textContent).toBe("NFTSX+$8,438NFBND+$2,450NFINX+$37SMTS-$120");
+  // The loss is drawn the other way: it ends at the zero line the gains start from.
+  const zero = Number(bars[0].getAttribute("x"));
+  expect(Number(bars[3].getAttribute("x")) + Number(bars[3].getAttribute("width"))).toBeCloseTo(zero, 5);
+  expect(chart.closest("[data-chart-box]")!.getAttribute("data-chart-grow")).toBe("row");
+  cleanup();
+
+  // Brokerage only: the chart holds only the holdings in Brokerage accounts.
+  const brokerageOnly = investmentHoldings("brokerage");
+  render(<HoldingsScreen holdings={brokerageOnly} />);
+  const symbols = [...screen.getByRole("figure", { name: "Gain by holding" }).querySelectorAll("[data-bar]")].map((bar) =>
+    bar.getAttribute("data-bar"),
+  );
+  expect(symbols).toHaveLength(brokerageOnly.rows.length);
+  expect([...symbols].sort()).toEqual(brokerageOnly.rows.map((row) => row.symbol).sort());
+});
+
+test("shows what the money is in", () => {
+  // A mutual fund worth $31,229, an exchange-traded fund worth $4,185 and $54,961 of cash.
+  const fund = { ...holding(1, "NFTSX", "Northfield Total Stock Index", "10", 3122900, 2800000), kind: "funds" as const };
+  const etf = { ...holding(2, "NFSCV", "Northfield Small Cap Value ETF", "10", 418500, 320000), kind: "funds" as const };
+  const base = holdingsOf([fund, etf]);
+  const holdings: Holdings = {
+    ...base,
+    figures: {
+      ...base.figures,
+      value: usd(9037500),
+      cash: usd(5496100),
+      kinds: [
+        { kind: "cash", value: usd(5496100), share: 60.8 },
+        { kind: "funds", value: usd(3541400), share: 39.2 },
+      ],
+    },
+  };
+  render(<HoldingsScreen holdings={holdings} />);
+
+  const panel = screen.getByRole("region", { name: "What it is in" });
+  const table = within(panel).getByRole("table", { name: "What it is in" });
+  expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
+    "Cash$54,96161%",
+    "Funds$35,41439%",
+  ]);
+  // A kind with nothing in it, such as Bonds, is left out of the bar and the table.
+  expect(within(panel).queryByText("Bonds")).toBeNull();
+  expect(panel.querySelectorAll("[data-kind]")).toHaveLength(2);
+  cleanup();
+
+  // The demo's kinds, in the order cash, funds, single stocks, bonds, other.
+  render(<HoldingsScreen holdings={investmentHoldings("all", "holding", 339900)} />);
+  const kinds = within(screen.getByRole("table", { name: "What it is in" }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.querySelector("th")?.textContent);
+  expect(kinds).toEqual(["Cash", "Funds", "Single stocks"]);
+});

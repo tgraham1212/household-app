@@ -174,6 +174,30 @@ export interface Account extends AccountName {
   limit: Amount | null;
   /** The day the balance was read (ISO date), or null when none has been. */
   balance_on: string | null;
+  /** How many transactions it holds (requirement 11.37). */
+  transactions: number;
+  /** Its month-end balances over the last 12 months, oldest first, ending with this month (10.13). */
+  months: { month: string; balance: Amount }[];
+  /** The change over those months, in percent to 0.1, or null when it cannot be told. */
+  change: number | null;
+}
+
+/** One month of an account (requirement 10.28). In and out are null for an account with no transactions. */
+export interface AccountMonth {
+  /** "YYYY-MM". */
+  month: string;
+  in: Amount | null;
+  out: Amount | null;
+  /** The balance at the month's end; this month's is today's. */
+  balance: Amount | null;
+  /** The current month, so far. */
+  so_far: boolean;
+}
+
+export interface AccountMonths {
+  account_id: number;
+  /** Newest first. */
+  months: AccountMonth[];
 }
 
 /** One of the owner's categories, with its group and what that counts as. */
@@ -227,6 +251,28 @@ export interface TransactionPage {
   pages: number;
   /** The date of the oldest transaction held, or null when there are none. */
   history_begins_on: string | null;
+  /** The vendor the list is narrowed to, by its name, or null (requirement 11.36). */
+  vendor: string | null;
+}
+
+/** The chosen transaction's vendor, in the same direction (requirement 11.35, Calc 4). */
+export interface VendorHistory {
+  vendor: string;
+  /** The vendor's key, for `listTransactions`. */
+  key: string;
+  direction: "in" | "out";
+  /** How many transactions, and the date of the first. */
+  count: number;
+  first_on: string | null;
+  /** The median amount. */
+  usual: Amount;
+  /** How often it comes, when the recurring finder found a rhythm. */
+  rhythm: Rhythm | null;
+  /** The 12 months to this one, oldest first; this month so far. */
+  months: { month: string; total: Amount }[];
+  total: Amount;
+  /** The 8 latest other transactions, newest first. */
+  latest: Transaction[];
 }
 
 export interface Position {
@@ -259,10 +305,27 @@ export function setAccountKind(accountId: number, kind: AccountKind | null): Pro
   return send<void>("PUT", `accounts/${accountId}/kind`, { kind });
 }
 
-/** One account's transactions, or with null every account's together, narrowed by `show`. */
-export function listTransactions(accountId: number | null, page = 1, show: Show = "all"): Promise<TransactionPage> {
+/** One account's transactions, or with null every account's together, narrowed by `show` and,
+ * given a vendor's key and direction, to the vendor's transactions that way (requirement 11.36). */
+export function listTransactions(
+  accountId: number | null,
+  page = 1,
+  show: Show = "all",
+  vendor: { key: string; direction: "in" | "out" } | null = null,
+): Promise<TransactionPage> {
   const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
-  return request<TransactionPage>(show === "all" ? `${path}?page=${page}` : `${path}?page=${page}&show=${show}`);
+  const query = [`page=${page}`];
+  if (show !== "all") query.push(`show=${show}`);
+  if (vendor !== null) query.push(`vendor=${encodeURIComponent(vendor.key)}`, `direction=${vendor.direction}`);
+  return request<TransactionPage>(`${path}?${query.join("&")}`);
+}
+
+export function getVendorHistory(transactionId: number): Promise<VendorHistory> {
+  return request<VendorHistory>(`transactions/${transactionId}/vendor`);
+}
+
+export function getAccountMonths(accountId: number): Promise<AccountMonths> {
+  return request<AccountMonths>(`accounts/${accountId}/months`);
 }
 
 export function listHoldings(): Promise<HoldingsAccount[]> {
@@ -312,7 +375,14 @@ export interface HoldingRow {
   /** The change in value since the previous close. */
   change: Amount | null;
   accounts: InvestmentAccount[];
+  /** Weekly closes over the last 2 years, oldest first; empty with no prices (requirement 12.47). */
+  line: { on: string; close: string }[];
+  kind: HoldingKind;
 }
+
+/** What a holding is, from the bank's kind for its security (requirement 12.49). */
+export const HOLDING_KINDS = ["cash", "funds", "single_stocks", "bonds", "other"] as const;
+export type HoldingKind = (typeof HOLDING_KINDS)[number];
 
 export interface Holdings {
   as_of: string;
@@ -328,6 +398,8 @@ export interface Holdings {
     /** The largest holding and its share of the value, in percent. */
     largest: { symbol: string | null; name: string; share: number | null } | null;
     cash: Amount;
+    /** Each kind with something in it, cash included; share in percent (requirement 12.49). */
+    kinds: { kind: HoldingKind; value: Amount; share: number | null }[];
   };
   /** Largest first. */
   rows: HoldingRow[];
@@ -1026,6 +1098,8 @@ export interface RecurringItem {
   last_on: string;
   /** Null when the next date cannot be told. */
   next_on: string | null;
+  /** The days after today it is due, to the end of the 12th month from this one (requirement 11.33). */
+  due: string[];
   visits: number;
   /** The usual amount times the visits a year, or null when it is not counted. */
   a_year: Amount | null;
@@ -1171,6 +1245,12 @@ export interface Recurring {
   groups: { rhythm: Rhythm; items: RecurringItem[] }[];
   /** Vendors that look recurring and wait for the owner's word. */
   to_sort: RecurringItem[];
+  /** How many recurring items count as spending (requirement 11.32). */
+  bills: number;
+  /** The bills due on the 30 days after today: what they come to, how many, and the last day. */
+  due_soon: { amount: Amount; count: number; through: string };
+  /** The 12 calendar months from this one, each with the bills due after today (requirement 11.34). */
+  months_ahead: { month: string; bills: Amount }[];
 }
 
 export interface CategoryGroup {

@@ -36,7 +36,7 @@ def _documented_subtypes() -> set[str]:
 def _types(profile) -> dict[str, tuple[str | None, bool]]:
     return {
         one["name"]: (one["investment_type"], one["investment_type_set_by_owner"])
-        for one in views.accounts(profile)
+        for one in views.accounts(profile, DAY)
     }
 
 
@@ -66,7 +66,7 @@ def test_retirement_or_brokerage(store, home, double):
     }
 
     # The owner's choice is kept by a later refresh.
-    taxable = next(one["id"] for one in views.accounts(home) if one["name"] == "Taxable")
+    taxable = next(one["id"] for one in views.accounts(home, DAY) if one["name"] == "Taxable")
     investment_accounts.set_type(home, taxable, "retirement")
     refresh(home, store, DAY, "2027-01-10T18:00:00Z")
     assert _types(home)["Taxable"] == ("retirement", True)

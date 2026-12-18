@@ -4,12 +4,13 @@
 // often it repeats. Given the owner's categories, the chosen transaction sits in
 // a panel beside the list, where its category is changed.
 
-import type { Account, CategoryGroup, Show, TransactionPage } from "../api/client";
+import { type RefObject, useLayoutEffect, useRef } from "react";
+import type { Account, CategoryGroup, Show, TransactionPage, VendorHistory } from "../api/client";
 import { Button } from "../components/Button";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
 import { formatDay } from "../format/dates";
-import { TransactionPanel } from "./TransactionPanel";
+import { TransactionPanel, VendorPanel } from "./TransactionPanel";
 import layout from "./TransactionsScreen.module.css";
 import styles from "./views.module.css";
 import { accountTitle, TransactionsTable } from "./views";
@@ -33,6 +34,10 @@ export interface TransactionsScreenProps {
   onReach?: (transactionId: number, categoryId: number) => Promise<number>;
   /** Save a transaction's category, once or every time for its vendor. */
   onSave?: (transactionId: number, categoryId: number | null, everyTime: boolean) => void;
+  /** The chosen transaction's vendor and its history. With onShowVendor, the vendor panel is shown. */
+  onVendor?: (transactionId: number) => Promise<VendorHistory>;
+  /** List only the vendor's transactions, given its key. */
+  onShowVendor?: (vendor: { key: string; direction: "in" | "out" }) => void;
 }
 
 const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];
@@ -68,7 +73,23 @@ const NONE: Record<Show, string> = {
 
 const ALL = "all";
 
-/** The account picker, for the right of the views row. A null account is all of them. */
+/** The vendor the list is narrowed to, for the views row, with a way to clear it (requirement 11.36). */
+export function RegisterVendor({ vendor, onClear }: { vendor: string; onClear: () => void }) {
+  return (
+    <span className={layout.vendor}>
+      <span>{vendor}</span>
+      <Button compact onClick={onClear}>
+        Clear
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * The account picker, for the right of the views row. A null account is all of them. Only
+ * accounts holding a transaction are offered, whatever the filter, with the chosen account
+ * kept even when it holds none (requirement 11.37).
+ */
 export function AccountPicker({
   accounts,
   chosenId,
@@ -86,11 +107,13 @@ export function AccountPicker({
       onChange={(event) => onChoose(event.target.value === ALL ? null : Number(event.target.value))}
     >
       <option value={ALL}>All accounts</option>
-      {accounts.map((account) => (
-        <option key={account.id} value={account.id}>
-          {account.name}, {account.institution ?? "no institution"} {account.mask ? `…${account.mask}` : ""}
-        </option>
-      ))}
+      {accounts
+        .filter((account) => account.transactions > 0 || account.id === chosenId)
+        .map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}, {account.institution ?? "no institution"} {account.mask ? `…${account.mask}` : ""}
+          </option>
+        ))}
     </select>
   );
 }
@@ -104,7 +127,12 @@ export function TransactionsScreen({
   onChooseRow,
   onReach,
   onSave,
+  onVendor,
+  onShowVendor,
 }: TransactionsScreenProps) {
+  const panes = useRef<HTMLDivElement>(null);
+  const sideBySide = accounts.length > 0 && page !== null && groups !== undefined && onReach !== undefined && onSave !== undefined;
+  useToWindowFoot(panes, sideBySide);
   if (accounts.length === 0) {
     return (
       <Panel title="Register">
@@ -158,17 +186,63 @@ export function TransactionsScreen({
   );
   if (!withPanel) return list;
   return (
-    <div className={layout.register}>
+    <div className={layout.register} ref={panes}>
       {list}
       {chosen && (
-        <TransactionPanel
-          transaction={chosen}
-          groups={groups}
-          account={chosen.account ?? named.get(chosen.account_id) ?? null}
-          onReach={onReach}
-          onSave={onSave}
-        />
+        <div className={layout.side}>
+          <TransactionPanel
+            transaction={chosen}
+            groups={groups}
+            account={chosen.account ?? named.get(chosen.account_id) ?? null}
+            onReach={onReach}
+            onSave={onSave}
+          />
+          {onVendor && onShowVendor && (
+            <VendorPanel
+              transactionId={chosen.id}
+              category={chosen.category?.name ?? null}
+              onVendor={onVendor}
+              onShowVendor={onShowVendor}
+            />
+          )}
+        </div>
       )}
     </div>
   );
+}
+
+/** The space kept under the two columns, as under the rest of the page. */
+const FOOT_GAP = 24;
+/** The columns are never shorter than this, however short the window. */
+const SHORTEST = 320;
+/** The width at which the two columns stack and the page scrolls as one. */
+const STACKED = "(max-width: 820px)";
+
+/**
+ * The list and the column beside it end at the window's foot and scroll each on its own,
+ * so the chosen transaction and its vendor stay in view beside a long list, and no empty
+ * strip runs down beside it (requirement 7.22). When the columns stack, the page scrolls.
+ */
+function useToWindowFoot(ref: RefObject<HTMLDivElement | null>, active: boolean) {
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!active || !box) return;
+    const fit = () => {
+      if (typeof window.matchMedia === "function" && window.matchMedia(STACKED).matches) {
+        box.style.height = "";
+        return;
+      }
+      const top = box.getBoundingClientRect().top + window.scrollY;
+      box.style.height = `${Math.max(SHORTEST, window.innerHeight - top - FOOT_GAP)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", fit);
+      observer?.disconnect();
+      box.style.height = "";
+    };
+  }, [ref, active]);
 }

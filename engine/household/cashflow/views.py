@@ -22,6 +22,7 @@ from household.calculations import (
 )
 from household.calculations.categories import Category, Choices
 from household.calculations.vendors import vendor_key
+from household.cashflow import recurring_ahead
 from household.cashflow.records import CashFlowProblem, read_choices
 from household.connections.views import money
 from household.investments import views as investment_views
@@ -33,6 +34,7 @@ GRID_MONTHS = 12
 LATEST = 10  # transactions on the Overview
 SHOW = ("all", "to_sort", "recurring", "one_time")
 PAGE = 100
+LATEST_OTHER = 8  # a vendor's other visits beside the Register
 _FROM = {
     categories.OWNER: "you",
     categories.VENDOR_RULE: "rule",
@@ -180,12 +182,22 @@ def _repeats(held: _Profile, today: date) -> dict[int, str]:
 
 
 def transactions(
-    profile: OpenProfile, account_id: int | None, page: int, show: str, today: date
+    profile: OpenProfile,
+    account_id: int | None,
+    page: int,
+    show: str,
+    today: date,
+    vendor: str | None = None,
+    direction: str | None = None,
 ) -> dict:
     """One page of transactions, newest first, with each one's category and whether it
-    repeats, filtered by `show` (requirement 11.21)."""
+    repeats, filtered by `show` (requirement 11.21) and, given a vendor's key, to that
+    vendor (requirement 11.36). Given a direction too ("in" or "out"), only the vendor's
+    transactions that way are listed, the same ones its vendor panel counts (11.35)."""
     if show not in SHOW:
         raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
+    if direction not in (None, "in", "out"):
+        raise CashFlowProblem("invalid", "Direction is in or out.")
     held = _read(profile)
     account = None
     if account_id is not None:
@@ -193,6 +205,18 @@ def transactions(
             raise CashFlowProblem("missing", "There is no such account.")
         account = held.accounts[account_id]
     mine = [row for row in held.rows if account_id is None or row["account_id"] == account_id]
+    named = None
+    if vendor:
+        mine = [row for row in mine if vendor_key(held.sorted_by_id[row["id"]].vendor) == vendor]
+        if direction is not None:
+            # Out is an amount below 0, as in `vendor_history`; in is the rest.
+            mine = [
+                row
+                for row in mine
+                if row["amount_minor"] is not None
+                and (row["amount_minor"] < 0) == (direction == "out")
+            ]
+        named = mine[0] if mine else None
     repeats = _repeats(held, today)
     to_sort = [row for row in mine if held.sorted_by_id[row["id"]].category is None]
     chosen = {
@@ -213,6 +237,65 @@ def transactions(
         "pages": pages,
         "show": show,
         "history_begins_on": min((row["posted_on"] for row in mine), default=None),
+        # The vendor the list is narrowed to, by its name (its key when none match), or None.
+        "vendor": (held.sorted_by_id[named["id"]].vendor if named else vendor) if vendor else None,
+    }
+
+
+def vendor_history(profile: OpenProfile, transaction_id: int, today: date) -> dict:
+    """The chosen transaction's vendor, in the same direction: its visits, usual amount,
+    rhythm, 12 months and latest other visits (requirement 11.35, Calc 4)."""
+    held = _read(profile)
+    if transaction_id not in held.sorted_by_id:
+        raise CashFlowProblem("missing", "There is no such transaction.")
+    chosen = next(row for row in held.rows if row["id"] == transaction_id)
+    name = held.sorted_by_id[transaction_id].vendor
+    key = vendor_key(name)
+    out = (chosen["amount_minor"] or 0) < 0
+    same = [
+        row
+        for row in held.rows  # newest first
+        if row["amount_minor"] is not None
+        and (row["amount_minor"] < 0) == out
+        and vendor_key(held.sorted_by_id[row["id"]].vendor) == key
+    ]
+    amounts = sorted(abs(row["amount_minor"]) for row in same)
+    middle = len(amounts) // 2
+    if not amounts:
+        usual = 0
+    elif len(amounts) % 2:
+        usual = amounts[middle]
+    else:
+        usual = round(Fraction(amounts[middle - 1] + amounts[middle], 2))
+    direction = "out" if out else "in"
+    found = recurring.find(_visits(held), held.decisions, today, keep_ended=True)
+    rhythm = next(
+        (
+            item.rhythm
+            for item in found.recurring
+            if item.direction == direction and vendor_key(item.vendor) == key
+        ),
+        None,
+    )
+    by_month: dict[str, int] = defaultdict(int)
+    for row in same:
+        by_month[row["posted_on"][:7]] += abs(row["amount_minor"])
+    months = [_month_key(month) for month in _months(today)]
+    repeats = _repeats(held, today)
+    return {
+        "vendor": name,
+        "key": key,
+        "direction": direction,
+        "count": len(same),
+        "first_on": same[-1]["posted_on"] if same else None,
+        "usual": _money(usual),
+        "rhythm": rhythm,
+        "months": [{"month": month, "total": _money(by_month.get(month, 0))} for month in months],
+        "total": _money(sum(by_month.get(month, 0) for month in months)),
+        "latest": [
+            _transaction(held, row, repeats)
+            for row in [r for r in same if r["id"] != transaction_id][:LATEST_OTHER]
+        ],
     }
 
 
@@ -449,7 +532,7 @@ def income(profile: OpenProfile, today: date) -> dict:
 # -- recurring ------------------------------------------------------------------------
 
 
-def _item(held: _Profile, item: recurring.Item) -> dict:
+def _item(held: _Profile, item: recurring.Item, today: date | None = None) -> dict:
     newest = held.sorted_by_id[item.transaction_ids[-1]]
     category = newest.category
     counts = categories.counts_as(newest, -1 if item.direction == "out" else 1)
@@ -467,6 +550,8 @@ def _item(held: _Profile, item: recurring.Item) -> dict:
         "high": _money(item.high_minor),
         "last_on": item.last_on.isoformat(),
         "next_on": item.next_on.isoformat() if item.next_on else None,
+        # The days after today it is due, to the end of the 12th month (requirement 11.33).
+        "due": [d.isoformat() for d in recurring_ahead.due(item, today)] if today else [],
         "visits": item.visits,
         "a_year": _money(item.per_year_minor) if counts != "not_counted" else None,
         "decided_by_owner": item.decided_by_owner,
@@ -498,7 +583,7 @@ def recurring_view(profile: OpenProfile, today: date) -> dict:
     sort (requirement 11.20)."""
     held = _read(profile)
     found = _recurring_found(held, today)
-    items = [_item(held, item) for item in found.recurring]
+    items = [_item(held, item, today) for item in found.recurring]
     a_month = {"in": Fraction(0), "out": Fraction(0)}
     for item, shown in zip(found.recurring, items, strict=True):
         if shown["counts_as"] != "not_counted":
@@ -510,11 +595,30 @@ def recurring_view(profile: OpenProfile, today: date) -> dict:
         for rhythm in recurring.RHYTHMS
         if any(i["rhythm"] == rhythm for i in items)
     ]
+    rows = [
+        recurring_ahead.Row(item, shown["counts_as"])
+        for item, shown in zip(found.recurring, items, strict=True)
+    ]
+    soon = recurring_ahead.due_soon(rows, today)
     return {
         "in_a_month": _money(round(a_month["in"])),
         "out_a_month": _money(round(a_month["out"])),
         "groups": groups,
-        "to_sort": [_item(held, item) for item in found.to_sort],
+        "to_sort": [_item(held, item, today) for item in found.to_sort],
+        # How many recurring items count as spending (requirement 11.32).
+        "bills": recurring_ahead.count_bills(rows),
+        # The bills due on the 30 days after today: their sum, count and last day.
+        "due_soon": {
+            "amount": _money(soon["amount_minor"]),
+            "count": soon["count"],
+            "through": soon["through"].isoformat(),
+        },
+        # The 12 calendar months from this one, each with the bills due after today
+        # (requirement 11.34).
+        "months_ahead": [
+            {"month": m["month"], "bills": _money(m["bills_minor"])}
+            for m in recurring_ahead.months_ahead(rows, today)
+        ],
     }
 
 

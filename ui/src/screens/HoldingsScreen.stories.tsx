@@ -34,5 +34,21 @@ export const Brokerage: Story = { name: "brokerage only", args: { holdings: inve
 /** By account: each account's holdings under its name, with its total. */
 export const ByAccount: Story = { name: "by account", args: { holdings: investmentHoldings("all", "account") } };
 
+/** One holding lost value and another has no prices: its bar goes the other way, and its row reads "no prices". */
+export const LossAndNoPrices: Story = {
+  name: "a loss and no prices",
+  args: {
+    holdings: (() => {
+      const base = investmentHoldings("all", "holding", 339900);
+      const rows = base.rows.map((row) =>
+        row.symbol === "COST"
+          ? { ...row, gain: { minor: -12000, currency: "USD" }, gain_ratio: -2.2, line: [] }
+          : row,
+      );
+      return { ...base, rows };
+    })(),
+  },
+};
+
 /** Cash held beside the holdings. */
 export const WithCash: Story = { name: "with cash", args: { holdings: investmentHoldings("all", "holding", 339900) } };

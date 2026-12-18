@@ -5,6 +5,9 @@
 
 import type {
   Account,
+  AccountMonths,
+  HoldingKind,
+  VendorHistory,
   AccountChoice,
   AccountName,
   Holding,
@@ -174,17 +177,49 @@ const account = (
   available: available === null ? null : usd(available),
   limit: null,
   balance_on,
+  transactions: 0,
+  months: [],
+  change: null,
 });
 
+/** The 12 months to December 2026. */
+const ACCOUNT_MONTHS = Array.from({ length: 12 }, (_, month) => `2026-${String(month + 1).padStart(2, "0")}`);
+
+/** An account with its transaction count and 12 month-end balances, from `start` to its balance
+ * now with a small wave, and their change in percent (requirement 10.13). */
+const withHistory = (base: Account, transactions: number, start: number): Account => {
+  const now = base.balance?.minor ?? 0;
+  const months = ACCOUNT_MONTHS.map((month, step) => {
+    const wave = step === 11 ? 0 : Math.round(Math.sin(step * 1.3) * Math.abs(now) * 0.01);
+    return { month, balance: usd(Math.round(start + ((now - start) * step) / 11) + wave) };
+  });
+  const first = months[0].balance.minor;
+  const change = first === 0 ? null : Math.round(((now - first) / Math.abs(first)) * 1000) / 10; // a card or loan balance is what is owed, as the engine gives it
+  return { ...base, transactions, months, change };
+};
+
 export const accounts: Account[] = [
-  account(1, "checking", "Everyday Checking", "Lakeshore Bank", "4417", 481236, 471236),
-  account(2, "checking", "Joint Checking", "Lakeshore Bank", "2093", 214008, 214008),
-  account(3, "savings", "Rainy Day Savings", "Lakeshore Bank", "9020", 1825000, 1825000),
-  account(4, "credit_card", "Rewards Card", "Summit Card Services", "7751", -128419, 1071581, "2026-12-09"),
-  account(5, "investment", "Brokerage", "Northfield Investments", "3306", 14291844),
-  account(6, "investment", "Rollover IRA", "Northfield Investments", "8842", 8830615),
-  account(7, "loan", "Home Mortgage", "Lakeshore Bank", "5568", -18641072),
+  withHistory(account(1, "checking", "Everyday Checking", "Lakeshore Bank", "4417", 481236, 471236), 1214, 398000),
+  withHistory(account(2, "checking", "Joint Checking", "Lakeshore Bank", "2093", 214008, 214008), 640, 190000),
+  withHistory(account(3, "savings", "Rainy Day Savings", "Lakeshore Bank", "9020", 1825000, 1825000), 48, 1480000),
+  withHistory(account(4, "credit_card", "Rewards Card", "Summit Card Services", "7751", 128419, 1071581, "2026-12-09"), 1960, 134000),
+  withHistory(account(5, "investment", "Brokerage", "Northfield Investments", "3306", 14291844), 0, 10800000),
+  withHistory(account(6, "investment", "Rollover IRA", "Northfield Investments", "8842", 8830615), 0, 6500000),
+  withHistory(account(7, "loan", "Home Mortgage", "Lakeshore Bank", "5568", 18641072), 0, 19380000),
 ];
+
+/** Everyday Checking's last 12 months, newest first: two paychecks a month in, the rest out
+ * (requirement 10.28). */
+export const accountMonths: AccountMonths = {
+  account_id: 1,
+  months: accounts[0].months
+    .map(({ month, balance }, step, all) => {
+      const before = step === 0 ? balance.minor - 30000 : all[step - 1].balance.minor;
+      const paid = step === 11 ? 294000 : 588000;
+      return { month, in: usd(paid), out: usd(balance.minor - before - paid), balance, so_far: step === 11 };
+    })
+    .reverse(),
+};
 
 /** An account its institution gave no balance for. */
 export const accountWithoutBalance: Account = account(8, "other", "Health Savings", "Harbor Credit Union", "1180", null);
@@ -312,6 +347,7 @@ export const transactionPage: TransactionPage = {
   page: 1,
   pages: 13,
   history_begins_on: "2025-06-14",
+  vendor: null,
 };
 
 /** Every account's transactions together: the Register's "All accounts". */
@@ -331,6 +367,7 @@ export const allAccountsPage: TransactionPage = {
   page: 1,
   pages: 39,
   history_begins_on: "2025-06-14",
+  vendor: null,
 };
 
 const held = (
@@ -534,6 +571,66 @@ export const recentTransactions: Transaction[] = [
   { ...repeated(spent(3853, "2026-12-01", "Payroll, Ridgeline Design", "Paycheck", 294000), "twice_monthly"), account: "Everyday Checking" },
 ];
 
+// What Saturday Market came to in each of the 12 months to December 2026 (so far), in cents.
+const SATURDAY_MARKET_MONTHS = [19840, 17210, 18960, 15420, 17730, 22880, 19310, 17650, 16420, 16980, 18870, 9671];
+
+/** The vendor of the Register's first transaction, seen weekly (requirement 11.35). */
+export const vendorHistory: VendorHistory = {
+  vendor: "Saturday Market",
+  key: "saturday market",
+  direction: "out",
+  count: 76,
+  first_on: "2025-01-04",
+  usual: usd(4308),
+  rhythm: "weekly",
+  months: SATURDAY_MARKET_MONTHS.map((minor, month) => ({ month: `2026-${String(month + 1).padStart(2, "0")}`, total: usd(minor) })),
+  total: usd(SATURDAY_MARKET_MONTHS.reduce((a, b) => a + b, 0)),
+  latest: [
+    ["2026-12-05", 4838], ["2026-11-28", 3995], ["2026-11-21", 4501], ["2026-11-14", 4992],
+    ["2026-11-07", 5466], ["2026-10-31", 1842], ["2026-10-24", 1926], ["2026-10-17", 2178],
+  ].map(([on, minor], step) => cardPurchase(3790 - step * 9, on as string, "Saturday Market", "Groceries", minor as number)),
+};
+
+/** A vendor seen only once. */
+export const vendorSeenOnce: VendorHistory = {
+  vendor: "Paper Lantern Books",
+  key: "paper lantern books",
+  direction: "out",
+  count: 1,
+  first_on: "2026-12-08",
+  usual: usd(2899),
+  rhythm: null,
+  months: SATURDAY_MARKET_MONTHS.map((_, month) => ({ month: `2026-${String(month + 1).padStart(2, "0")}`, total: usd(month === 11 ? 2899 : 0) })),
+  total: usd(2899),
+  latest: [],
+};
+
+/** The days an item is due after 13 December 2026, to the end of November 2027 (requirement 11.33). */
+function dueDays(next_on: string, rhythm: RecurringItem["rhythm"]): string[] {
+  const END = "2027-11-30";
+  const [year, month, day] = next_on.split("-").map(Number);
+  const at = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  const days: string[] = [];
+  if (rhythm === "twice_monthly") {
+    const pair = day === 1 || day === 15 ? [1, 15] : [day, Math.min(day + 15, 28)];
+    for (let step = 0; step < 12; step++) {
+      for (const each of pair) {
+        const on = at(2026, 12 + step, each);
+        if (on >= next_on && on <= END) days.push(on);
+      }
+    }
+    return days;
+  }
+  const months: Record<string, number> = { monthly: 1, every_three_months: 3, yearly: 12 };
+  for (let step = 0; ; step++) {
+    const on = months[rhythm]
+      ? at(year, month + step * months[rhythm], day)
+      : at(year, month, day + step * (rhythm === "weekly" ? 7 : 14));
+    if (on > END) return days;
+    days.push(on);
+  }
+}
+
 const item = (
   vendor: string,
   rhythm: RecurringItem["rhythm"],
@@ -563,6 +660,7 @@ const item = (
     visits: 14,
     a_year: counts_as === "not_counted" ? null : usd(minor * perYear),
     decided_by_owner: false,
+    due: dueDays(next_on, rhythm),
     ...extra,
   };
 };
@@ -878,10 +976,21 @@ const aMonth = (direction: "in" | "out") =>
     ),
   );
 
+const recurringBills = recurringItems.filter((entry) => entry.counts_as === "spending");
+const dueBy = (last: string) =>
+  recurringBills.flatMap((entry) => entry.due.filter((on) => on <= last).map(() => entry.amount.minor));
+const AHEAD = Array.from({ length: 12 }, (_, step) => new Date(Date.UTC(2026, 11 + step, 1)).toISOString().slice(0, 7));
+
 /** Recurring items, grouped by how often they come, with two vendors to sort. */
 export const recurring: Recurring = {
   in_a_month: aMonth("in"),
   out_a_month: aMonth("out"),
+  bills: recurringBills.length,
+  due_soon: { amount: usd(sum(dueBy("2027-01-12"))), count: dueBy("2027-01-12").length, through: "2027-01-12" },
+  months_ahead: AHEAD.map((month) => ({
+    month,
+    bills: usd(sum(recurringBills.flatMap((entry) => entry.due.filter((on) => on.startsWith(month)).map(() => entry.amount.minor)))),
+  })),
   groups: RHYTHM_ORDER.map((rhythm) => ({
     rhythm,
     items: recurringItems.filter((entry) => entry.rhythm === rhythm),
@@ -930,6 +1039,7 @@ export const toSortPage: TransactionPage = {
   page: 1,
   pages: 1,
   history_begins_on: "2025-06-14",
+  vendor: null,
 };
 
 // -- A profile whose history begins this month (requirement 11.14, "No whole month yet") --
@@ -1014,7 +1124,15 @@ export const noHistory: {
     usual_month: null,
     usual_rests_on: 0,
   },
-  recurring: { in_a_month: none, out_a_month: none, groups: [], to_sort: [] },
+  recurring: {
+    in_a_month: none,
+    out_a_month: none,
+    groups: [],
+    to_sort: [],
+    bills: 0,
+    due_soon: { amount: none, count: 0, through: "2027-01-12" },
+    months_ahead: [],
+  },
   calendar: {
     ...calendarMonth,
     days: calendarMonth.days.map((day) => ({ ...day, spent: none })),
@@ -1050,20 +1168,33 @@ interface Invented {
   /** Paid and today's change, in cents, across every account. */
   paid: number;
   change: number;
+  kind: HoldingKind;
 }
 
 // Six holdings worth $262,140.00, $141,472.80 of it NFTSX, on $214,600.00 paid (requirement 12.30).
 const INVENTED: Invented[] = [
-  { id: 1, symbol: "NFTSX", name: "Northfield Total Stock Index", price: "168.42", shares: [[rollover, 300], [roth, 140], [brokerage, 400]], paid: 10800000, change: 88200 },
-  { id: 2, symbol: "AAPL", name: "Apple", price: "231.5", shares: [[rollover, 30], [brokerage, 120]], paid: 2430000, change: 22500 },
-  { id: 3, symbol: "NFBND", name: "Northfield Bond Index", price: "10.86", shares: [[rollover, 2800]], paid: 3192000, change: -2800 },
-  { id: 4, symbol: "MSFT", name: "Microsoft", price: "452.1", shares: [[roth, 25], [brokerage, 30]], paid: 1815000, change: 11550 },
-  { id: 5, symbol: "NFINX", name: "Northfield International Index", price: "61.7", shares: [[roth, 179], [brokerage, 200]], paid: 2633000, change: 3790 },
-  { id: 6, symbol: "COST", name: "Costco", price: "910.55", shares: [[brokerage, 8]], paid: 590000, change: -1200 },
+  { id: 1, symbol: "NFTSX", name: "Northfield Total Stock Index", price: "168.42", shares: [[rollover, 300], [roth, 140], [brokerage, 400]], paid: 10800000, change: 88200, kind: "funds" },
+  { id: 2, symbol: "AAPL", name: "Apple", price: "231.5", shares: [[rollover, 30], [brokerage, 120]], paid: 2430000, change: 22500, kind: "single_stocks" },
+  { id: 3, symbol: "NFBND", name: "Northfield Bond Index", price: "10.86", shares: [[rollover, 2800]], paid: 3192000, change: -2800, kind: "funds" },
+  { id: 4, symbol: "MSFT", name: "Microsoft", price: "452.1", shares: [[roth, 25], [brokerage, 30]], paid: 1815000, change: 11550, kind: "single_stocks" },
+  { id: 5, symbol: "NFINX", name: "Northfield International Index", price: "61.7", shares: [[roth, 179], [brokerage, 200]], paid: 2633000, change: 3790, kind: "funds" },
+  { id: 6, symbol: "COST", name: "Costco", price: "910.55", shares: [[brokerage, 8]], paid: 590000, change: -1200, kind: "single_stocks" },
 ];
 
 const cents = (price: string, shares: number) => Math.round(Number(price) * 100 * shares);
 const tenth = (value: number) => Math.round(value * 10) / 10 + 0; // + 0 turns -0 into 0
+
+/** Weekly closes over the 2 years to 11 December 2026, from about 3/4 of today's price, with a
+ * wave; the last is today's price (requirement 12.47). */
+function weeklyLine(price: string, seed: number): HoldingRow["line"] {
+  const end = Date.UTC(2026, 11, 11);
+  const last = Number(price);
+  return Array.from({ length: 105 }, (_, week) => {
+    const wave = week === 104 ? 0 : Math.sin(week / 6 + seed) * last * 0.03;
+    const close = last * (0.75 + (0.25 * week) / 104) + wave;
+    return { on: new Date(end - (104 - week) * 7 * 86400000).toISOString().slice(0, 10), close: close.toFixed(2) };
+  });
+}
 
 /** A holding's row across some accounts; paid and change are shared out by shares. */
 function holdingRow(invented: Invented, among: InvestmentAccount[]): HoldingRow | null {
@@ -1086,6 +1217,8 @@ function holdingRow(invented: Invented, among: InvestmentAccount[]): HoldingRow 
     lots_without_cost: 0,
     change: usd(Math.round((invented.change * shares) / allShares)),
     accounts: own.map(([account]) => account),
+    line: weeklyLine(invented.price, invented.id),
+    kind: invented.kind,
   };
 }
 
@@ -1094,6 +1227,8 @@ function holdingRows(among: InvestmentAccount[]): HoldingRow[] {
     .filter((row): row is HoldingRow => row !== null)
     .sort((a, b) => b.value!.minor - a.value!.minor);
 }
+
+const HOLDING_KIND_ORDER: HoldingKind[] = ["cash", "funds", "single_stocks", "bonds", "other"];
 
 /** The figures across the top, worked out from the rows as the engine does. */
 function holdingFigures(rows: HoldingRow[], cash: number): Holdings["figures"] {
@@ -1110,6 +1245,10 @@ function holdingFigures(rows: HoldingRow[], cash: number): Holdings["figures"] {
     change: usd(rows.reduce((sum, row) => sum + row.change!.minor, 0)),
     largest: largest ? { symbol: largest.symbol, name: largest.name, share: tenth((largest.value!.minor * 100) / value) } : null,
     cash: usd(cash),
+    kinds: HOLDING_KIND_ORDER.map((kind) => {
+      const minor = kind === "cash" ? cash : rows.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.value!.minor, 0);
+      return { kind, value: usd(minor), share: value ? tenth((minor * 100) / value) : null };
+    }).filter((each) => each.value.minor !== 0),
   };
 }
 

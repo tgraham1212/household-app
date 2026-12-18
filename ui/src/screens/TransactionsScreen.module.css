@@ -7,8 +7,38 @@
   align-items: start;
 }
 
+/* Side by side, each column ends at the window's foot and scrolls on its own; the height
+   is set by the screen. */
+@media (min-width: 821px) {
+  .register {
+    align-items: stretch;
+  }
+
+  .register > * {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
 @media (max-width: 820px) {
   .register {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The chosen transaction and its vendor, one above the other beside the list. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+/* The vendor the list is narrowed to, beside the filters. */
+.vendor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: 600;
 }

@@ -62,6 +62,7 @@ class Item:
     low_minor: int
     high_minor: int
     decided_by_owner: bool = False
+    days: tuple[int, int] | None = None  # twice a month: its two days of the month
     transaction_ids: list[int] = field(default_factory=list)
 
     @property
@@ -253,6 +254,7 @@ def find(
                 approximate=not steady,
                 last_on=last,
                 next_on=next_date(last, rhythm, days),
+                days=days,
                 visits=len(dates),
                 low_minor=min(amounts),
                 high_minor=max(amounts),

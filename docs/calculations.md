@@ -179,6 +179,21 @@ merchant's name it is used as it is, since it is already the same on each visit.
 The owner's "every time" rules and recurring marks are kept by the key, so a rule set on
 "Corner Market" also applies to "CORNER MARKET".
 
+**A vendor's history:** Beside the Register, the chosen transaction's vendor is looked up by
+its key, in the same direction: money out for a payment, money in for a refund or a
+deposit, so a refund at a shop is not one of the shop's visits. From those transactions:
+
+- the count, and the date of the first;
+- the usual visit, the median of the amounts as a positive figure (the mean of the two
+  middle ones, to the cent, when the count is even);
+- the rhythm, when the recurring finder (Calc 6) found one for that vendor and direction;
+- the 12 calendar months to this one, oldest first, each with the sum of its amounts as a
+  positive figure (this month so far), and their total;
+- the 8 latest other transactions, newest first.
+
+The Register can also list a vendor's transactions by its key and direction, across the
+account and filter chosen: with every account and All, exactly the ones counted above.
+
 **Assumptions:**
 
 - One or two digits are kept, since they are often part of a name ("7 Eleven",
@@ -247,7 +262,8 @@ that differs from Plaid's merchant name gives a different vendor key and goes to
 
 ## Calc 6: Recurring items
 
-**Module:** `engine/household/calculations/recurring.py`
+**Module:** `engine/household/calculations/recurring.py`, with the days ahead in
+`engine/household/cashflow/recurring_ahead.py`
 
 **Formula:** For each vendor key (Calc 4) and direction (money in, money out), take the
 days on which it has posted transactions, oldest first; two on the same day are one visit.
@@ -284,6 +300,20 @@ days on which it has posted transactions, oldest first; two on the same day are 
 - Ended: today is after `last + 2 rhythm lengths` (for twice a month, after `last + 1
   month`). An ended item is not listed, as recurring or to sort.
 - `a year = usual × visits a year`.
+- An item twice a month keeps its two days of the month, so its due days are those two days,
+  not days guessed from its last visits.
+- Due days: the days after today, up to the last day of the 12th calendar month from this
+  one (today 13 December 2026: 14 December 2026 to 30 November 2027), on which the item falls
+  due. They step on from its next date by its rhythm, by the same reckoning Projections uses
+  (Calc 18's `due_dates`), so the two screens agree. Transfers have due days too, but are
+  never part of the sums below. An item with no next date has none.
+- Bills: the items that count as spending (Calc 5). Money in and transfers are left out.
+  Each is taken as a positive figure, except money in counted as spending (a refund), which
+  lowers it, the same rule as the money out a month.
+- Due soon: the sum of `usual` over every due day of a bill from tomorrow through today + 30
+  days, and how many such due days there are: a weekly bill due 4 times counts 4.
+- Bills by month: for each of the 12 calendar months from this one, the sum of `usual` over
+  every due day of a bill in that month. This month's is the days after today only.
 
 **Data sources:** Posted transactions with an amount, their vendor (Calc 4), and the
 owner's Recurring and One-time marks (`docs/cash-flow.md`).
@@ -294,6 +324,14 @@ recurring every month at 17.99. A power bill that changes with the season, 110.0
 190.00 with a usual 160.00, is recurring every month at about 160.00. A grocer visited every
 week for 60.00 to 140.00 is on a rhythm, but the amounts say nothing certain, so it waits
 for the owner.
+
+On 13 December 2026, with a 65.00 bill due on the 18th each month, a 1,612.47 mortgage on the
+2nd and a 186.00 bill every three months next due on 15 January, the next 30 days run to 12
+January and hold 65.00 on 18 December and 1,612.47 on 2 January: 2 bills coming to 1,677.47.
+The 186.00 is outside. A paycheck on the 1st and 15th is due on 15 December, then on both
+days of each month, 23 days to 15 November 2027. For the bills by month, January, April, July
+and October 2027 read 251.00 (65.00 and 186.00) and every other month reads 65.00; December
+2026 reads 65.00, since the 18th is its only due day after the 13th.
 
 Gaps are measured, rather than days of the week or month, so that a bill that comes a day
 or two late still fits. Every two weeks is tried before twice a month: payments on 1 and 15
@@ -508,6 +546,14 @@ at 400.00 on 1 June is marked at 100.00. A price that does not divide to six dec
 places is rounded half to even at the sixth. Values, gains, lots and Performance use the
 raw prices and quantities; only the chart's prices and buy marks change.
 
+Each row of the Holdings view carries a small line of its closes: the same prices in
+today's shares, over the last 730 days, cut to one point a week. The point of a week is the
+last day with a close in that week (weeks run Monday to Sunday), so a week that ends on a
+holiday takes Thursday's close. The points run oldest first, about 105 of them, and the last
+is the latest close. A security with no closes has no line. A close is kept as exact text, as
+in the price chart. For example, a security closing at 100.00 on Thursday 24 September 2026
+and 101.00 on Friday 25 September gives 101.00 for that week.
+
 **Assumptions:**
 
 - One record is kept per symbol per trading day. Reading a day again replaces its figures
@@ -662,6 +708,16 @@ Every split cost adds up exactly to the lot's cost, and every split of a sale's 
 adds up exactly to the proceeds: a third of 1,000.00 sold leaves 333.33 on the trade and
 666.67 in the lot.
 
+What the money is in (Investments › Holdings, requirement 12.49) sorts each holding by
+the kind the bank connection gives its security: a mutual fund or an ETF is Funds, an
+equity is Single stocks, a fixed income security is Bonds, cash or a cash-like security is
+Cash, and anything else is Other. The cash held in the accounts is counted under Cash once:
+a cash-like fund is already cash, never a holding as well. Each kind's value is the sum of
+its holdings' values, and its share is the value over the total value shown, to 0.1 percent.
+Kinds with nothing in them are left out, and the rest come in the order Cash, Funds, Single
+stocks, Bonds, Other. For example, a fund worth 31,229.00, an ETF worth 4,185.00 and
+54,961.00 of cash make Funds 35,414.00 (39.2%) and Cash 54,961.00 (60.8%).
+
 **Assumptions:**
 
 - Brokers match sales first in, first out when the owner has named no lots; the app does
@@ -810,7 +866,8 @@ for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000
 
 ## Calc 17: Net worth over time
 
-**Module:** `engine/household/calculations/net_worth_history.py`
+**Module:** `engine/household/calculations/net_worth_history.py` (each account's months are
+put together in `engine/household/connections/views.py`)
 
 **Formula:**
 
@@ -826,6 +883,17 @@ for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000
   time (Calc 15); with its principal and interest not known, held at that balance.
 - **A property:** its value at the month end (Calc 16).
 - **Net worth:** bank and other accounts + investments + properties − cards − loans.
+- **An account's months (Accounts view):** the account's balance at the end of each of the
+  last 12 months, from the figures above, oldest first, ending with this month at the latest
+  balance. They begin at the later of 12 months ago and the account's first day of history,
+  its first transaction or first recorded balance; a month that is only held flat, before
+  that, is not shown. A card's or a loan's balance is what is owed. The change is `latest ÷
+  first − 1`, in percent to 0.1, and empty when the first is 0 or fewer than 2 months are
+  shown.
+- **An account's money in and out, each month:** the posted transactions of the month, in
+  the Register's signs: money in is the sum of those above 0, money out the sum of those
+  below 0. For a card, payments and refunds are money in and charges are money out. An
+  account that holds no transactions has neither.
 - **What moved it, from one month end to the next:** markets = the investments' change − the
   money put in over the month (Calc 11); home values = the change of each property valued at
   both month ends; saved = the change in net worth − markets − home values.
@@ -841,7 +909,11 @@ stored.
 2026-12-10 and a deposit of 1,000.00 on 2026-12-12, so it held 2,000.00 + 50.00 − 1,000.00
 = 1,050.00 at the end of November. In a month in which net worth rose 6,405.00, the
 investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: markets is
-3,505.00, home values 1,000.00 and saved 1,900.00.
+3,505.00, home values 1,000.00 and saved 1,900.00. If the checking account held 51,254.53
+on 2026-12-13 after receiving 2,850.00 and paying out 2,144.48 so far in December, its
+December row reads 2,850.00 in, −2,144.48 out and 51,254.53, and its November balance is
+51,254.53 − 2,850.00 + 2,144.48 = 50,549.01. If its November balance was 40,000.00 and
+December's is 50,000.00, its change is 25.0%.
 
 **Assumptions:**
 

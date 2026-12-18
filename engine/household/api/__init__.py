@@ -422,7 +422,8 @@ def create_app(
 
     @app.get("/api/accounts")
     def list_accounts() -> dict:
-        return {"accounts": views.accounts(sign_in.opened())}
+        profile = sign_in.opened()
+        return {"accounts": views.accounts(profile, day_for(profile))}
 
     @app.put("/api/accounts/{account_id}/kind", status_code=204)
     def set_account_kind(account_id: int, body: NewKind) -> None:
@@ -454,15 +455,40 @@ def create_app(
     def remove_import(import_id: int) -> None:
         import_history.remove(sign_in.opened(), import_id, profiles)
 
-    @app.get("/api/accounts/{account_id}/transactions")
-    def list_transactions(account_id: int, page: int = 1, show: str = "all") -> dict:
+    @app.get("/api/accounts/{account_id}/months")
+    def account_months(account_id: int) -> dict:
         profile = sign_in.opened()
-        return cash_views.transactions(profile, account_id, page, show, day_for(profile))
+        return views.account_months(profile, account_id, day_for(profile))
+
+    @app.get("/api/accounts/{account_id}/transactions")
+    def list_transactions(
+        account_id: int,
+        page: int = 1,
+        show: str = "all",
+        vendor: str | None = None,
+        direction: str | None = None,
+    ) -> dict:
+        profile = sign_in.opened()
+        return cash_views.transactions(
+            profile, account_id, page, show, day_for(profile), vendor, direction
+        )
 
     @app.get("/api/transactions")
-    def list_all_transactions(page: int = 1, show: str = "all") -> dict:
+    def list_all_transactions(
+        page: int = 1,
+        show: str = "all",
+        vendor: str | None = None,
+        direction: str | None = None,
+    ) -> dict:
         profile = sign_in.opened()
-        return cash_views.transactions(profile, None, page, show, day_for(profile))
+        return cash_views.transactions(
+            profile, None, page, show, day_for(profile), vendor, direction
+        )
+
+    @app.get("/api/transactions/{transaction_id}/vendor")
+    def show_vendor(transaction_id: int) -> dict:
+        profile = sign_in.opened()
+        return cash_views.vendor_history(profile, transaction_id, day_for(profile))
 
     @app.get("/api/holdings")
     def list_holdings() -> dict:
