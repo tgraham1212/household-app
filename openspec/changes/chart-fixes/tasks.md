@@ -39,8 +39,8 @@ The plan pull request holds `test.todo` entries for the two tests the specs name
   - `docs/screen-map.md`: the two charts marked as framed in round 9, and the boards not chosen set aside.
 
   Verify that the feature-docs and calculations checks pass.
-- [ ] 5.2 Verify that `uv run pytest` (the requirements check included), `ruff check`, `npm test`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap and no overlapping text.
-- [ ] 5.3 Screenshot Projections › Monthly and Assets › Net worth in the demo at both sizes. Walk them by keyboard: move along the cash chart's months, and open and close the held key. Verify that each matches its board and that no text overlaps.
+- [x] 5.2 Verify that `uv run pytest` (the requirements check included), `ruff check`, `npm test`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap and no overlapping text.
+- [x] 5.3 Screenshot Projections › Monthly and Assets › Net worth in the demo at both sizes. Walk them by keyboard: move along the cash chart's months, and open and close the held key. Verify that each matches its board and that no text overlaps.
 - [ ] 5.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
 
 ## Workflow follow-up
