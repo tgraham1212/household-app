@@ -240,3 +240,7 @@ test("a category picked on the Overview is saved once, then the Overview is aske
   expect(engine.setTransactionCategory).toHaveBeenCalledWith(noodles.id, groceries.id, false);
   await waitFor(() => expect(engine.getOverview.mock.calls.length).toBeGreaterThan(asked));
 });
+
+// Planned by the search-and-filters change (#52), written when it is built.
+test.todo("keeps the register's search until the app locks");
+test.todo("keeps the trades search until the app locks");
