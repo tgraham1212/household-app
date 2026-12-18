@@ -2,7 +2,7 @@
 // rule, banded rows, right-aligned figures, an optional selected row and an
 // optional total row closed by a double rule.
 
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import styles from "./DataTable.module.css";
 
@@ -49,6 +49,11 @@ export interface DataTableProps<Row> {
   showHeadings?: boolean;
   /** Rows to mark with a faint accent band, such as those still to sort (requirement 11.39). */
   isMarked?: (row: Row) => boolean;
+  /**
+   * A small row naming a group, drawn above a row that starts one (requirement 11.41). Given a
+   * row and the one before it on the page, or null for the first; return nothing to draw no row.
+   */
+  groupRow?: (row: Row, previous: Row | null) => ReactNode;
 }
 
 export function DataTable<Row>({
@@ -61,6 +66,7 @@ export function DataTable<Row>({
   total,
   showHeadings = true,
   isMarked,
+  groupRow,
 }: DataTableProps<Row>) {
   const clicked = (row: Row) => (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
@@ -86,29 +92,38 @@ export function DataTable<Row>({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => {
+        {rows.map((row, at) => {
           const key = rowKey(row);
+          const group = groupRow?.(row, at === 0 ? null : rows[at - 1]);
           return (
-            <tr
-              key={key}
-              className={styles.row}
-              aria-current={key === selectedKey ? "true" : undefined}
-              data-choosable={onRowClick ? "" : undefined}
-              data-marked={isMarked?.(row) ? "" : undefined}
-              onClick={onRowClick ? clicked(row) : undefined}
-            >
-              {columns.map(({ id, align = "left", rowHeader, cell }) =>
-                rowHeader ? (
-                  <th key={id} scope="row" className={styles.cell} data-align={align}>
-                    {cell(row)}
+            <Fragment key={key}>
+              {group && (
+                <tr className={styles.group}>
+                  <th scope="colgroup" colSpan={columns.length}>
+                    {group}
                   </th>
-                ) : (
-                  <td key={id} className={styles.cell} data-align={align}>
-                    {cell(row)}
-                  </td>
-                ),
+                </tr>
               )}
-            </tr>
+              <tr
+                className={styles.row}
+                aria-current={key === selectedKey ? "true" : undefined}
+                data-choosable={onRowClick ? "" : undefined}
+                data-marked={isMarked?.(row) ? "" : undefined}
+                onClick={onRowClick ? clicked(row) : undefined}
+              >
+                {columns.map(({ id, align = "left", rowHeader, cell }) =>
+                  rowHeader ? (
+                    <th key={id} scope="row" className={styles.cell} data-align={align}>
+                      {cell(row)}
+                    </th>
+                  ) : (
+                    <td key={id} className={styles.cell} data-align={align}>
+                      {cell(row)}
+                    </td>
+                  ),
+                )}
+              </tr>
+            </Fragment>
           );
         })}
       </tbody>
