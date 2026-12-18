@@ -203,3 +203,23 @@ test("the buttons stop working once the screen is dropped", async () => {
   window.dispatchEvent(up);
   expect(up.defaultPrevented).toBe(false);
 });
+
+test("choosing Income in By category asks for income, and a group asks for By category", { timeout: 30000 }, async () => {
+  await openApp();
+  visitTab("Cash flow");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Views" })).getByRole("link", { name: "By category" }));
+  // The first spending group opens first: no income is asked for, and there is no Show as switch.
+  await screen.findByRole("figure", { name: byGroup.name });
+  expect(engine.getIncome).not.toHaveBeenCalled();
+  expect(screen.queryByRole("group", { name: "Show as" })).toBeNull();
+
+  fireEvent.change(screen.getByRole("combobox", { name: "Group or category" }), { target: { value: "leading" } });
+  await screen.findByRole("figure", { name: "Income" });
+  expect(engine.getIncome).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("table", { name: /^Shares of income/ })).toBeTruthy();
+
+  // Back to a group: its own answer is shown again.
+  const groupId = categoryChoices.groups.find((group) => group.counts_as === "spending")!.id;
+  fireEvent.change(screen.getByRole("combobox", { name: "Group or category" }), { target: { value: `group:${groupId}` } });
+  await screen.findByRole("figure", { name: byGroup.name });
+});

@@ -1,18 +1,17 @@
 // Requirement 11.17: By category shows one group or category over time.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import type { Amount, ByCategory, Transaction } from "../api/client";
-import { cashFlowMonths, categoryRef } from "../fixtures/sample";
-import { formatWholeUnits } from "../format/money";
-import { ByCategoryScreen } from "./ByCategoryScreen";
+import { cashFlowMonths, categoryChoices, categoryRef } from "../fixtures/sample";
+import { formatMoney, formatWholeUnits, MINUS } from "../format/money";
+import { ByCategoryChoice, type ByCategoryPick, ByCategoryScreen } from "./ByCategoryScreen";
 
 afterEach(cleanup);
 
 const usd = (minor: number): Amount => ({ minor, currency: "USD" });
 const row = (values: number[]) => ({ months: values.map(usd), total: usd(values.reduce((a, b) => a + b, 0)) });
-const whole = (amounts: Amount[]) => amounts.map((amount) => formatWholeUnits(amount.minor, amount.currency));
 
 const bought = (id: number, on: string, vendor: string, category: string, minor: number): Transaction => ({
   id,
@@ -86,49 +85,77 @@ function transactionDates(): string[] {
     .map((line) => within(line).getAllByRole("cell")[0].textContent ?? "");
 }
 
-test("shows one group's or category's months and transactions", () => {
-  // A category is chosen: its 12 months with its usual month, and its transactions newest first.
-  const { rerender } = render(<ByCategoryScreen data={diningOut} show="table" />);
+/** Each month against the usual, as the table shows it: 11 whole months and the one so far. */
+function expectedEachMonth(spent: Amount[], usual: Amount): string[][] {
+  return spent.map((amount, index) => {
+    if (index === spent.length - 1) return [formatWholeUnits(amount.minor, "USD"), "so far"];
+    const away = Math.round((amount.minor - usual.minor) / 100);
+    return [formatWholeUnits(amount.minor, "USD"), away === 0 ? "0" : `${away > 0 ? "+" : MINUS}${formatWholeUnits(Math.abs(away) * 100, "USD")}`];
+  });
+}
+
+test("shows one group's or category's months and transactions", { timeout: 30000 }, () => {
+  // A category is chosen: its 12 months against its usual month, and its transactions newest first.
+  const { rerender } = render(<ByCategoryScreen data={diningOut} />);
+  expect(screen.getByText("Usual month", { selector: "dt" })).toBeTruthy();
+  expect(screen.getByRole("figure", { name: "Dining out" })).toBeTruthy();
   const months = screen.getByRole("table", { name: /^Dining out by month/ });
-  const headings = within(months)
-    .getAllByRole("columnheader")
-    .map((heading) => heading.textContent);
-  expect(headings.slice(-3)).toEqual(["Dec so far", "Usual", "12 months"]);
-  expect(cellsOf(months, "Dining out")).toEqual([...whole(diningOut.spent.months), "228", whole([diningOut.spent.total])[0]]);
-  expect(screen.getByText("Usual month")).toBeTruthy();
+  const lines = within(months).getAllByRole("row").slice(1);
+  expect(lines.map((line) => within(line).getAllByRole("cell").map((cell) => cell.textContent))).toEqual(
+    expectedEachMonth(diningOut.spent.months, diningOut.usual!),
+  );
+  expect(within(lines[11]).getByRole("rowheader").textContent).toBe("Dec so far");
+  // A category has no shares: it is the whole.
+  expect(screen.queryByRole("table", { name: /^Shares of/ })).toBeNull();
   expect(transactionDates()).toEqual(["11 Dec 2026", "3 Dec 2026", "26 Nov 2026"]);
 
-  // As charts, the months stand against the usual month's line.
-  rerender(<ByCategoryScreen data={diningOut} show="charts" />);
-  expect(screen.getByRole("figure", { name: "Dining out" })).toBeTruthy();
-  expect(screen.queryByRole("table", { name: /^Dining out by month/ })).toBeNull();
-
-  // A group is chosen: its months split into its 3 categories, and the transactions of all 3.
-  rerender(<ByCategoryScreen data={food} show="table" />);
-  const split = screen.getByRole("table", { name: /^Food by month/ });
-  const names = within(split)
-    .getAllByRole("rowheader")
-    .map((cell) => cell.textContent);
-  expect(names).toEqual(["Groceries", "Dining out", "Fast food & coffee", "Food"]);
-  for (const category of food.categories) {
-    expect(cellsOf(split, category.name).slice(0, 12)).toEqual(whole(category.months));
-  }
-  expect(cellsOf(split, "Food").slice(0, 12)).toEqual(whole(food.spent.months));
-  // Each category's share of the group.
-  const groceryShare = (groceries.reduce((a, b) => a + b, 0) / food.spent.total.minor) * 100;
-  expect(cellsOf(split, "Groceries").at(-1)).toBe(`${groceryShare.toFixed(1)}%`);
-  const shown = within(screen.getByRole("table", { name: /^Transactions of/ }))
-    .getAllByRole("row")
-    .slice(1)
-    .map((line) => within(line).getAllByRole("cell").map((cell) => cell.textContent));
-  expect(shown.map((cells) => cells[1])).toEqual(["Groceries", "Dining out", "Fast food & coffee"]);
-
-  rerender(<ByCategoryScreen data={food} show="charts" />);
+  // A group is chosen: its categories stacked by month, their shares, each month against the usual,
+  // and the transactions of all 3.
+  rerender(<ByCategoryScreen data={food} />);
   const chart = screen.getByRole("figure", { name: "Food" });
   expect(
     within(chart)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual(["Groceries", "Dining out", "Fast food & coffee"]);
-  expect(screen.getByRole("table", { name: /^Shares of Food/ })).toBeTruthy();
+  const shares = screen.getByRole("table", { name: /^Shares of Food/ });
+  expect(
+    within(shares)
+      .getAllByRole("rowheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Groceries", "Dining out", "Fast food & coffee", "Food"]);
+  const groceryShare = (groceries.reduce((a, b) => a + b, 0) / food.spent.total.minor) * 100;
+  expect(cellsOf(shares, "Groceries").slice(0, 2)).toEqual([
+    formatMoney(groceries.reduce((a, b) => a + b, 0), "USD"),
+    `${groceryShare.toFixed(1)}%`,
+  ]);
+  const eachMonth = screen.getByRole("table", { name: /^Food by month/ });
+  expect(
+    within(eachMonth)
+      .getAllByRole("row")
+      .slice(1)
+      .map((line) => within(line).getAllByRole("cell").map((cell) => cell.textContent)),
+  ).toEqual(expectedEachMonth(food.spent.months, food.usual!));
+  const shown = within(screen.getByRole("table", { name: /^Transactions of/ }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((line) => within(line).getAllByRole("cell").map((cell) => cell.textContent));
+  expect(shown.map((cells) => cells[1])).toEqual(["Groceries", "Dining out", "Fast food & coffee"]);
+});
+
+test("the header choice offers Income first, above the spending groups", () => {
+  const picked: ByCategoryPick[] = [];
+  const groups = categoryChoices.groups;
+  const { rerender } = render(<ByCategoryChoice groups={groups} value={{ kind: "group", id: 3 }} onChange={(pick) => picked.push(pick)} />);
+  const choice = screen.getByRole("combobox", { name: "Group or category" }) as HTMLSelectElement;
+  expect(choice.options[0].textContent).toBe("Income");
+  // The first spending group follows, and no other income group is offered beside it.
+  expect(choice.querySelector("optgroup")?.getAttribute("label")).toBe(groups.find((group) => group.counts_as === "spending")!.name);
+  expect(within(choice).queryByRole("group", { name: "Income" })).toBeNull();
+
+  fireEvent.change(choice, { target: { value: "leading" } });
+  expect(picked).toEqual([{ kind: "income" }]);
+
+  rerender(<ByCategoryChoice groups={groups} value={{ kind: "income" }} onChange={() => {}} />);
+  expect((screen.getByRole("combobox", { name: "Group or category" }) as HTMLSelectElement).value).toBe("leading");
 });

@@ -8,16 +8,15 @@ const food = startingGroups.find((group) => group.name === "Food")!;
 const meta = {
   title: "Screens/Cash flow, Year grid",
   component: YearGridScreen,
-  args: { grid: yearGrid, show: "table" },
+  args: { grid: yearGrid },
 } satisfies Meta<typeof YearGridScreen>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Table: Story = { name: "as a table" };
+/** The table on top; spending by group and income by source beneath it. */
+export const Table: Story = { name: "table and charts" };
 
 /** Food opened to its categories. */
 export const FoodOpen: Story = { name: "Food opened", args: { initiallyOpen: [food.id] } };
 
-/** The first 7 groups in their colours; the rest together as Other. */
-export const Charts: Story = { name: "as charts", args: { show: "charts" } };

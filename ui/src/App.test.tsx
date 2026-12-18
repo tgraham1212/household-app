@@ -452,7 +452,7 @@ test("lists every section and view, and unbuilt views say so", async () => {
     return views ? within(views).getAllByRole("link").map((view) => view.textContent) : [];
   };
   expect(viewsOf("Overview")).toEqual([]);
-  expect(viewsOf("Cash flow")).toEqual(["Year grid", "Calendar", "By category", "Income", "Recurring", "Register"]);
+  expect(viewsOf("Cash flow")).toEqual(["Year grid", "Calendar", "By category", "Recurring", "Register"]);
   expect(viewsOf("Investments")).toEqual(["Holdings", "Performance", "Trades"]);
   expect(viewsOf("Assets")).toEqual(["Accounts", "Net worth", "Debts"]);
   expect(viewsOf("Projections")).toEqual(["Monthly", "Long term"]);

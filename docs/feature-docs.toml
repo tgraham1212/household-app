@@ -202,7 +202,7 @@ code = [
     "ui/src/screens/YearGridScreen.tsx",
     "ui/src/screens/CalendarScreen.tsx",
     "ui/src/screens/ByCategoryScreen.tsx",
-    "ui/src/screens/IncomeScreen.tsx",
+    "ui/src/screens/ByCategoryIncome.tsx",
     "ui/src/screens/RecurringScreen.tsx",
     "ui/src/screens/TransactionPanel.tsx",
     "ui/src/screens/CategoriesScreen.tsx",
