@@ -344,6 +344,7 @@ These are requirements 7.20 to 7.24. Settings and the screens before sign-in are
 **The check.** `npm --prefix ui run test:fill` builds the screen and starts the engine on a fresh demo profile, in a new folder under the system's temporary folder. It never touches the owner's data folder.
 - It opens every view of the five tabs in Edge at two sizes: 1280 × 800 (the window's first size) and 2560 × 1440 (the owner's screen, close to maximized).
 - Each view is opened in each period and each Table or Charts choice.
+- The Register and Trades are also measured with a search typed and a heading menu's choice made (Food ticked; Losses), the menu closed again.
 - It runs on every push, in the Checks job.
 
 The code is in `ui/e2e/`:
