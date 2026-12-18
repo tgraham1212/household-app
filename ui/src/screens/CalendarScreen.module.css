@@ -1,19 +1,30 @@
-/* The Calendar: the month's weeks beside the spending added up by day. */
+/* The Calendar: figures across the top, the month beside the chosen day's list,
+   and the spending added up by day under the month. */
 
-.layout {
+.stack {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-7) 32px;
+  flex-direction: column;
+  gap: var(--space-6);
 }
 
-.layout > :first-child {
-  flex: 999 1 760px;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--space-7) 28px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
   min-width: 0;
 }
 
-.layout > :last-child:not(:first-child) {
-  flex: 1 1 420px;
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .calendar {
@@ -35,11 +46,12 @@
   text-align: right;
 }
 
+/* A day's cell is a fixed height: its number, its spending, its bar, and one note. */
 .day,
 .blank,
 .week {
-  height: 64px;
-  padding: var(--space-2) var(--space-3);
+  height: 88px;
+  padding: 0;
   border-bottom: 1px solid var(--color-rule-hair);
   vertical-align: top;
 }
@@ -50,20 +62,48 @@
   border-left: 1px solid var(--color-rule-hair);
 }
 
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  height: 88px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The chosen day is outlined, not filled, so its bar stays readable. */
+.pick[aria-pressed="true"] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .number {
-  display: block;
   color: var(--color-text-quiet);
   font-size: var(--text-xs);
 }
 
 .spent {
-  display: block;
-  margin-top: var(--space-3);
-  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .spent[data-none] {
   color: var(--color-text-quiet);
+  font-weight: 400;
 }
 
 /* A day still to come: its number only. */
@@ -71,11 +111,101 @@
   opacity: 0.6;
 }
 
+.bar {
+  display: flex;
+  gap: 1px;
+  width: 100%;
+  height: 5px;
+}
+
+.part {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 1px;
+}
+
+.tag {
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.tag[data-kind="in"] {
+  color: var(--color-gain);
+}
+
+.tag[data-kind="due"] {
+  font-style: italic;
+}
+
 /* Each week's total, set apart from the days by a rule. */
 .week {
+  padding: var(--space-2) var(--space-3);
   border-left: 1px solid var(--color-rule-axis);
   background: var(--color-surface-band);
   font-weight: 600;
   text-align: right;
-  vertical-align: bottom;
+  vertical-align: top;
+}
+
+/* The chosen day's list. */
+.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list th,
+.list td {
+  padding: var(--space-2) var(--space-3);
+  font-weight: 400;
+  text-align: left;
+}
+
+.list thead th {
+  border-bottom: 1px solid var(--color-rule-axis);
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.list tbody td {
+  border-bottom: 1px solid var(--color-rule-hair);
+}
+
+.list .right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.list .category {
+  color: var(--color-text-quiet);
+}
+
+.heading th,
+.heading td {
+  background: var(--color-surface-band);
+  font-weight: 600;
+}
+
+.heading[data-quiet] th {
+  color: var(--color-text-quiet);
+  font-weight: 400;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-3);
+  border-radius: 2px;
+}
+
+.list tfoot th,
+.list tfoot td {
+  border-top: 1px solid var(--color-text);
+  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-quiet);
 }

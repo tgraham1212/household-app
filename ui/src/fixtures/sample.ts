@@ -688,8 +688,9 @@ const decemberTransactions: CalendarTransaction[] = [...recentTransactions, ...b
 
 const decemberSpendingGroups = spendingGroups.map((group) => ({ id: group.id, name: group.name }));
 
-/** Recurring items next due after the 13th, counted by day. */
-const dueOn = (day: string) => comingUp.filter((entry) => entry.next_on === day).length;
+/** Recurring bills (items that count as spending) next due after the 13th, counted by day. */
+const dueOn = (day: string) =>
+  comingUp.filter((entry) => entry.next_on === day && entry.counts_as === "spending").length;
 
 function calendarDay(day: string): CalendarDay {
   const onDay = decemberTransactions.filter((transaction) => transaction.posted_on === day);
@@ -993,6 +994,7 @@ export const noHistory: {
     to_sort: noneRow(yearGrid.months),
     total: noneRow(yearGrid.months),
     usual_rests_on: 0,
+    income: { sources: [], total: noneRow(yearGrid.months), latest_month: null, latest_deposits: [] },
   },
   byGroup: {
     ...byGroup,
@@ -1002,7 +1004,16 @@ export const noHistory: {
     categories: byGroup.categories.map((category) => ({ ...category, ...noneRow(byGroup.months) })),
     transactions: [],
   },
-  income: { ...income, sources: [], total: noneRow(income.months), latest_month: null, deposits: [] },
+  income: {
+    ...income,
+    sources: [],
+    total: noneRow(income.months),
+    latest_month: null,
+    latest_deposits: [],
+    deposits: [],
+    usual_month: null,
+    usual_rests_on: 0,
+  },
   recurring: { in_a_month: none, out_a_month: none, groups: [], to_sort: [] },
   calendar: {
     ...calendarMonth,

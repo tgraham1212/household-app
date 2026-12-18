@@ -97,7 +97,7 @@ The Calendar view SHALL list every transaction of the chosen day beside the mont
 - **THEN** no colour legend is shown under the month
 
 ### Requirement: 11.30 The calendar marks money in and bills to come
-The Calendar view SHALL show on each day the income that arrived that day, and, on each day after today in the current month, how many recurring items are next due that day.
+The Calendar view SHALL show on each day the income that arrived that day, and, on each day after today in the current month, how many recurring bills (recurring items that count as spending) are next due that day.
 
 **Traces to:** 11, 11.10
 **Verified by:** Test: `ui/src/screens/CalendarScreen.test.tsx::marks money in and bills to come`

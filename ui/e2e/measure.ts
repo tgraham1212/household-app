@@ -210,14 +210,21 @@ export async function open(page: Page, place: string): Promise<void> {
   }
 }
 
-/** The views-row choices the check covers (requirement 7.22): the period, and the Table and
- * Charts switch. Filters, such as the register's or a choice of accounts, are not covered. */
-export const CHECKED_CHOICES = ["Period", "Show as"];
+/** The views-row choices the check covers (requirement 7.22): the period. Filters, such as
+ * the register's or a choice of accounts, are not covered. */
+export const CHECKED_CHOICES = ["Period"];
+
+/** Drop-down choices the check also covers, by view: By category with Income chosen has a
+ * layout of its own (requirements 7.22 and 11.19). The label is the drop-down's own. */
+export const CHECKED_DROP_DOWNS: Record<string, { label: string; option: string }[]> = {
+  "cash-flow/by-category": [{ label: "Group or category", option: "Income" }],
+};
 
 /** The other options of the covered choices, as (group, option) pairs. The option shown
  * first is the view's own, measured as the view opens. */
-export async function choices(page: Page): Promise<{ group: string; option: string }[]> {
-  return page.evaluate(
+export async function choices(page: Page, view: string): Promise<{ group: string; option: string }[]> {
+  const dropDowns = (CHECKED_DROP_DOWNS[view] ?? []).map(({ label, option }) => ({ group: label, option }));
+  const buttons = await page.evaluate(
     (checked) =>
       [...document.querySelectorAll("header [role=group]")]
         .filter((group) => checked.includes(group.getAttribute("aria-label") ?? ""))
@@ -228,10 +235,16 @@ export async function choices(page: Page): Promise<{ group: string; option: stri
         ),
     CHECKED_CHOICES,
   );
+  return [...buttons, ...dropDowns];
 }
 
-/** Picks one option of a views-row group. */
+/** Picks one option of a views-row group, or of a covered drop-down. */
 export async function choose(page: Page, group: string, option: string): Promise<void> {
+  if (Object.values(CHECKED_DROP_DOWNS).some((list) => list.some((choice) => choice.label === group))) {
+    await page.locator("header").getByLabel(group).selectOption({ label: option });
+    await settle(page);
+    return;
+  }
   await page
     .locator(`header [role=group][aria-label="${group}"] button`, { hasText: option })
     .first()

@@ -44,7 +44,6 @@ test("marks the current section and the current view", () => {
     "Year grid",
     "Calendar",
     "By category",
-    "Income",
     "Recurring",
     "Register",
   ]);

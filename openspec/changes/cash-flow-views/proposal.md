@@ -37,9 +37,9 @@ On 2026-12-17 the owner chose new layouts for these views from the round 9 mock-
     - what it spent;
     - a thin bar split by spending group;
     - money in, when some came in;
-    - for days still ahead this month, how many recurring items are due.
+    - for days still ahead this month, how many recurring bills are due.
   - Beside the month: the chosen day's transactions, grouped by spending group with a subtotal for each. Money in and transfers (not counted) come last, then the day's total.
-  - Under the month: the spending added up by day, against a dashed line for a usual month.
+  - Under the month and the day list: the spending added up by day, against a dashed line for a usual month.
   - There is no colour legend under the calendar: the day list names the groups.
 - The eight known gaps for #22, #23 and #24 come off `ui/e2e/known-gaps.json`, and the screen-fill check passes for these views at both sizes.
 - `docs/screen-map.md` records the choices: the rows for Year grid, Calendar and By category change, the Income row moves to "Set aside", and the round 9 options not chosen are set aside too.

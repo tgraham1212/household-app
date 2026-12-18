@@ -30,6 +30,12 @@ export interface TrendChartProps {
   points: TrendPoint[];
   /** What may come next. Leave out to show only what has happened. */
   projection?: ProjectionPoint[];
+  /**
+   * A level to compare against, such as the usual month: a quiet dashed line with its name
+   * written at its right end. It runs beside the series, on the same labels, and may run on
+   * past the last real figure. Separate from `projection`, which continues the line.
+   */
+  reference?: { name: string; points: TrendPoint[] };
   /** Turns a value into the short text on the axis. */
   formatTick: (value: number) => string;
   /** Turns a value into the full text written on the chart. */
@@ -45,6 +51,7 @@ interface Row {
   value?: number;
   middle?: number;
   range?: [number, number];
+  reference?: number;
 }
 
 export function TrendChart({
@@ -52,6 +59,7 @@ export function TrendChart({
   seriesName,
   points,
   projection = [],
+  reference,
   formatTick,
   formatValue,
   labelEvery = 3,
@@ -63,15 +71,29 @@ export function TrendChart({
 
   // The projection starts from the latest real figure, so the two lines join.
   const rows: Row[] = [
-    ...points.slice(0, -1),
-    projected ? { ...last, middle: last.value, range: [last.value, last.value] } : last,
+    ...points.slice(0, -1).map((point) => ({ ...point })),
+    projected ? { ...last, middle: last.value, range: [last.value, last.value] } : { ...last },
     ...projection.map(({ label, middle, low, high }) => ({ label, middle, range: [low, high] as [number, number] })),
   ];
 
+  // The reference joins the rows by label; labels past the last real figure get rows of their own.
+  const referenceEnd = reference?.points[reference.points.length - 1];
+  for (const point of reference?.points ?? []) {
+    const row = rows.find((candidate) => candidate.label === point.label);
+    if (row) row.reference = point.value;
+    else rows.push({ label: point.label, reference: point.value });
+  }
+  // Where the reference ends beside the last figure, the two labels go either side of the
+  // lines, so they never touch: the lower of the two is written beneath.
+  const sharedEnd = referenceEnd !== undefined && referenceEnd.label === last.label;
+  const figureBelow = sharedEnd && last.value < referenceEnd.value;
+  const referenceBelow = sharedEnd && !figureBelow;
+  const referenceValues = (reference?.points ?? []).map(({ value }) => value);
+
   // The value axis does not start at zero: the question is the direction of
   // travel, and a zero baseline would flatten it.
-  const lows = [...points.map(({ value }) => value), ...projection.map(({ low }) => low)];
-  const highs = [...points.map(({ value }) => value), ...projection.map(({ high }) => high)];
+  const lows = [...points.map(({ value }) => value), ...projection.map(({ low }) => low), ...referenceValues];
+  const highs = [...points.map(({ value }) => value), ...projection.map(({ high }) => high), ...referenceValues];
   const ticks = roundTicks(Math.min(...lows), Math.max(...highs));
 
   const describe = (value: unknown): string =>
@@ -135,6 +157,33 @@ export function TrendChart({
             isAnimationActive={false}
           />
         )}
+        {reference && (
+          <Line
+            dataKey="reference"
+            name={reference.name}
+            stroke={chartTheme.muted}
+            strokeWidth={chartTheme.referenceWidth}
+            strokeDasharray={chartTheme.referenceDash}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        )}
+        {reference && referenceEnd && (
+          <ReferenceDot
+            x={referenceEnd.label}
+            y={referenceEnd.value}
+            r={0}
+            label={{
+              value: reference.name,
+              position: referenceBelow ? "bottom" : "top",
+              offset: referenceBelow ? 14 : 8,
+              dx: -30,
+              fill: chartTheme.label,
+              fontSize: chartTheme.labelSize,
+            }}
+          />
+        )}
         <Line
           dataKey="value"
           name={seriesName}
@@ -155,8 +204,8 @@ export function TrendChart({
           strokeWidth={2}
           label={{
             value: formatValue(last.value),
-            position: "top",
-            offset: 10,
+            position: figureBelow ? "bottom" : "top",
+            offset: figureBelow ? 16 : 10,
             dx: -34,
             fill: chartTheme.value,
             fontSize: chartTheme.valueSize,

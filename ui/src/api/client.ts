@@ -1094,7 +1094,8 @@ export interface CalendarDay {
   to_sort: Amount;
   /** The money that came in that day. */
   income: Amount;
-  /** Recurring items next due that day; 0 except on days after today in the current month. */
+  /** Recurring bills (items that count as spending) next due that day; 0 except on days after
+   * today in the current month. */
   due: number;
 }
 

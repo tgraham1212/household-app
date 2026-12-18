@@ -5,9 +5,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { noHistory } from "../fixtures/sample";
+import { ByCategoryIncome } from "./ByCategoryIncome";
 import { ByCategoryScreen } from "./ByCategoryScreen";
 import { CalendarScreen } from "./CalendarScreen";
-import { IncomeScreen } from "./IncomeScreen";
 import { OverviewScreen } from "./OverviewScreen";
 import { RecurringScreen } from "./RecurringScreen";
 import { YearGridScreen } from "./YearGridScreen";
@@ -31,18 +31,15 @@ test("the Overview says there is not yet a whole month of history", () => {
 });
 
 test("By category says there is not yet a whole month of history", () => {
-  const { rerender } = render(<ByCategoryScreen data={noHistory.byGroup} show="table" />);
+  const { rerender } = render(<ByCategoryScreen data={noHistory.byGroup} />);
   expect(screen.getByText("no whole month of history yet")).toBeTruthy();
-  rerender(<ByCategoryScreen data={noHistory.byGroup} show="charts" />);
+  rerender(<ByCategoryIncome income={noHistory.income} />);
   expect(screen.getByText("no whole month of history yet")).toBeTruthy();
 });
 
 test("every other Cash flow view draws with nothing in it", () => {
-  for (const show of ["table", "charts"] as const) {
-    render(<YearGridScreen grid={noHistory.yearGrid} show={show} />);
-    render(<IncomeScreen income={noHistory.income} show={show} />);
-    cleanup();
-  }
+  render(<YearGridScreen grid={noHistory.yearGrid} />);
+  cleanup();
   render(<RecurringScreen recurring={noHistory.recurring} onMark={() => {}} />);
   render(<CalendarScreen month={noHistory.calendar} />);
 });

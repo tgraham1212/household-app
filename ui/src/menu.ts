@@ -25,7 +25,6 @@ export const VIEWS: readonly MenuView[] = [
   { section: "cash-flow", view: "year-grid", label: "Year grid", built: true },
   { section: "cash-flow", view: "calendar", label: "Calendar", built: true },
   { section: "cash-flow", view: "by-category", label: "By category", built: true },
-  { section: "cash-flow", view: "income", label: "Income", built: true },
   { section: "cash-flow", view: "recurring", label: "Recurring", built: true },
   { section: "cash-flow", view: "register", label: "Register", built: true },
   { section: "investments", view: "holdings", label: "Holdings", built: true },
@@ -68,4 +67,15 @@ export function isBuilt(sectionId: string, viewId: string): boolean {
 
 export function firstView(sectionId: string): string {
   return VIEWS.find((entry) => entry.section === sectionId)?.view ?? "";
+}
+
+/**
+ * The place to show for one asked for. A view that is not in the menu, such as the
+ * old Income view (now a choice in By category), opens its tab's first view; a tab
+ * that is not there opens the first place.
+ */
+export function knownPlace(place: { section: string; view: string }): { section: string; view: string } {
+  if (VIEWS.some((entry) => entry.section === place.section && entry.view === place.view)) return place;
+  const view = firstView(place.section);
+  return view === "" ? { ...FIRST_PLACE } : { section: place.section, view };
 }
