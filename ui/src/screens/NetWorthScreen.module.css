@@ -1,0 +1,57 @@
+/* Assets › Net worth: the key to the dashed stretch of the line, and its box (13.28). */
+
+.key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.dash line {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.keyButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-quiet);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+/* The names, in a box under the key, over what follows. */
+.box {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-rule-axis);
+  background: var(--color-surface-band);
+  font-size: var(--text-sm);
+}
+
+.box[hidden] {
+  display: none;
+}
+
+.boxTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}

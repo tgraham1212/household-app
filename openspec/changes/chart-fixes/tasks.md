@@ -17,9 +17,9 @@ The plan pull request holds `test.todo` entries for the two tests the specs name
 
 ## 2. Net worth's held stretch (#34)
 
-- [ ] 2.1 Test first, then add the optional dashed stretch and its mark to `NetWorthLine` (design Decision 4): the edge cases where the day is at or before the first month end, or after today. Verify with `charts.test.tsx` cases for a day inside, before and after the line, and that the Accounts balance chart's tests pass unchanged.
-- [ ] 2.2 Test first, then replace the held sentences with the key and its box (Decision 5): pointing, focus, press, Escape; `aria-expanded` and `aria-controls`; "throughout" for a part held throughout; the home with no index keeps its sentence. Also add the held names to the pointer box of each month end still held. Replace the test "names the parts held at an earliest balance" with `ui/src/screens/NetWorthScreen.test.tsx::draws the held stretch dashed and names it when pointed at`, covering the spec's five scenarios.
-- [ ] 2.3 Update the Net worth stories: nothing held, 1 held, 8 held, and a home with no index. Verify that the stories test passes.
+- [x] 2.1 Test first, then add the optional dashed stretch and its mark to `NetWorthLine` (design Decision 4): the edge cases where the day is at or before the first month end, or after today. Verify with `charts.test.tsx` cases for a day inside, before and after the line, and that the Accounts balance chart's tests pass unchanged.
+- [x] 2.2 Test first, then replace the held sentences with the key and its box (Decision 5): pointing, focus, press, Escape; `aria-expanded` and `aria-controls`; "throughout" for a part held throughout; the home with no index keeps its sentence. Also add the held names to the pointer box of each month end still held. Replace the test "names the parts held at an earliest balance" with `ui/src/screens/NetWorthScreen.test.tsx::draws the held stretch dashed and names it when pointed at`, covering the spec's five scenarios.
+- [x] 2.3 Update the Net worth stories: nothing held, 1 held, 8 held, and a home with no index. Verify that the stories test passes.
 
 ## 3. The demo's crowded August
 

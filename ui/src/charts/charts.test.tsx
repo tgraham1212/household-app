@@ -371,3 +371,49 @@ test("marks the months with bills beyond the usual by their total", () => {
   render(<CashTip point={{ label: "May", value: 7_050_000, bills: [] }} formatValue={formats.formatValue} />);
   expect(document.body.textContent).not.toContain("Beyond the usual month");
 });
+
+test("draws the held stretch dashed up to the day every balance is known", () => {
+  // Requirement 13.28 (design Decision 4): the month ends before the day, and the first one on
+  // or after it, are dashed; the rest is solid; a mark names the day.
+  const days = ["2025-05-31", "2025-06-30", "2025-07-31", "2025-08-31", "2025-09-30", "2025-10-31"];
+  const values = [40_000_000, 41_000_000, 42_000_000, 43_000_000, 44_000_000, 45_000_000];
+  const draw = (heldUntil?: string) => {
+    cleanup();
+    const { container } = render(
+      <NetWorthLine
+        title="Net worth"
+        days={days}
+        values={values}
+        heldUntil={heldUntil}
+        formatTick={String}
+        formatValue={String}
+        width={600}
+        height={240}
+      />,
+    );
+    const curves = [...container.querySelectorAll(".recharts-area-curve")];
+    return {
+      dashed: curves.filter((curve) => curve.getAttribute("stroke-dasharray")).length,
+      solid: curves.filter((curve) => !curve.getAttribute("stroke-dasharray")).length,
+      text: container.textContent ?? "",
+    };
+  };
+
+  const inside = draw("2025-07-31");
+  expect([inside.dashed, inside.solid]).toEqual([1, 1]);
+  expect(inside.text).toContain("every balance known from 31 Jul 2025");
+
+  // On or before the first month end: nothing is dashed and no mark is drawn.
+  const before = draw("2025-05-31");
+  expect([before.dashed, before.solid]).toEqual([0, 1]);
+  expect(before.text).not.toContain("every balance known");
+
+  // After today (the last day): the whole line is dashed, with no mark.
+  const after = draw("2025-12-15");
+  expect([after.dashed, after.solid]).toEqual([1, 0]);
+  expect(after.text).not.toContain("every balance known");
+
+  // None given, as on the Accounts balance chart: solid, no mark.
+  const none = draw();
+  expect([none.dashed, none.solid]).toEqual([0, 1]);
+});

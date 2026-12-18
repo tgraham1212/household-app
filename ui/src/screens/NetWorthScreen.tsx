@@ -1,8 +1,10 @@
 // Assets, Net worth (requirements 13.24 to 13.28 and 13.16; mock-up round 5 A).
 // The period's figures; net worth at each month end as a line whose axis starts
 // near the figures; what moved it each month; and each kind at 5 month ends.
-// The parts held at an earliest figure are named under the line, beside the
-// Zillow credit when a home value follows Zillow's index.
+// The stretch held at earliest balances is drawn dashed, its parts named by one key under
+// the line (13.28, round 9 B); the Zillow credit follows when a home value uses its index.
+
+import { type KeyboardEvent, useId, useState } from "react";
 
 import type { HeldPart, NetWorth, NetWorthPeriod } from "../api/client";
 import { MonthParts } from "../charts/MonthParts";
@@ -16,6 +18,7 @@ import { PeriodChoice } from "../components/PeriodChoice";
 import { formatDay } from "../format/dates";
 import { netWorthPartColors } from "../tokens/tokens";
 import styles from "./investments.module.css";
+import keyStyles from "./NetWorthScreen.module.css";
 import { dollars, percentText, SignedMoney, thousands } from "./investmentParts";
 
 export interface NetWorthScreenProps {
@@ -40,11 +43,63 @@ export function ZillowCredit() {
   return <p className={styles.notes}>Home values: Zillow</p>;
 }
 
-/** Why a part of the line is a guess (13.28). */
-export function heldText({ name, kind, worked_out_from: from }: HeldPart): string {
-  if (kind === "property") return `${name} is at today's value throughout: its ZIP code has no index.`;
-  if (from === null) return `${name} is held at its earliest balance throughout.`;
-  return `${name} is held at its earliest balance before ${formatDay(from)}, and worked out from then.`;
+/** A home held at today's value for lack of an index, in a sentence (13.28). */
+export function heldText({ name }: HeldPart): string {
+  return `${name} is at today's value throughout: its ZIP code has no index.`;
+}
+
+/** An account or loan held at its earliest balance, as the key's box lists it. */
+export function heldEntry({ name, worked_out_from: from }: HeldPart): string {
+  return from === null ? `${name}, throughout` : `${name}, before ${formatDay(from)}`;
+}
+
+/** The day every balance is known from: the latest first worked-out day of the accounts and
+ * loans held. Parts held throughout and homes do not move it (design Decision 4). */
+export function heldUntil(held: readonly HeldPart[]): string | undefined {
+  const days = held.flatMap((part) => (part.kind !== "property" && part.worked_out_from ? [part.worked_out_from] : []));
+  return days.length > 0 ? days.reduce((latest, day) => (day > latest ? day : latest)) : undefined;
+}
+
+/** The key under the line: it opens a box naming the parts held, on pointing, focus or a
+ * press, and closes on Escape, on leaving, or on a second press (design Decision 5). */
+function HeldKey({ parts }: { parts: readonly HeldPart[] }) {
+  const id = useId();
+  const [state, setState] = useState({ pinned: false, hovered: false, focused: false, dismissed: false });
+  const open = !state.dismissed && (state.pinned || state.hovered || state.focused);
+  const change = (next: Partial<typeof state>) => setState((now) => ({ ...now, ...next }));
+  return (
+    <div
+      className={keyStyles.key}
+      onMouseEnter={() => change({ hovered: true, dismissed: false })}
+      onMouseLeave={() => change({ hovered: false, pinned: false, dismissed: true })}
+    >
+      <svg className={keyStyles.dash} width="22" height="8" viewBox="0 0 22 8" aria-hidden="true">
+        <line x1="0" y1="4" x2="22" y2="4" />
+      </svg>
+      <button
+        type="button"
+        className={keyStyles.keyButton}
+        aria-expanded={open}
+        aria-controls={id}
+        onFocus={() => change({ focused: true, dismissed: false })}
+        onBlur={() => change({ focused: false, pinned: false })}
+        onClick={() => (open ? change({ pinned: false, dismissed: true }) : change({ pinned: true, dismissed: false }))}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Escape") change({ pinned: false, dismissed: true });
+        }}
+      >
+        Some accounts held flat before their first known balance
+      </button>
+      <div id={id} className={keyStyles.box} hidden={!open}>
+        <p className={keyStyles.boxTitle}>Held flat before the first known balance</p>
+        <ul className={keyStyles.list}>
+          {parts.map((part) => (
+            <li key={`${part.kind} ${part.name}`}>{heldEntry(part)}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 }
 
 function Figures({ netWorth }: { netWorth: NetWorth }) {
@@ -67,6 +122,11 @@ function Figures({ netWorth }: { netWorth: NetWorth }) {
 }
 
 function Line({ netWorth }: { netWorth: NetWorth }) {
+  const accounts = netWorth.held.filter((part) => part.kind !== "property");
+  const homes = netWorth.held.filter((part) => part.kind === "property");
+  const until = heldUntil(accounts);
+  const heldOn = (day: string) =>
+    accounts.filter(({ worked_out_from: from }) => from === null || day < from).map(({ name }) => name);
   return (
     <Panel title="Net worth" note="month ends">
       <div className={styles.stack}>
@@ -76,6 +136,8 @@ function Line({ netWorth }: { netWorth: NetWorth }) {
               title="Net worth at each month end"
               days={netWorth.month_ends.map(({ on }) => on)}
               values={netWorth.month_ends.map(({ net_worth }) => net_worth.minor)}
+              heldUntil={until}
+              heldOn={heldOn}
               formatTick={thousands}
               formatValue={thousands}
               {...size}
@@ -84,10 +146,11 @@ function Line({ netWorth }: { netWorth: NetWorth }) {
         </ChartBox>
         {(netWorth.held.length > 0 || netWorth.zillow) && (
           <div>
-            {netWorth.held.length > 0 && (
-              <ul className={styles.notes} aria-label="Held at an earliest figure">
-                {netWorth.held.map((part) => (
-                  <li key={`${part.kind} ${part.name}`}>{heldText(part)}</li>
+            {accounts.length > 0 && <HeldKey parts={accounts} />}
+            {homes.length > 0 && (
+              <ul className={styles.notes} aria-label="Homes at today's value">
+                {homes.map((part) => (
+                  <li key={part.name}>{heldText(part)}</li>
                 ))}
               </ul>
             )}
