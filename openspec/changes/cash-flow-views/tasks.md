@@ -23,16 +23,16 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 ## 2. Engine sums (wave 2, piece A)
 
-- [ ] 2.1 Test first, then add spending by day and group, and income by day, to `engine/household/calculations/cash_flow.py`. Verify with new cases in `tests/test_cash_flow.py`, among them a refund that lowers a group's day.
-- [ ] 2.2 Test first, then add the even usual line `usual_to_day` (design Decision 2). Verify that its last day equals the usual month, and that 3,100.00 on 13 December of 31 days gives 1,300.00.
-- [ ] 2.3 Test first, then add income's usual month: the median of whole months before, up to 12 (requirement 11.19, Decision 3). Verify the short-history and no-whole-month cases.
-- [ ] 2.4 Fill the calendar answer, using `month_ahead` for the bills due and the spending still to come:
+- [x] 2.1 Test first, then add spending by day and group, and income by day, to `engine/household/calculations/cash_flow.py`. Verify with new cases in `tests/test_cash_flow.py`, among them a refund that lowers a group's day.
+- [x] 2.2 Test first, then add the even usual line `usual_to_day` (design Decision 2). Verify that its last day equals the usual month, and that 3,100.00 on 13 December of 31 days gives 1,300.00.
+- [x] 2.3 Test first, then add income's usual month: the median of whole months before, up to 12 (requirement 11.19, Decision 3). Verify the short-history and no-whole-month cases.
+- [x] 2.4 Fill the calendar answer, using `month_ahead` for the bills due and the spending still to come:
   - `days[].groups`, `to_sort`, `income` and `due`;
   - `transactions`, `groups`, `usual_month`, `usual_to_day`, `through` and `still_to_come`.
 
   Verify that the endpoint tests show `due` only after today in the current month, and no `still_to_come` in a past month.
-- [ ] 2.5 Fill `income` (usual month, 12 months of deposits) and `year_grid` (`income`, `latest_deposits`) from one shared helper. Verify that both endpoints' tests agree to the cent.
-- [ ] 2.6 Write up Calc 8 in `docs/calculations.md`: by day and group, bills due on a day, the even usual line, and income's usual month, with worked examples. Verify that the requirements check passes.
+- [x] 2.5 Fill `income` (usual month, 12 months of deposits) and `year_grid` (`income`, `latest_deposits`) from one shared helper. Verify that both endpoints' tests agree to the cent.
+- [x] 2.6 Write up Calc 8 in `docs/calculations.md`: by day and group, bills due on a day, the even usual line, and income's usual month, with worked examples. Verify that the requirements check passes.
 
 ## 3. Year grid and By category screens (wave 2, piece B)
 

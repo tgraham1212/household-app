@@ -272,6 +272,24 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
         raise CashFlowProblem("invalid", "A month is written YYYY-MM.") from None
     held = _read(profile)
     days = cash_flow.spending_by_day(held.entries, first)
+    by_group = cash_flow.spending_by_day_and_group(held.entries, first)
+    earned = cash_flow.income_by_day(held.entries, first)
+    groups = _spending_groups(held.choices)
+    in_this_month = first == periods.month_start(today)
+    due: dict[date, int] = defaultdict(int)
+    if in_this_month:
+        for item in _recurring_found(held, today).recurring:
+            if item.next_on and item.next_on > today:
+                due[item.next_on] += 1
+    usual, rests_on = _usual(held, today)
+    usual_month = sum(usual.values()) if usual else None
+    entry_of = {e.id: e for e in held.entries}
+    repeats = _repeats(held, today)
+    month_rows = [
+        row
+        for row in held.rows
+        if row["id"] in entry_of and row["posted_on"][:7] == _month_key(first)
+    ]
     before, after = periods.month_start(first, 1), periods.month_start(first, -1)
     # No stepping past the month of today, nor to a month wholly before the history.
     begins = held.history_from
@@ -284,10 +302,14 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
             {
                 "on": on.isoformat(),
                 "spent": _money(amount),
-                "groups": [],
-                "to_sort": _money(0),
-                "income": _money(0),
-                "due": 0,
+                "groups": [
+                    {"group_id": group_id, "spent": _money(by_group[on][group_id])}
+                    for group_id, _, _ in groups
+                    if by_group[on].get(group_id)
+                ],
+                "to_sort": _money(by_group[on].get(None, 0)),
+                "income": _money(earned[on]),
+                "due": due.get(on, 0),
             }
             for on, amount in days.items()
         ],
@@ -295,15 +317,28 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
         "before": _month_key(before) if has_before else None,
         "after": _month_key(after) if after <= today else None,
         "history_begins_on": held.history_from.isoformat() if held.history_from else None,
-        "transactions": [],
-        "groups": [
-            {"id": group_id, "name": name} for group_id, name, _ in _spending_groups(held.choices)
+        "transactions": [
+            {
+                **_transaction(held, row, repeats),
+                "counts_as": entry_of[row["id"]].counts_as,
+                "group_id": entry_of[row["id"]].category.group_id
+                if entry_of[row["id"]].category
+                else None,
+            }
+            for row in month_rows
         ],
-        "usual_month": None,
-        "usual_rests_on": 0,
-        "usual_to_day": None,
+        "groups": [{"id": group_id, "name": name} for group_id, name, _ in groups],
+        "usual_month": _money(usual_month),
+        "usual_rests_on": rests_on,
+        "usual_to_day": (
+            [_money(a) for a in cash_flow.usual_to_day(usual_month, len(days))]
+            if usual_month is not None
+            else None
+        ),
         "through": min(today, last).isoformat(),
-        "still_to_come": None,
+        "still_to_come": (
+            _money(_month_ahead(held, today).spend_to_come_minor) if in_this_month else None
+        ),
     }
 
 
@@ -363,6 +398,12 @@ def by_category(
     }
 
 
+def _deposit_rows(held: _Profile, months: list[date]) -> list:
+    """The rows of every income transaction in the months given, newest first."""
+    earned = {e.id for e in held.entries if e.counts_as == "income" and e.on >= months[0]}
+    return [row for row in held.rows if row["id"] in earned]
+
+
 def _income_sources(held: _Profile, months: list[date]) -> dict:
     """Income from each source in each month given, and the latest month's deposits, as the
     Year grid and By category's Income both show them (requirements 11.15 and 11.19)."""
@@ -377,8 +418,8 @@ def _income_sources(held: _Profile, months: list[date]) -> dict:
     )
     latest_deposits = [
         _transaction(held, row, {})
-        for row in held.rows
-        if latest and row["posted_on"] >= latest.isoformat() and row["id"] in earned
+        for row in _deposit_rows(held, months)
+        if latest and row["posted_on"] >= latest.isoformat()
     ]
     total = {m: sum(s.get(m, 0) for s in sources.values()) for m in months}
     return {
@@ -395,12 +436,13 @@ def income(profile: OpenProfile, today: date) -> dict:
     held = _read(profile)
     months = _months(today)
     found = _income_sources(held, months)
+    usual, rests_on = cash_flow.usual_income_month(held.entries, held.history_from, today)
     return {
         "months": [_month_key(month) for month in months],
         **found,
-        "deposits": found["latest_deposits"],
-        "usual_month": None,
-        "usual_rests_on": 0,
+        "deposits": [_transaction(held, row, {}) for row in _deposit_rows(held, months)],
+        "usual_month": _money(usual),
+        "usual_rests_on": rests_on,
     }
 
 
@@ -433,6 +475,22 @@ def _item(held: _Profile, item: recurring.Item) -> dict:
 
 def _recurring_found(held: _Profile, today: date) -> recurring.Found:
     return recurring.find(_visits(held), held.decisions, today)
+
+
+def _month_ahead(held: _Profile, today: date) -> cash_flow.MonthAhead:
+    """What is still to come this month (Calc 8), for the Overview and the Calendar."""
+    coming = [
+        cash_flow.Coming(
+            item,
+            categories.counts_as(
+                held.sorted_by_id[item.transaction_ids[-1]],
+                -1 if item.direction == "out" else 1,
+            ),
+            held.sorted_by_id[item.transaction_ids[-1]].category,
+        )
+        for item in _recurring_found(held, today).recurring
+    ]
+    return cash_flow.month_ahead(held.entries, coming, today)
 
 
 def recurring_view(profile: OpenProfile, today: date) -> dict:
@@ -542,19 +600,7 @@ def overview(profile: OpenProfile, period: str, today: date) -> dict:
         "latest": [_transaction(held, row, {}) for row in held.rows[:LATEST]],
     }
     if period == "MTD":
-        recurring_items = _recurring_found(held, today).recurring
-        coming = [
-            cash_flow.Coming(
-                item,
-                categories.counts_as(
-                    held.sorted_by_id[item.transaction_ids[-1]],
-                    -1 if item.direction == "out" else 1,
-                ),
-                held.sorted_by_id[item.transaction_ids[-1]].category,
-            )
-            for item in recurring_items
-        ]
-        ahead = cash_flow.month_ahead(held.entries, coming, today)
+        ahead = _month_ahead(held, today)
         found["coming_up"] = [
             {**_item(held, c.item), "next_on": c.item.next_on.isoformat()} for c in ahead.coming
         ]
