@@ -342,7 +342,7 @@ function ByMonthPanel({ overview }: { overview: Overview }) {
   );
   return (
     <Panel title="Spending by month" note="against a usual month">
-      <ChartBox height={230} fallbackWidth={560} grow>
+      <ChartBox height={230} fallbackWidth={560} grow="row">
         {(size) => (
           <ColumnsAgainstUsual
             title="Spending by month"
@@ -376,7 +376,7 @@ export function OverviewScreen({ overview, onOpenGroup }: OverviewScreenProps) {
 
       <div className={styles.wideLeft}>
         <Panel title="Net worth" note="at each month's end">
-          <ChartBox height={260} fallbackWidth={760} grow>
+          <ChartBox height={260} fallbackWidth={760} grow="row">
             {(size) => (
               <TrendChart
                 title="Net worth"

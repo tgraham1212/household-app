@@ -106,7 +106,7 @@ function EachMonth({ monthly }: { monthly: Monthly }) {
   const series = (kind: (typeof KINDS)[number]) => rows.map((row) => row[kind].minor);
   return (
     <Panel title="Each month" note={`${months(past)} and ${ahead} ahead`}>
-      <ChartBox height={280} fallbackWidth={1180} grow>
+      <ChartBox height={280} fallbackWidth={1180} grow="window">
         {(size) => (
           <StackedColumns
             title="Spending by kind in each month, against income"

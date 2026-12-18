@@ -1,25 +1,21 @@
-/* The page fills the window, and main the page under the header (requirement 7.21). */
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  min-height: 100vh;
   margin: 0;
   padding: 0 var(--space-8) var(--space-8);
 }
 
 .main {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-/* The window's height is passed down to a screen's growing chart (docs/style-guide.md,
-   "Filling the window"): every box that holds one takes its share, growing in a column
-   and stretching in a row or a grid. A screen already taller than the window has no
-   height to share, so its chart stays at its smallest height. */
-.main :has([data-chart-grow="true"]) {
-  flex-grow: 1;
+/* A main chart that shares its row with another panel is as tall as that row
+   (docs/style-guide.md, "Filling the window"): every box that holds one stretches in its row.
+   A chart alone across the width takes its height in script, up to its largest
+   (ChartBox.tsx), so nothing here stretches the page to the window. */
+.main :has([data-chart-grow="row"]) {
   align-self: stretch;
 }

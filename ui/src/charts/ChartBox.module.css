@@ -4,13 +4,13 @@
   width: 100%;
 }
 
-/* A growing box takes the height its column gives it. */
-.grow {
+/* A row box takes the height its row gives it. */
+.row {
   flex: 1 1 auto;
   position: relative;
 }
 
-/* The growing chart sits over its box, so the box's height comes from the layout. */
+/* A row chart sits over its box, so the box's height comes from the row. */
 .over {
   position: absolute;
   inset: 0 0 auto 0;

@@ -70,7 +70,7 @@ function Line({ netWorth }: { netWorth: NetWorth }) {
   return (
     <Panel title="Net worth" note="month ends">
       <div className={styles.stack}>
-        <ChartBox height={260} fallbackWidth={1180} grow>
+        <ChartBox height={260} fallbackWidth={1180} grow="window">
           {(size) => (
             <NetWorthLine
               title="Net worth at each month end"

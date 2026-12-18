@@ -154,7 +154,7 @@ function EachTrade({ trades }: { trades: Trades }) {
     <div className={styles.chartColumn}>
       <Panel title="Each trade" note="size shows the amount paid">
         {dots.length > 0 ? (
-          <ChartBox height={451} fallbackWidth={700} grow>
+          <ChartBox height={451} fallbackWidth={700} grow="row">
             {(size) => (
               <TradeDots
                 title="Each trade by time held and return"

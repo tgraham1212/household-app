@@ -60,7 +60,7 @@ function LoanSection({ loan }: { loan: Loan }) {
         </div>
       </dl>
       {loan.years.length > 0 ? (
-        <ChartBox height={220} fallbackWidth={1180} grow>
+        <ChartBox height={220} fallbackWidth={1180} grow="window">
           {(size) => (
             <LoanYears
               title={`${loan.name}, each year`}

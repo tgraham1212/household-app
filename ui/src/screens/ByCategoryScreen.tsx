@@ -134,7 +134,7 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
   );
 
   const chart = isGroup ? (
-    <ChartBox height={320} fallbackWidth={1040} grow>
+    <ChartBox height={320} fallbackWidth={1040} grow="window">
       {(size) => (
         <StackedColumns
           title={data.name}
@@ -146,7 +146,7 @@ export function ByCategoryScreen({ data, show }: ByCategoryScreenProps) {
       )}
     </ChartBox>
   ) : (
-    <ChartBox height={300} fallbackWidth={1040} grow>
+    <ChartBox height={300} fallbackWidth={1040} grow="window">
       {(size) => (
         <ColumnsAgainstUsual
           title={data.name}
