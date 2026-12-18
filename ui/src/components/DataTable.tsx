@@ -16,6 +16,11 @@ export interface Column<Row> {
   rowHeader?: boolean;
   /** What to show in this column for a row. */
   cell: (row: Row) => ReactNode;
+  /**
+   * A fixed width, such as "96px". When any column has one, the columns keep their
+   * widths whatever their rows hold, so tables stacked under one another line up.
+   */
+  width?: string;
 }
 
 export interface DataTableProps<Row> {
@@ -57,8 +62,15 @@ export function DataTable<Row>({
     onRowClick?.(row);
   };
   return (
-    <table className={styles.table}>
+    <table className={styles.table} data-fixed={columns.some((column) => column.width) ? "" : undefined}>
       <caption className={styles.caption}>{caption}</caption>
+      {columns.some((column) => column.width) && (
+        <colgroup>
+          {columns.map(({ id, width }) => (
+            <col key={id} style={width ? { width } : undefined} />
+          ))}
+        </colgroup>
+      )}
       <thead className={showHeadings ? undefined : styles.unseen}>
         <tr>
           {columns.map(({ id, header, align = "left" }) => (

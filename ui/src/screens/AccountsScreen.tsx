@@ -89,7 +89,7 @@ export function AccountsScreen({ accounts, chosenId, detail, months, onChoose, o
   );
   return (
     <div className={styles.split}>
-      <div className={styles.list}>
+      <div className={`${styles.list} ${styles.wideList}`}>
         <Panel title="Accounts" note={`${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}>
           {ACCOUNT_KINDS.filter((kind) => accounts.some((account) => account.kind === kind)).map((kind, place) => {
             const members = accounts.filter((account) => account.kind === kind);
@@ -115,16 +115,18 @@ export function AccountsScreen({ accounts, chosenId, detail, months, onChoose, o
                         </button>
                       ),
                     },
-                    { id: "balance", header: "Balance", align: "right", cell: (account) => <AmountOrNot amount={account.balance} /> },
+                    { id: "balance", header: "Balance", align: "right", width: "118px", cell: (account) => <AmountOrNot amount={account.balance} /> },
                     {
                       id: "line",
                       header: "12 months",
+                      width: "96px",
                       cell: (account) => <Sparkline values={account.months.map((month) => month.balance.minor)} />,
                     },
                     {
                       id: "change",
                       header: "Change",
                       align: "right",
+                      width: "72px",
                       cell: (account) =>
                         account.change === null ? "" : <Change percent={account.change} whole riseIsLoss={OWED_KINDS.includes(account.kind)} />,
                     },

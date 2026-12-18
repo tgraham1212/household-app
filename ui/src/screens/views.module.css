@@ -13,6 +13,12 @@
   min-width: 0;
 }
 
+/* A list with a small line and a change beside each balance. */
+.wideList {
+  flex-basis: 520px;
+  max-width: 600px;
+}
+
 .detail {
   flex: 999 1 560px;
   min-width: 0;

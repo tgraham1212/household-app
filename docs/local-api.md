@@ -103,7 +103,7 @@ logs warnings only, and never the body of a request.
 | DELETE | `/api/profiles/open` | yes | Locks: closes the open profile. |
 | POST | `/api/profiles/open/recovery-key/copy` | yes | Puts the recovery key that was just issued on the Windows clipboard, marked to stay out of clipboard history. The request carries no text. |
 | DELETE | `/api/profiles/open/recovery-key` | yes | The owner has saved the key and continued; the engine forgets it. |
-| GET | `/api/accounts` | no | Lists every account of the open profile with its kind, institution, latest balance and that balance's date, and for an investment account whether it is Retirement or Brokerage. |
+| GET | `/api/accounts` | no | Lists every account of the open profile with its kind, institution, latest balance and that balance's date, and for an investment account whether it is Retirement or Brokerage; each also carries how many transactions it has, its balance at each of the last 12 month ends and their change (requirement 10.13, Calc 17). |
 | PUT | `/api/accounts/{account_id}/kind` | yes | The owner sets an account's kind, which later refreshes keep. With no kind given, the account goes back to what its institution reports. |
 | PUT | `/api/accounts/{account_id}/investment-type` | yes | The owner sets an investment account to `retirement` or `brokerage`, which later refreshes keep. With no type given, the account goes back to following its reported subtype (`docs/investments.md`). Refused for an account that is not an investment account. |
 | GET | `/api/accounts/{account_id}/months` | no | One account's last 12 months, newest first: money in, money out and the balance at each month's end, the current month so far (requirement 10.28, Calc 17). |

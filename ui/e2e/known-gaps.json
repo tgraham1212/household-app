@@ -1,13 +1,4 @@
 {
   "about": "Pages allowed, for now, to break a rule: \"empty\" (7.22, over 20% of the screen empty) or \"overlap\" (7.23, text over other text). Each names the issue that will fix it. The check fails when a listed page passes: then take it off. See docs/style-guide.md, Filling the window.",
-  "gaps": [
-    {
-      "rule": "empty",
-      "view": "assets/accounts",
-      "choice": "",
-      "size": "2560x1440",
-      "issue": 65,
-      "measured": "56%"
-    }
-  ]
+  "gaps": []
 }
