@@ -52,7 +52,7 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
 
 ## 4. Known gaps and overlaps (design Decisions 5 to 7)
 
-- [ ] 4.1 Run the whole check. Update `ui/e2e/known-gaps.json`:
+- [x] 4.1 Run the whole check. Update `ui/e2e/known-gaps.json`:
   - take off the entries the band rule now passes;
   - add any overlap the demo shows, each with its issue (the cash chart's names under #67).
 
@@ -60,9 +60,13 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
   - `npm --prefix ui run test:fill` passes, naming the known gaps;
   - with a deliberate overlap in a scratch copy (a chart label moved onto its neighbour), the check fails and names both texts.
 
+  Run (2026-12-17): the whole check passes at both sizes. All 14 known gaps are still more than 20% empty with the band rule (they are empty areas beside the content, not the band below it), so none came off; the demo shows no overlapping text, so none were added. Posted on #67: the demo's cash chart has no overlap; the likely cause is in `placeNames`. With Performance's label spreading turned off for one run (`spread` in `ReturnChart.tsx`, restored afterwards), the 7.23 test failed at both sizes, naming each pair, such as "Retirement Account" and "Brokerage Account", and "+13.1%" and "+13.3%".
+
 ## 5. All checks, the owner's look, and the pull request
 
-- [ ] 5.1 Run every check: `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run test:fill`. Verify all pass.
+- [x] 5.1 Run every check: `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run test:fill`. Verify all pass.
+
+  Run (2026-12-17): ruff clean; pytest 469 passed, 14 skipped (the window tests, with the owner's app open); Vitest 720 passed; the build passes; the screen-fill check 9 passed. Neither run touched the owner's data folder.
 - [ ] 5.2 In-person check (the owner): open the app maximized on the owner's 4K window and look at Overview (MTD and 1Y), Performance, Monthly, Net worth and Trades. Verify:
   - charts beside a table line up with it;
   - charts alone across the width are taller than before #66 but not oversized;
