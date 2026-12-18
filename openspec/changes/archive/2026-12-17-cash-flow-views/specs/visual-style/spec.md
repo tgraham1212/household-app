@@ -1,9 +1,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: 7.22 No screen leaves a large area empty
-At 1280 × 800 and 2560 × 1440, no view of the five tabs, in any period, and By category also with Income chosen, SHALL leave an empty area under the header larger than 20% of the screen, unless listed as a known gap with the issue that fixes it.
+At 1280 × 800 and 2560 × 1440, no view of the five tabs (in any period, and By category with Income chosen) SHALL leave an empty area under the header over 20% of the screen, unless it is a known gap with the issue that fixes it.
 
-**Rationale:** An empty screen shows less than it could (owner, 2026-12-14). The band below a screen whose charts are done growing is not counted (2026-12-17). The Table and Charts switch is gone, and Income is now a choice in By category with a layout of its own (2026-12-17).
+**Rationale:** An empty screen shows less than it could (owner, 2026-12-14). The band below a screen whose charts are done growing is not counted (2026-12-17).
 **Traces to:** 7
 **Verified by:** Test: `ui/e2e/screen-fill.spec.ts::no screen leaves a large area empty`
 
