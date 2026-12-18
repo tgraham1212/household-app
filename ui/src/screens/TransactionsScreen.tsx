@@ -4,6 +4,7 @@
 // often it repeats. Given the owner's categories, the chosen transaction sits in
 // a panel beside the list, where its category is changed.
 
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import type { Account, CategoryGroup, Show, TransactionPage, VendorHistory } from "../api/client";
 import { Button } from "../components/Button";
 import { Panel } from "../components/Panel";
@@ -129,6 +130,9 @@ export function TransactionsScreen({
   onVendor,
   onShowVendor,
 }: TransactionsScreenProps) {
+  const panes = useRef<HTMLDivElement>(null);
+  const sideBySide = accounts.length > 0 && page !== null && groups !== undefined && onReach !== undefined && onSave !== undefined;
+  useToWindowFoot(panes, sideBySide);
   if (accounts.length === 0) {
     return (
       <Panel title="Register">
@@ -182,7 +186,7 @@ export function TransactionsScreen({
   );
   if (!withPanel) return list;
   return (
-    <div className={layout.register}>
+    <div className={layout.register} ref={panes}>
       {list}
       {chosen && (
         <div className={layout.side}>
@@ -205,4 +209,40 @@ export function TransactionsScreen({
       )}
     </div>
   );
+}
+
+/** The space kept under the two columns, as under the rest of the page. */
+const FOOT_GAP = 24;
+/** The columns are never shorter than this, however short the window. */
+const SHORTEST = 320;
+/** The width at which the two columns stack and the page scrolls as one. */
+const STACKED = "(max-width: 820px)";
+
+/**
+ * The list and the column beside it end at the window's foot and scroll each on its own,
+ * so the chosen transaction and its vendor stay in view beside a long list, and no empty
+ * strip runs down beside it (requirement 7.22). When the columns stack, the page scrolls.
+ */
+function useToWindowFoot(ref: RefObject<HTMLDivElement | null>, active: boolean) {
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!active || !box) return;
+    const fit = () => {
+      if (typeof window.matchMedia === "function" && window.matchMedia(STACKED).matches) {
+        box.style.height = "";
+        return;
+      }
+      const top = box.getBoundingClientRect().top + window.scrollY;
+      box.style.height = `${Math.max(SHORTEST, window.innerHeight - top - FOOT_GAP)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", fit);
+      observer?.disconnect();
+      box.style.height = "";
+    };
+  }, [ref, active]);
 }

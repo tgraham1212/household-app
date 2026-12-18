@@ -7,6 +7,20 @@
   align-items: start;
 }
 
+/* Side by side, each column ends at the window's foot and scrolls on its own; the height
+   is set by the screen. */
+@media (min-width: 821px) {
+  .register {
+    align-items: stretch;
+  }
+
+  .register > * {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
 @media (max-width: 820px) {
   .register {
     grid-template-columns: minmax(0, 1fr);
