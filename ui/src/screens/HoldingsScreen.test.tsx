@@ -25,6 +25,8 @@ function holding(id: number, symbol: string | null, name: string, shares: string
     lots_without_cost: 0,
     change: usd(0),
     accounts,
+    line: [],
+    kind: "funds",
   };
 }
 

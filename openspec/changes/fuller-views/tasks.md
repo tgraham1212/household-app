@@ -9,7 +9,7 @@ This plan merges on its own. The build goes in a new branch and pull request onc
 
 ## 1. Shared shapes and test files (wave 1)
 
-- [ ] 1.1 Widen the answer types in `ui/src/api/client.ts`:
+- [x] 1.1 Widen the answer types in `ui/src/api/client.ts`:
   - `RecurringItem` gains `due`;
   - `Recurring` gains `bills`, `due_soon` and `months_ahead`;
   - a new `VendorHistory` type;
@@ -20,15 +20,15 @@ This plan merges on its own. The build goes in a new branch and pull request onc
   - the transaction list queries take `vendor`.
 
   Give the engine stubs that return the new fields empty, and the two new routes (`/api/transactions/{id}/vendor`, `/api/accounts/{id}/months`) answering with empty shapes. Verify that `npm run build` and `uv run pytest` pass.
-- [ ] 1.2 Add sample answers for every new field to `ui/src/fixtures/sample.ts`, using invented names and amounts that fit the demo:
+- [x] 1.2 Add sample answers for every new field to `ui/src/fixtures/sample.ts`, using invented names and amounts that fit the demo:
   - due days for every recurring item;
   - a vendor history for a weekly vendor;
   - 12 months for each account and one account's month table;
   - a 2-year line and a kind for each holding.
 
   Verify that the existing stories and tests still pass with `npm test`.
-- [ ] 1.3 Move the Overview's small line into `ui/src/charts/Sparkline.tsx` and use it from the Overview (design Decision 7). Verify that `OverviewScreen.test.tsx` and the stories test pass unchanged.
-- [ ] 1.4 Create the test files the pieces write into:
+- [x] 1.3 Move the Overview's small line into `ui/src/charts/Sparkline.tsx` and use it from the Overview (design Decision 7). Verify that `OverviewScreen.test.tsx` and the stories test pass unchanged.
+- [x] 1.4 Create the test files the pieces write into:
   - `test.todo` entries for every test named in the specs' **Verified by** lines;
   - one engine test file per piece: `tests/test_recurring_ahead.py`, `tests/test_vendor_history.py`, `tests/test_holding_lines.py` and `tests/test_account_months.py`.
 

@@ -10,6 +10,8 @@ gave none (requirements 4.3 and 10.9).
 
 from __future__ import annotations
 
+from datetime import date
+
 from household.connections import convert
 from household.connections.store import ConnectionProblem
 from household.investments import accounts as investment_accounts
@@ -52,8 +54,10 @@ def _account(row) -> dict:
     }
 
 
-def accounts(profile: OpenProfile) -> list[dict]:
-    """Every account, by kind then name, with its latest balance and that balance's date."""
+def accounts(profile: OpenProfile, today: date) -> list[dict]:
+    """Every account, by kind then name, with its latest balance and that balance's date,
+    how many transactions it holds (requirement 11.37), and its month-end balances over
+    12 months with their change (requirement 10.13)."""
     with profile.read() as connection:
         found = []
         for row in connection.execute(_ACCOUNT):
@@ -66,11 +70,28 @@ def accounts(profile: OpenProfile) -> list[dict]:
             account["available"] = latest and money(latest["available_minor"], latest["currency"])
             account["limit"] = latest and money(latest["limit_minor"], latest["currency"])
             account["balance_on"] = latest["on_date"] if latest else None
+            account["transactions"] = 0
+            # Oldest first, ending with this month: {"month": "YYYY-MM", "balance": money}.
+            account["months"] = []
+            # The change over those months, in percent to 0.1, or None.
+            account["change"] = None
             found.append(account)
     return sorted(
         found,
         key=lambda a: (KIND_ORDER[a["kind"]], (a["institution"] or "").lower(), a["name"].lower()),
     )
+
+
+def account_months(profile: OpenProfile, account_id: int, today: date) -> dict:
+    """One account's last 12 months, newest first: its money in, money out and balance at
+    each month's end, the current month so far (requirement 10.28)."""
+    with profile.read() as connection:
+        found = connection.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,))
+        if found.fetchone() is None:
+            raise ConnectionProblem("missing", "There is no such account.")
+    # Each month: {"month", "in", "out", "balance", "so_far"}; in and out are None for an
+    # account that holds no transactions.
+    return {"account_id": account_id, "months": []}
 
 
 def set_kind(profile: OpenProfile, account_id: int, kind: str | None) -> None:

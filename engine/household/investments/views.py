@@ -245,6 +245,10 @@ def _holding_row(held: _Held, security_id: int, account_ids: list[int]) -> dict 
         "lots_without_cost": left_out,
         "change": _money(change),
         "accounts": [_account(held, a) for a in holders],
+        # Weekly closes over the last 2 years, oldest first (requirement 12.47).
+        "line": [],
+        # cash, funds, single_stocks, bonds or other, from the bank's kind (12.49).
+        "kind": "other",
     }
 
 
@@ -293,6 +297,8 @@ def _figures(rows: list[dict], cash: int) -> dict:
         if largest and largest["value"]
         else None,
         "cash": _money(cash),
+        # Each kind's value and share, cash included (requirement 12.49).
+        "kinds": [],
     }
 
 

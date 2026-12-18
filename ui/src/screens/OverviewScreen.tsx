@@ -7,6 +7,7 @@
 import type { Amount, Overview, RecurringItem } from "../api/client";
 import { ChartBox } from "../charts/ChartBox";
 import { ColumnsAgainstUsual } from "../charts/ColumnsAgainstUsual";
+import { Sparkline } from "../charts/Sparkline";
 import { TrendChart } from "../charts/TrendChart";
 import { DataTable } from "../components/DataTable";
 import { Change } from "../components/Change";
@@ -91,26 +92,6 @@ function periodLength(startsOn: string, today: string): string {
 function SpendingChange({ spent, usual }: { spent: Amount; usual: Amount | null }) {
   if (usual === null || usual.minor === 0) return null;
   return <Change percent={((spent.minor - usual.minor) / usual.minor) * 100} riseIsLoss />;
-}
-
-/** A small line of the net worth by month, beside the figure. */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const span = high - low || 1;
-  const points = values.map((value, index) => {
-    const x = 3 + (index * 58) / (values.length - 1);
-    const y = 19 - ((value - low) * 15) / span;
-    return [x, y] as const;
-  });
-  const [lastX, lastY] = points[points.length - 1];
-  return (
-    <svg className={styles.spark} viewBox="0 0 64 22" aria-hidden="true">
-      <polyline points={points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} />
-      <circle cx={lastX} cy={lastY} r={2.5} />
-    </svg>
-  );
 }
 
 function figuresFor(overview: Overview): Figure[] {

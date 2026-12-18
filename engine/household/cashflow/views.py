@@ -180,10 +180,16 @@ def _repeats(held: _Profile, today: date) -> dict[int, str]:
 
 
 def transactions(
-    profile: OpenProfile, account_id: int | None, page: int, show: str, today: date
+    profile: OpenProfile,
+    account_id: int | None,
+    page: int,
+    show: str,
+    today: date,
+    vendor: str | None = None,
 ) -> dict:
     """One page of transactions, newest first, with each one's category and whether it
-    repeats, filtered by `show` (requirement 11.21)."""
+    repeats, filtered by `show` (requirement 11.21) and, given a vendor's key, to that
+    vendor (requirement 11.36)."""
     if show not in SHOW:
         raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
     held = _read(profile)
@@ -213,6 +219,28 @@ def transactions(
         "pages": pages,
         "show": show,
         "history_begins_on": min((row["posted_on"] for row in mine), default=None),
+        # The vendor the list is narrowed to, by its name, or None.
+        "vendor": None,
+    }
+
+
+def vendor_history(profile: OpenProfile, transaction_id: int, today: date) -> dict:
+    """The chosen transaction's vendor, in the same direction: its visits, usual amount,
+    rhythm, 12 months and latest other visits (requirement 11.35, Calc 4)."""
+    held = _read(profile)
+    if transaction_id not in held.sorted_by_id:
+        raise CashFlowProblem("missing", "There is no such transaction.")
+    return {
+        "vendor": "",
+        "key": "",
+        "direction": "out",
+        "count": 0,
+        "first_on": None,
+        "usual": _money(0),
+        "rhythm": None,
+        "months": [],
+        "total": _money(0),
+        "latest": [],
     }
 
 
@@ -467,6 +495,8 @@ def _item(held: _Profile, item: recurring.Item) -> dict:
         "high": _money(item.high_minor),
         "last_on": item.last_on.isoformat(),
         "next_on": item.next_on.isoformat() if item.next_on else None,
+        # The days after today it is due, to the end of the 12th month (requirement 11.33).
+        "due": [],
         "visits": item.visits,
         "a_year": _money(item.per_year_minor) if counts != "not_counted" else None,
         "decided_by_owner": item.decided_by_owner,
@@ -515,6 +545,17 @@ def recurring_view(profile: OpenProfile, today: date) -> dict:
         "out_a_month": _money(round(a_month["out"])),
         "groups": groups,
         "to_sort": [_item(held, item) for item in found.to_sort],
+        # How many recurring items count as spending (requirement 11.32).
+        "bills": 0,
+        # The bills due on the 30 days after today: their sum, count and last day.
+        "due_soon": {
+            "amount": _money(0),
+            "count": 0,
+            "through": (today + timedelta(days=30)).isoformat(),
+        },
+        # The 12 calendar months from this one, each with the bills due after today
+        # (requirement 11.34).
+        "months_ahead": [],
     }
 
 
