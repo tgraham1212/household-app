@@ -546,6 +546,14 @@ at 400.00 on 1 June is marked at 100.00. A price that does not divide to six dec
 places is rounded half to even at the sixth. Values, gains, lots and Performance use the
 raw prices and quantities; only the chart's prices and buy marks change.
 
+Each row of the Holdings view carries a small line of its closes: the same prices in
+today's shares, over the last 730 days, cut to one point a week. The point of a week is the
+last day with a close in that week (weeks run Monday to Sunday), so a week that ends on a
+holiday takes Thursday's close. The points run oldest first, about 105 of them, and the last
+is the latest close. A security with no closes has no line. A close is kept as exact text, as
+in the price chart. For example, a security closing at 100.00 on Thursday 24 September 2026
+and 101.00 on Friday 25 September gives 101.00 for that week.
+
 **Assumptions:**
 
 - One record is kept per symbol per trading day. Reading a day again replaces its figures
@@ -699,6 +707,16 @@ shares "before 16 Dec 2024" costing 19,992.00.
 Every split cost adds up exactly to the lot's cost, and every split of a sale's proceeds
 adds up exactly to the proceeds: a third of 1,000.00 sold leaves 333.33 on the trade and
 666.67 in the lot.
+
+What the money is in (Investments › Holdings, requirement 12.49) sorts each holding by
+the kind the bank connection gives its security: a mutual fund or an ETF is Funds, an
+equity is Single stocks, a fixed income security is Bonds, cash or a cash-like security is
+Cash, and anything else is Other. The cash held in the accounts is counted under Cash once:
+a cash-like fund is already cash, never a holding as well. Each kind's value is the sum of
+its holdings' values, and its share is the value over the total value shown, to 0.1 percent.
+Kinds with nothing in them are left out, and the rest come in the order Cash, Funds, Single
+stocks, Bonds, Other. For example, a fund worth 31,229.00, an ETF worth 4,185.00 and
+54,961.00 of cash make Funds 35,414.00 (39.2%) and Cash 54,961.00 (60.8%).
 
 **Assumptions:**
 

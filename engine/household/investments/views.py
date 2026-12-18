@@ -107,8 +107,11 @@ def _read(profile: OpenProfile, today: date) -> _Held:
                 "symbol": row["ticker"],
                 "name": row["name"],
                 "cash_like": bool(row["cash_like"]),
+                "kind": row["kind"],
             }
-            for row in connection.execute("SELECT id, ticker, name, cash_like FROM securities")
+            for row in connection.execute(
+                "SELECT id, ticker, name, kind, cash_like FROM securities"
+            )
         }
         rates = _rates(connection)
     accounts = {}
@@ -197,6 +200,55 @@ def _lot(held: _Held, lot: lots_calc.Lot, price: Decimal | None) -> dict:
     }
 
 
+def _closes(held: _Held, security_id: int):
+    """The series of closes a security is charted from, and its splits."""
+    symbol = held.symbol(security_id)
+    series = held.book.closes.get(symbol) if symbol else None
+    if series is not None:
+        return series, held.book.splits.get(symbol, {})
+    series = held.book.broker.get(security_id, prices_calc.Series())
+    # No market price: the ratio of each split comes from Plaid's split entries, and
+    # when one cannot be worked out the prices stay as they are.
+    splits = (
+        hh.reported_splits([(held.rows[a], held.histories[a]) for a in held.accounts], security_id)
+        or {}
+    )
+    return series, splits
+
+
+def _chart_closes(held: _Held, security_id: int) -> list[tuple[str, Decimal]]:
+    """Every close of the last 2 years in today's shares, oldest first (Calc 10)."""
+    series, splits = _closes(held, security_id)
+    first = (held.today - timedelta(days=CHART_DAYS)).isoformat()
+    return prices_calc.split_adjusted(series.between(first, held.today.isoformat()), splits)
+
+
+def _weekly(closes: list[tuple[str, Decimal]]) -> list[dict]:
+    """The last close of each week, oldest first, as exact text (requirement 12.47)."""
+    last: dict[tuple[int, int], tuple[str, Decimal]] = {}
+    for on, close in closes:
+        week = date.fromisoformat(on).isocalendar()
+        last[(week.year, week.week)] = (on, close)
+    return [{"on": on, "close": format(close, "f")} for on, close in last.values()]
+
+
+# What the bank connection's kind of a security is shown as (requirement 12.49).
+KINDS = ("cash", "funds", "single_stocks", "bonds", "other")
+_KIND_OF = {
+    "mutual fund": "funds",
+    "etf": "funds",
+    "equity": "single_stocks",
+    "fixed income": "bonds",
+    "cash": "cash",
+}
+
+
+def _kind_of(security: dict) -> str:
+    if security["cash_like"]:
+        return "cash"
+    return _KIND_OF.get((security["kind"] or "").strip().lower(), "other")
+
+
 def _holding_row(held: _Held, security_id: int, account_ids: list[int]) -> dict | None:
     """One security across the accounts given: shares, value, paid, gain and today's change."""
     day = held.today.isoformat()
@@ -246,9 +298,9 @@ def _holding_row(held: _Held, security_id: int, account_ids: list[int]) -> dict 
         "change": _money(change),
         "accounts": [_account(held, a) for a in holders],
         # Weekly closes over the last 2 years, oldest first (requirement 12.47).
-        "line": [],
+        "line": _weekly(_chart_closes(held, security_id)),
         # cash, funds, single_stocks, bonds or other, from the bank's kind (12.49).
-        "kind": "other",
+        "kind": _kind_of(held.securities[security_id]),
     }
 
 
@@ -298,8 +350,23 @@ def _figures(rows: list[dict], cash: int) -> dict:
         else None,
         "cash": _money(cash),
         # Each kind's value and share, cash included (requirement 12.49).
-        "kinds": [],
+        "kinds": _kinds(rows, cash, value),
     }
+
+
+def _kinds(rows: list[dict], cash: int, whole: int) -> list[dict]:
+    """The value shown split by kind, cash held in the accounts counted under cash; a kind
+    with nothing in it is left out."""
+    totals = dict.fromkeys(KINDS, 0)
+    totals["cash"] += cash
+    for row in rows:
+        if row["value"]:
+            totals[row["kind"]] += row["value"]["minor"]
+    return [
+        {"kind": kind, "value": _money(minor), "share": _share(minor, whole)}
+        for kind, minor in totals.items()
+        if minor
+    ]
 
 
 def holdings(profile: OpenProfile, today: date, accounts: str = "all", by: str = "holding"):
@@ -361,19 +428,7 @@ def holding(profile: OpenProfile, today: date, security_id: int, accounts: str =
                 shares += lot.shares
         groups.append({"account": _account(held, account_id), "lots": shown})
     first = (today - timedelta(days=CHART_DAYS)).isoformat()
-    series = held.book.closes.get(symbol) if symbol else None
-    if series is not None:
-        splits = held.book.splits.get(symbol, {})
-    else:
-        series = held.book.broker.get(security_id, prices_calc.Series())
-        # No market price: the ratio of each split comes from Plaid's split entries, and
-        # when one cannot be worked out the prices stay as they are.
-        splits = (
-            hh.reported_splits(
-                [(held.rows[a], held.histories[a]) for a in held.accounts], security_id
-            )
-            or {}
-        )
+    _, splits = _closes(held, security_id)
     buys = [
         {
             "on": item.on,
@@ -397,7 +452,7 @@ def holding(profile: OpenProfile, today: date, security_id: int, accounts: str =
         "gain_by_term": {term: _money(amount) for term, amount in gains.items()},
         "prices": [
             {"on": on, "close": format(close, "f")}
-            for on, close in prices_calc.split_adjusted(series.between(first, day), splits)
+            for on, close in _chart_closes(held, security_id)
         ],
         "buys": sorted(buys, key=lambda buy: buy["on"]),
         "groups": groups,
