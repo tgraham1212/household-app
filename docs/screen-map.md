@@ -12,7 +12,7 @@ record the outcome here in the same change.
   - The look: https://claude.ai/artifact/4hkoZLdpqVqXhhtSMyruZh (rounds 1 to 5)
   - Sign-in: https://claude.ai/artifact/V7BW5xCvv1WD1mWaRYfx3K (rounds 1 and 2)
   - Accounts: https://claude.ai/artifact/G9nCKfhAgwM9SnkkQXRUso (rounds 1 to 3)
-  - The frame: https://claude.ai/artifact/VFXvoACL9rKNpVuYQ1u4pa (rounds 1 to 7)
+  - The frame: https://claude.ai/artifact/VFXvoACL9rKNpVuYQ1u4pa (rounds 1 to 9)
 
 ## Placing a new screen
 
@@ -49,10 +49,9 @@ register. The list is kept in memory only, and it is gone when the profile is lo
 | Tab | View | What it shows | Decided in | State |
 |---|---|---|---|---|
 | Overview | (one view) | The chosen period at a glance: net worth, spent, income and saved against a usual month; spending by group; for the month to date, what is still to come and what is left at month end | Frame, rounds 2 and 3, 2026-12-13 | Built by frame-cash-flow |
-| Cash flow | Year grid | Spending by group and month, each group opening to its categories | Look, round 3; frame, round 2 | Built by frame-cash-flow |
-| Cash flow | Calendar | Spending by day | Look, round 3; frame, round 2 | Built by frame-cash-flow |
-| Cash flow | By category | A group or one category by month, as a table or charts, with its transactions | Look, round 3; frame, round 2 | Built by frame-cash-flow |
-| Cash flow | Income | Each source of income by month, as a table or charts | Frame, round 2 | Built by frame-cash-flow |
+| Cash flow | Year grid | Spending by group and month, each group opening to its categories, on top; below it, spending by group as stacked columns beside income by source, with each source's share and this month's deposits | Frame, round 9, option B, 2026-12-17 | Built by frame-cash-flow; laid out again by cash-flow-views |
+| Cash flow | Calendar | Spent so far against a usual month, the biggest day and what is still to come across the top; the month, each day with its spending split by group, money in and the bills due, beside the chosen day's transactions by group with subtotals and transfers last; the spending added up by day against a usual month under the month; no legend | Frame, round 9, option B revised as "Busy 1", 2026-12-17 | Built by frame-cash-flow; laid out again by cash-flow-views |
+| Cash flow | By category | A group, one category or Income: the figures, the 12 months as a chart beside the shares (a group or Income) and each month against the usual, then the transactions or deposits | Frame, round 9, option C, 2026-12-17 | Built by frame-cash-flow; laid out again by cash-flow-views |
 | Cash flow | Recurring | Recurring items grouped by how often they come; a To sort list while vendors wait | Frame, round 3, 2026-12-13 | Built by frame-cash-flow |
 | Cash flow | Register | Every transaction, newest first, for all accounts or one; filters for To sort, recurring and one-time; a detail panel beside the list to change a category | Look, round 3; accounts, round 2; frame, round 3 (option B), 2026-12-13 | Built by connected-accounts; extended by frame-cash-flow |
 | Investments | Holdings | Every holding rolled up across accounts, with value, gain, today's change and the largest holding across the top; filters All, Retirement and Brokerage and a By holding or By account switch; a row opens in place to show the average paid, the gain by term, a 24-month price chart with the buys and the average paid, and the lots by account | Frame, round 6, option A, 2026-12-14 (round 5's option A, with the chart and lots side by side) | Built by frame-investments |
@@ -94,9 +93,12 @@ with the app icon and name above their fields (requirement 7.17).
 |---|---|---|
 | Accounts, round 1: Accounts, Connections and Status as tabs of their own | It added three tabs beside the five already chosen, and put setup in the tabs | 2026-12-13 |
 | Menu B's boxed tabs, and the Overview's Dashboard and Statement views | The frame, round 3, chose plain words with an underline, and one Overview with periods in place of views | 2026-12-13 |
-| Category charts as a view of its own | By category shows charts through its Table and Charts switch | 2026-12-13 |
+| Category charts as a view of its own | By category shows a group's or category's months as a chart beside its table | 2026-12-13 |
 | Investments › Activity (frame, round 4) | Money put in and dividends show in Performance; buys and sales in Holdings and Trades | 2026-12-14 |
 | Holdings round 5 B and round 6 B, Performance round 5 and round 6 B, Trades round 5 and round 6 B | The owner chose the options recorded in the table above | 2026-12-14 |
+| Cash flow › Income as a view of its own | Income became a choice in By category (round 9, option C), and the Year grid shows income by source too | 2026-12-17 |
+| The Table and Charts switch on Year grid and By category | The table and the charts show together | 2026-12-17 |
+| Round 9: the Year grid as a statement of money in, spending and what was left (A); the Calendar with each day listing its spending (A), with a colour legend (B as first drawn), and with the 8 largest of a busy day and the rest behind a link ("Busy 2") | The owner chose the options recorded in the table above | 2026-12-17 |
 
 ## Keeping This Document Current
 

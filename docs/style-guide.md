@@ -362,7 +362,7 @@ The code is in `ui/e2e/`:
 **Known gaps** (`ui/e2e/known-gaps.json`) are the pages allowed, for now, to break rule 7.22 or 7.23. Each entry gives:
 - the rule: `"empty"` (7.22) or `"overlap"` (7.23);
 - the view;
-- its choice: `""` for the view as it opens, or for example `"Show as Table"`;
+- its choice: `""` for the view as it opens, or for example `"Period 3M"` or `"Group or category Income"`;
 - the window size, as `1280x800` or `2560x1440`;
 - the issue that will fix it;
 - what was measured when it was added.

@@ -100,7 +100,7 @@ The chart is a `ChartBox` with `grow="row"`, so it grows to the side column's he
 
 - Figures across the top.
 - A row with the month at about three fifths and the chosen day's list beside it. Under the month is the "Added up by day" chart.
-- Day cells grow taller, to fill the window down to the chart, and are never shorter than 72 px.
+- Day cells are a fixed height, about 88 px: enough for the day, its spending, its group bar and one more line. The "Added up by day" chart is a `ChartBox` with `grow="window"`, from about 190 px, so it takes the height left (requirement 7.21). Growing the cells instead would leave the view with no growing chart.
 - Each day's thin bar is split by group, in the colours of requirement 11.18. To sort uses the To sort colour that the Year grid chart already uses.
 - Choosing a day is a button in the cell. The chosen day is marked with an outline, not a fill, so its bar stays readable.
 - No legend: each group heading in the day list carries its swatch.

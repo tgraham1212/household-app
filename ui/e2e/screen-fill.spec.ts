@@ -20,15 +20,13 @@ interface Gap {
 }
 
 /** Views with charts but, for now, no growing chart, and why. */
-const NO_GROWING_CHART: Record<string, string> = {
-  "cash-flow/calendar": "the calendar is redrawn from the mock-ups (#23)",
-};
+const NO_GROWING_CHART: Record<string, string> = {};
 
 const GAPS: Gap[] = JSON.parse(readFileSync(new URL("./known-gaps.json", import.meta.url), "utf8")).gaps;
 
 interface Page {
   view: string;
-  /** "" for the view as it opens, or "Period 3M", "Show as Charts" and so on. */
+  /** "" for the view as it opens, or "Period 3M", "Group or category Income" and so on. */
   choice: string;
   measure: Measure;
 }
@@ -70,7 +68,7 @@ test.beforeAll(async ({ browser }, info) => {
   for (const view of CHECKED_VIEWS) {
     await open(page, view);
     pages.push({ view, choice: "", measure: await measure(page) });
-    for (const { group, option } of await choices(page)) {
+    for (const { group, option } of await choices(page, view)) {
       await choose(page, group, option);
       pages.push({ view, choice: `${group} ${option}`, measure: await measure(page) });
     }
