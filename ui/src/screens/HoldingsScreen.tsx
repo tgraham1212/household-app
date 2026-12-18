@@ -535,7 +535,7 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
                     key={header}
                     scope="col"
                     className={tableStyles.heading}
-                    data-align={index < leftColumns ? "left" : "right"}
+                    data-align={index < leftColumns || index >= span - 2 ? "left" : "right"}
                   >
                     {header}
                   </th>
