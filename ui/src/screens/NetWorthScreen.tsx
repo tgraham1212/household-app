@@ -8,7 +8,7 @@ import type { HeldPart, NetWorth, NetWorthPeriod } from "../api/client";
 import { MonthParts } from "../charts/MonthParts";
 import { endLabelRoom, NetWorthLine } from "../charts/NetWorthLine";
 import { shortMonth } from "../charts/theme";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import tableStyles from "../components/DataTable.module.css";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
@@ -67,20 +67,21 @@ function Figures({ netWorth }: { netWorth: NetWorth }) {
 }
 
 function Line({ netWorth }: { netWorth: NetWorth }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 1180, height: 260 });
   return (
     <Panel title="Net worth" note="month ends">
       <div className={styles.stack}>
-        <div ref={box}>
-          <NetWorthLine
-            title="Net worth at each month end"
-            days={netWorth.month_ends.map(({ on }) => on)}
-            values={netWorth.month_ends.map(({ net_worth }) => net_worth.minor)}
-            formatTick={thousands}
-            formatValue={thousands}
-            width={size.width}
-          />
-        </div>
+        <ChartBox height={260} fallbackWidth={1180} grow>
+          {(size) => (
+            <NetWorthLine
+              title="Net worth at each month end"
+              days={netWorth.month_ends.map(({ on }) => on)}
+              values={netWorth.month_ends.map(({ net_worth }) => net_worth.minor)}
+              formatTick={thousands}
+              formatValue={thousands}
+              {...size}
+            />
+          )}
+        </ChartBox>
         {(netWorth.held.length > 0 || netWorth.zillow) && (
           <div>
             {netWorth.held.length > 0 && (
@@ -99,7 +100,6 @@ function Line({ netWorth }: { netWorth: NetWorth }) {
 }
 
 function Moved({ netWorth }: { netWorth: NetWorth }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 1180, height: 200 });
   const { months } = netWorth;
   const homes = netWorth.table.rows.some((row) => row.kind === "property");
   const parts = [
@@ -117,18 +117,20 @@ function Moved({ netWorth }: { netWorth: NetWorth }) {
   ];
   return (
     <Panel title="What moved it" note="each month">
-      <div ref={box}>
-        <MonthParts
-          title="What moved net worth each month"
-          days={months.map(({ on }) => on)}
-          parts={parts}
-          change={months.map(({ change }) => change.minor)}
-          formatTick={thousands}
-          formatValue={(minor) => dollars(minor, true)}
-          width={size.width}
-          right={endLabelRoom(thousands(netWorth.net_worth.minor))}
-        />
-      </div>
+      <ChartBox height={200} fallbackWidth={1180}>
+        {(size) => (
+          <MonthParts
+            title="What moved net worth each month"
+            days={months.map(({ on }) => on)}
+            parts={parts}
+            change={months.map(({ change }) => change.minor)}
+            formatTick={thousands}
+            formatValue={(minor) => dollars(minor, true)}
+            {...size}
+            right={endLabelRoom(thousands(netWorth.net_worth.minor))}
+          />
+        )}
+      </ChartBox>
     </Panel>
   );
 }

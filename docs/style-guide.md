@@ -217,8 +217,8 @@ against a usual month) and `ui/src/screens/cashFlowColours.ts` (the first 7 grou
 categories in colour, the rest as Other); the investment views share
 `ui/src/screens/investmentParts.tsx` (signed amounts and percentages, whole dollars and
 thousands, time held, account names and the account filter) and
-`ui/src/screens/investments.module.css`, and their charts take the width of their box
-through `ui/src/charts/useSize.ts`. They are shown inside the header by
+`ui/src/screens/investments.module.css`. Every chart on a screen takes its size from
+`ui/src/charts/ChartBox.tsx` ("Filling the window", below). They are shown inside the header by
 `ui/src/SignedIn.tsx`, which asks the engine for their data. Where each sits is in
 `docs/screen-map.md`.
 
@@ -280,13 +280,89 @@ Rules every chart follows:
 - **One value axis.** Two measures on different scales get two charts, not two axes.
 - **Text is never in a series colour.** Labels and figures use the text colours; the mark
   beside them carries the colour.
-- **Fixed size.** Each chart is given a width and a height, so it draws the same in the
-  tests as on the screen. A screen that wants a chart to fill its column measures the
-  column and passes the size in.
+- **Sized by its chart box.** Each chart is given a width and a height, so it draws the same
+  in the tests as on the screen. A screen puts every chart in a `ChartBox`
+  (`ui/src/charts/ChartBox.tsx`), which measures the space and hands the chart its size.
+  The chart takes the box's full width (requirement 7.20). Its height is its smallest
+  height, below. A screen's main chart is marked `grow`: it takes the height left in the
+  window once the screen's other content is drawn, and is never shorter than its smallest
+  height (requirement 7.21). Where nothing can be measured, as in the screen tests, the
+  box hands over its fallback size.
 
 Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
 screen passes each chart two small functions that turn a value into text: a short one for
 the axis and a full one for the box that follows the pointer.
+
+### Filling the window
+
+The screens of the five tabs use the window they are given: charts reach across their
+space, the main chart grows with the window's height, and no large area is left empty
+(requirements 7.20 to 7.22). Settings and the screens before sign-in are forms and lists,
+and are not held to this.
+
+**The limits:**
+
+- A chart is at least **90%** as wide as its chart box.
+- No empty rectangle under the header is larger than **20%** of the area judged. The area
+  runs from the header's foot to the foot of the window, or of the page when it is longer.
+- Content is any line of text, chart, image, field, button or rule. Panel borders and
+  backgrounds don't count.
+- A growing chart is never shorter than its smallest height. When the page is already
+  taller than the window, it stays at that height, or grows only to be as tall as the
+  panel beside it in its row (as Trades' chart does beside its stack of panels).
+  Otherwise, the screen's content reaches to within 20% of the window's foot.
+
+**The smallest heights** (each screen's main chart, which grows, in bold):
+
+| Screen | Charts and their smallest height (pixels) |
+|---|---|
+| Overview | **Net worth 260**, **Spending by month 230** (the two rows share the extra height) |
+| Cash flow › Year grid, Charts | **Spending by group 340** |
+| Cash flow › By category, Charts | **a group's chart 320**, or **a category's chart 300** |
+| Cash flow › Income, Charts | **Income by source and month 260** |
+| Cash flow › Calendar | Added up by day 240 (none grows until the calendar is redrawn, #23) |
+| Investments › Holdings | the opened holding's chart 230 (inside the table, so it doesn't grow) |
+| Investments › Performance | **Return 300** |
+| Investments › Trades | **Each trade 451** |
+| Assets › Net worth | **Net worth 260**, What moved it 200 |
+| Assets › Debts | **the loan's chart 220** |
+| Projections › Monthly | **Each month 280**, A usual month (as tall as its steps), Cash, the next 12 months 230 |
+| Projections › Long term | **Net worth 300**, each part's chart 150 |
+
+**The check.** `npm --prefix ui run test:fill` builds the screen. It starts the engine on
+a fresh demo profile in a new folder under the system's temporary folder, never the owner's
+data folder. It opens every view of the five tabs in Edge at 1280 × 800 (the window's
+first size) and at 2560 × 1440 (the owner's screen, close to maximized), in each period
+and each Table or Charts choice. It runs on every push, in the Checks job. The code is in
+`ui/e2e/`: `screen-fill.spec.ts` holds the rules, `measure.ts` reads the page and
+`fill-math.ts` does the arithmetic, which Vitest tests.
+
+**Reading a failure.** Each line names the view, its choice, what is wrong and the figure.
+For example:
+
+- `overview/overview (Period 1Y): "Spending by month" is 560 pixels wide, 56% of its
+  space's 1006`. The chart isn't taking its box's width: draw it at the width its
+  `ChartBox` hands over.
+- `"Net worth" is not drawn in a chart box`. Put the chart in a `ChartBox`.
+- `no chart grows with the window`. Mark the screen's main chart's `ChartBox` `grow`.
+  The page passes the window's height down to it by itself (`ui/src/App.module.css`):
+  every box holding a growing chart grows in a column and stretches in a row or grid,
+  and a `Panel` holding one becomes a column. A wrapper between them must be a flex
+  column or a grid for the height to reach the chart.
+- `an area of 38% of the screen is empty`. The screen has too little on it for the
+  window. Draw more, or redraw it. Only while an issue for it is open, add it to the
+  known gaps.
+
+**Known gaps** (`ui/e2e/known-gaps.json`) are the views allowed, for now, to leave more
+than 20% empty. Each entry gives:
+- the view;
+- its choice: `""` for the view as it opens, or for example `"Show as Table"`;
+- the window size, as `1280x800` or `2560x1440`;
+- the issue that will fix it;
+- the share measured when it was added.
+
+The check lists them in its report. It fails on an entry without an issue, and on an
+entry that now passes: take that one off. The list only shrinks.
 
 ### Price charts (candlesticks)
 

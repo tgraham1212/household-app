@@ -9,8 +9,8 @@ import { CashAhead } from "../charts/CashAhead";
 import { CushionBar } from "../charts/CushionBar";
 import { StackedColumns } from "../charts/StackedColumns";
 import { shortMonth } from "../charts/theme";
-import { useSize } from "../charts/useSize";
-import { UsualSteps, type UsualStep } from "../charts/UsualSteps";
+import { ChartBox } from "../charts/ChartBox";
+import { stepsHeight, UsualSteps, type UsualStep } from "../charts/UsualSteps";
 import { DataTable } from "../components/DataTable";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
@@ -100,46 +100,47 @@ function Figures({ monthly, usual }: { monthly: Monthly; usual: Usual }) {
 }
 
 function EachMonth({ monthly }: { monthly: Monthly }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 1180, height: 280 });
   const rows = monthly.months;
   const ahead = rows.filter((row) => row.ahead).length;
   const past = rows.length - ahead;
   const series = (kind: (typeof KINDS)[number]) => rows.map((row) => row[kind].minor);
   return (
     <Panel title="Each month" note={`${months(past)} and ${ahead} ahead`}>
-      <div ref={box}>
-        <StackedColumns
-          title="Spending by kind in each month, against income"
-          labels={rows.map((row) => shortMonth(`${row.month}-01`))}
-          series={KINDS.map((kind) => ({
-            name: KIND_NAMES[kind],
-            color: kindColors[kind].essential,
-            values: series(kind),
-          }))}
-          line={{ name: "Income", color: "text", values: rows.map((row) => row.income.minor) }}
-          ahead={ahead}
-          formatTick={tick}
-          formatValue={(minor) => formatMoney(minor, "USD")}
-          width={size.width}
-          height={280}
-        />
-      </div>
+      <ChartBox height={280} fallbackWidth={1180} grow>
+        {(size) => (
+          <StackedColumns
+            title="Spending by kind in each month, against income"
+            labels={rows.map((row) => shortMonth(`${row.month}-01`))}
+            series={KINDS.map((kind) => ({
+              name: KIND_NAMES[kind],
+              color: kindColors[kind].essential,
+              values: series(kind),
+            }))}
+            line={{ name: "Income", color: "text", values: rows.map((row) => row.income.minor) }}
+            ahead={ahead}
+            formatTick={tick}
+            formatValue={(minor) => formatMoney(minor, "USD")}
+            {...size}
+          />
+        )}
+      </ChartBox>
     </Panel>
   );
 }
 
 function UsualMonth({ monthly, usual }: { monthly: Monthly; usual: Usual }) {
   const [show, setShow] = useState<"steps" | "table">("steps");
-  const [box, size] = useSize<HTMLDivElement>({ width: 700, height: 330 });
   const steps = usualSteps(usual);
   return (
     <Panel title="A usual month" note={`last ${months(monthly.months_used)}`}>
       <div className={styles.switch}>
         <WordChoice label="Show as" options={SHOW_OPTIONS} value={show} onChange={setShow} />
       </div>
-      <div ref={box}>
+      <div>
         {show === "steps" ? (
-          <UsualSteps title={STEPS_TITLE} steps={steps} width={size.width} />
+          <ChartBox height={stepsHeight(steps.length)} fallbackWidth={700}>
+            {(size) => <UsualSteps title={STEPS_TITLE} steps={steps} width={size.width} />}
+          </ChartBox>
         ) : (
           <DataTable
             caption={STEPS_TITLE}
@@ -164,35 +165,35 @@ function UsualMonth({ monthly, usual }: { monthly: Monthly; usual: Usual }) {
 }
 
 function Cash({ monthly }: { monthly: Monthly }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 500, height: 230 });
   const { cash_ahead: ahead, cushion } = monthly;
   return (
     <Panel title="Cash, the next 12 months" note={`from ${dollars(cushion.cash.minor)} today`}>
-      <div ref={box}>
-        <CashAhead
-          title="Cash over the next 12 months"
-          points={ahead.map((point, index) => ({
-            label: index === 0 ? formatShortDay(point.on) : shortMonth(point.on),
-            value: point.cash.minor,
-            bills: point.bills.map((bill) => ({ name: bill.name, amount: bill.amount.minor })),
-          }))}
-          level={cushion.line ? { name: "3 months of essentials", value: cushion.line.minor } : undefined}
-          formatTick={tick}
-          formatValue={dollars}
-          width={size.width}
-        />
-      </div>
+      <ChartBox height={230} fallbackWidth={500}>
+        {(size) => (
+          <CashAhead
+            title="Cash over the next 12 months"
+            points={ahead.map((point, index) => ({
+              label: index === 0 ? formatShortDay(point.on) : shortMonth(point.on),
+              value: point.cash.minor,
+              bills: point.bills.map((bill) => ({ name: bill.name, amount: bill.amount.minor })),
+            }))}
+            level={cushion.line ? { name: "3 months of essentials", value: cushion.line.minor } : undefined}
+            formatTick={tick}
+            formatValue={dollars}
+            {...size}
+          />
+        )}
+      </ChartBox>
     </Panel>
   );
 }
 
 function Cushion({ months: cushion }: { months: number }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 500, height: 58 });
   return (
     <Panel title="Cushion" note={`${cushion} months`}>
-      <div ref={box}>
-        <CushionBar months={cushion} formatMonths={(count) => `${count} months`} width={size.width} />
-      </div>
+      <ChartBox height={58} fallbackWidth={500}>
+        {(size) => <CushionBar months={cushion} formatMonths={(count) => `${count} months`} width={size.width} />}
+      </ChartBox>
     </Panel>
   );
 }

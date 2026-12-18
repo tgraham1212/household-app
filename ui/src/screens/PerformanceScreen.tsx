@@ -15,7 +15,7 @@ import { PeriodChoice } from "../components/PeriodChoice";
 import { Switch } from "../components/Switch";
 import { ReturnChart } from "../charts/ReturnChart";
 import { shortMonth } from "../charts/theme";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import { ValueBreakdown } from "../charts/ValueBreakdown";
 import { formatDay } from "../format/dates";
 import { categoryColor } from "../tokens/tokens";
@@ -135,7 +135,6 @@ function Figures({ performance }: { performance: Performance }) {
 
 function Chart({ performance }: { performance: Performance }) {
   const [show, setShow] = useState<Show>("return");
-  const [box, size] = useSize<HTMLDivElement>({ width: 1180, height: 300 });
   const { chart } = performance;
   // Each account keeps its place in the by-account table, and so its colour, whatever is chosen.
   const everyAccount = performance.by_account.groups.flatMap((group) => group.accounts.map((row) => row.account.id));
@@ -154,22 +153,24 @@ function Chart({ performance }: { performance: Performance }) {
         <div>
           <Switch label="Chart" options={SHOW_OPTIONS} value={show} onChange={setShow} />
         </div>
-        <div ref={box}>
-          {chart.days.length > 1 ? (
-            <ReturnChart
-              title={show === "return" ? "Return since the start" : "Value"}
-              days={chart.days}
-              lines={lines}
-              reference={show === "return" ? { name: "S&P 500", values: chart.market } : undefined}
-              zeroLine={show === "return"}
-              formatTick={show === "return" ? asPercent : thousands}
-              formatValue={show === "return" ? asPercent : thousands}
-              width={size.width}
-            />
-          ) : (
-            <p className={styles.quiet}>Not enough days held to draw.</p>
-          )}
-        </div>
+        {chart.days.length > 1 ? (
+          <ChartBox height={300} fallbackWidth={1180} grow>
+            {(size) => (
+              <ReturnChart
+                title={show === "return" ? "Return since the start" : "Value"}
+                days={chart.days}
+                lines={lines}
+                reference={show === "return" ? { name: "S&P 500", values: chart.market } : undefined}
+                zeroLine={show === "return"}
+                formatTick={show === "return" ? asPercent : thousands}
+                formatValue={show === "return" ? asPercent : thousands}
+                {...size}
+              />
+            )}
+          </ChartBox>
+        ) : (
+          <p className={styles.quiet}>Not enough days held to draw.</p>
+        )}
         {performance.breakdown && (
           <ValueBreakdown
             title="Change in value"

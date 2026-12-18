@@ -1,0 +1,103 @@
+{
+  "about": "Views allowed, for now, to leave more than 20% of the screen empty (requirement 7.22). Each names the issue that will fix it. The check fails when a listed view passes: then take it off. See docs/style-guide.md, Filling the window.",
+  "gaps": [
+    {
+      "view": "cash-flow/year-grid",
+      "choice": "",
+      "size": "1280x800",
+      "issue": 22,
+      "measured": "22%"
+    },
+    {
+      "view": "cash-flow/year-grid",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 22,
+      "measured": "59%"
+    },
+    {
+      "view": "cash-flow/by-category",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 22,
+      "measured": "20%"
+    },
+    {
+      "view": "cash-flow/by-category",
+      "choice": "Show as Table",
+      "size": "2560x1440",
+      "issue": 22,
+      "measured": "32%"
+    },
+    {
+      "view": "cash-flow/calendar",
+      "choice": "",
+      "size": "1280x800",
+      "issue": 23,
+      "measured": "43%"
+    },
+    {
+      "view": "cash-flow/calendar",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 23,
+      "measured": "70%"
+    },
+    {
+      "view": "cash-flow/income",
+      "choice": "",
+      "size": "1280x800",
+      "issue": 24,
+      "measured": "38%"
+    },
+    {
+      "view": "cash-flow/income",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 24,
+      "measured": "67%"
+    },
+    {
+      "view": "cash-flow/recurring",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 65,
+      "measured": "38%"
+    },
+    {
+      "view": "cash-flow/register",
+      "choice": "",
+      "size": "1280x800",
+      "issue": 65,
+      "measured": "30%"
+    },
+    {
+      "view": "cash-flow/register",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 65,
+      "measured": "29%"
+    },
+    {
+      "view": "investments/holdings",
+      "choice": "",
+      "size": "1280x800",
+      "issue": 65,
+      "measured": "28%"
+    },
+    {
+      "view": "investments/holdings",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 65,
+      "measured": "63%"
+    },
+    {
+      "view": "assets/accounts",
+      "choice": "",
+      "size": "2560x1440",
+      "issue": 65,
+      "measured": "56%"
+    }
+  ]
+}

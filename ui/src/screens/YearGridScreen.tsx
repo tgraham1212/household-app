@@ -7,6 +7,7 @@
 import { useState } from "react";
 
 import type { Amount, YearGrid } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
 import { StackedColumns } from "../charts/StackedColumns";
 import { DataTable, type Column } from "../components/DataTable";
 import { Panel } from "../components/Panel";
@@ -61,14 +62,17 @@ export function YearGridScreen({ grid, show, initiallyOpen = [] }: YearGridScree
     const folded = grid.groups.slice(series.length - (series.some((entry) => entry.name === OTHER) ? 1 : 0));
     return (
       <Panel title="Spending by group" note={span}>
-        <StackedColumns
-          title="Spending by group"
-          labels={grid.months.map(monthShort)}
-          series={series}
-          width={1040}
-          height={340}
-          {...moneyFormats(currency)}
-        />
+        <ChartBox height={340} fallbackWidth={1040} grow>
+          {(size) => (
+            <StackedColumns
+              title="Spending by group"
+              labels={grid.months.map(monthShort)}
+              series={series}
+              {...size}
+              {...moneyFormats(currency)}
+            />
+          )}
+        </ChartBox>
         {series.some((entry) => entry.name === OTHER) && (
           <p className={styles.other}>
             {OTHER}: {folded.map((group) => group.name).join(", ")}

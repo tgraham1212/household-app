@@ -6,7 +6,7 @@
 
 import type { Debts, Loan } from "../api/client";
 import { LoanYears } from "../charts/LoanYears";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import tableStyles from "../components/DataTable.module.css";
 import { Panel } from "../components/Panel";
 import { formatShortDay } from "../format/dates";
@@ -35,7 +35,6 @@ function paymentText(loan: Loan): string {
 }
 
 function LoanSection({ loan }: { loan: Loan }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 1180, height: 220 });
   return (
     <Panel title={loan.name} note={loan.property ? `linked to ${loan.property}` : undefined}>
       <dl className={styles.estimate}>
@@ -60,23 +59,25 @@ function LoanSection({ loan }: { loan: Loan }) {
           <dd>{monthText(loan.paid_off)}</dd>
         </div>
       </dl>
-      <div ref={box}>
-        {loan.years.length > 0 ? (
-          <LoanYears
-            title={`${loan.name}, each year`}
-            years={loan.years.map(({ year, principal, interest }) => ({
-              year,
-              principal: principal.minor,
-              interest: interest.minor,
-            }))}
-            formatTick={thousands}
-            formatValue={(minor) => dollars(minor)}
-            width={size.width}
-          />
-        ) : (
-          <p className={styles.notes}>Principal and interest by year: {NONE}</p>
-        )}
-      </div>
+      {loan.years.length > 0 ? (
+        <ChartBox height={220} fallbackWidth={1180} grow>
+          {(size) => (
+            <LoanYears
+              title={`${loan.name}, each year`}
+              years={loan.years.map(({ year, principal, interest }) => ({
+                year,
+                principal: principal.minor,
+                interest: interest.minor,
+              }))}
+              formatTick={thousands}
+              formatValue={(minor) => dollars(minor)}
+              {...size}
+            />
+          )}
+        </ChartBox>
+      ) : (
+        <p className={styles.notes}>Principal and interest by year: {NONE}</p>
+      )}
     </Panel>
   );
 }

@@ -3,6 +3,7 @@
 // the latest month, as a table or as charts.
 
 import type { Amount, Income, Transaction } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
 import { StackedColumns } from "../charts/StackedColumns";
 import { DataTable } from "../components/DataTable";
 import { FigureRow } from "../components/FigureRow";
@@ -88,16 +89,20 @@ export function IncomeScreen({ income, show: showAs }: IncomeScreenProps) {
           />
         </div>
       ) : (
-        <StackedColumns
-          title="Income by source and month"
-          labels={income.months.map((month) => monthName(month))}
-          series={colourSeries(
-            income.sources.map((source) => ({ name: source.source, values: source.months.map((amount) => amount.minor) })),
+        <ChartBox height={260} fallbackWidth={1100} grow>
+          {(size) => (
+            <StackedColumns
+              title="Income by source and month"
+              labels={income.months.map((month) => monthName(month))}
+              series={colourSeries(
+                income.sources.map((source) => ({ name: source.source, values: source.months.map((amount) => amount.minor) })),
+              )}
+              formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
+              formatValue={(minor) => formatMoney(Math.round(minor), currency)}
+              {...size}
+            />
           )}
-          formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
-          formatValue={(minor) => formatMoney(Math.round(minor), currency)}
-          width={1100}
-        />
+        </ChartBox>
       )}
     </Panel>
   );

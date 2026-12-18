@@ -5,6 +5,7 @@
 // against a usual month. The period itself is chosen in the header.
 
 import type { Amount, Overview, RecurringItem } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
 import { ColumnsAgainstUsual } from "../charts/ColumnsAgainstUsual";
 import { TrendChart } from "../charts/TrendChart";
 import { DataTable } from "../components/DataTable";
@@ -341,16 +342,19 @@ function ByMonthPanel({ overview }: { overview: Overview }) {
   );
   return (
     <Panel title="Spending by month" note="against a usual month">
-      <ColumnsAgainstUsual
-        title="Spending by month"
-        labels={labels}
-        values={byMonth.map((entry) => entry.spent.minor)}
-        usual={overview.usual_month?.minor ?? null}
-        formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
-        formatValue={(minor) => formatMoney(Math.round(minor), currency)}
-        width={560}
-        height={230}
-      />
+      <ChartBox height={230} fallbackWidth={560} grow>
+        {(size) => (
+          <ColumnsAgainstUsual
+            title="Spending by month"
+            labels={labels}
+            values={byMonth.map((entry) => entry.spent.minor)}
+            usual={overview.usual_month?.minor ?? null}
+            formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
+            formatValue={(minor) => formatMoney(Math.round(minor), currency)}
+            {...size}
+          />
+        )}
+      </ChartBox>
     </Panel>
   );
 }
@@ -372,18 +376,21 @@ export function OverviewScreen({ overview, onOpenGroup }: OverviewScreenProps) {
 
       <div className={styles.wideLeft}>
         <Panel title="Net worth" note="at each month's end">
-          <TrendChart
-            title="Net worth"
-            seriesName="Net worth"
-            points={overview.net_worth_by_month.map((month) => ({
-              label: monthWithYear(month.month),
-              value: month.net_worth.minor,
-            }))}
-            formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
-            formatValue={(minor) => formatMoney(Math.round(minor), currency)}
-            width={760}
-            height={260}
-          />
+          <ChartBox height={260} fallbackWidth={760} grow>
+            {(size) => (
+              <TrendChart
+                title="Net worth"
+                seriesName="Net worth"
+                points={overview.net_worth_by_month.map((month) => ({
+                  label: monthWithYear(month.month),
+                  value: month.net_worth.minor,
+                }))}
+                formatTick={(minor) => formatWholeUnits(Math.round(minor), currency)}
+                formatValue={(minor) => formatMoney(Math.round(minor), currency)}
+                {...size}
+              />
+            )}
+          </ChartBox>
         </Panel>
         <GroupsPanel overview={overview} onOpenGroup={onOpenGroup} />
       </div>

@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import type { Amount, LongTerm, LongTermPart } from "../api/client";
 import { RangeLine, rangeTicks } from "../charts/RangeLine";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import { Button } from "../components/Button";
 import tableStyles from "../components/DataTable.module.css";
 import { FigureRow, type Figure } from "../components/FigureRow";
@@ -102,27 +102,28 @@ function Figures({ longTerm }: { longTerm: LongTerm }) {
 }
 
 function NetWorthChart({ longTerm, points, horizon }: { longTerm: LongTerm; points: Point[]; horizon: Horizon }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 820, height: 300 });
   const labels = points.map(yearOf);
   const series = (which: Series) => points.map((point) => point.net_worth[which].minor);
   const paid = longTerm.mortgage_paid_off?.slice(0, 4);
   return (
     <Panel title="Net worth">
-      <div ref={box}>
-        <RangeLine
-          title={`Net worth over ${horizon} years`}
-          labels={labels}
-          expected={series("expected")}
-          low={series("low")}
-          high={series("high")}
-          todayDollars={series("today_dollars")}
-          labelsShown={labelsEvery(horizon, labels)}
-          formatTick={compact}
-          formatValue={dollars}
-          marker={paid && labels.includes(paid) ? { at: paid, text: "mortgage paid off" } : undefined}
-          width={size.width}
-        />
-      </div>
+      <ChartBox height={300} fallbackWidth={820} grow>
+        {(size) => (
+          <RangeLine
+            title={`Net worth over ${horizon} years`}
+            labels={labels}
+            expected={series("expected")}
+            low={series("low")}
+            high={series("high")}
+            todayDollars={series("today_dollars")}
+            labelsShown={labelsEvery(horizon, labels)}
+            formatTick={compact}
+            formatValue={dollars}
+            marker={paid && labels.includes(paid) ? { at: paid, text: "mortgage paid off" } : undefined}
+            {...size}
+          />
+        )}
+      </ChartBox>
     </Panel>
   );
 }
@@ -165,7 +166,6 @@ function PartChart({
   ticks: number[];
   longTerm: LongTerm;
 }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 232, height: 150 });
   const labels = points.map(yearOf);
   const owed = part === "debts";
   const sign = owed ? -1 : 1;
@@ -179,24 +179,26 @@ function PartChart({
         <span className={styles.partName}>{name}</span>
         <span className={`${styles.partToday} figures`}>{compact(today)} today</span>
       </div>
-      <div ref={box}>
-        <RangeLine
-          compact
-          title={`${name} over ${points[points.length - 1].years} years`}
-          labels={labels}
-          expected={expected}
-          low={seriesOf(points, part, "low")}
-          high={seriesOf(points, part, "high")}
-          todayDollars={seriesOf(points, part, "today_dollars")}
-          ticks={ticks}
-          color={color}
-          formatTick={(value) => compact(sign * value)}
-          formatValue={(value) => dollars(sign * value)}
-          endLabel={!owed || expected[expected.length - 1] > 0}
-          marker={owed && paid && labels.includes(paid) ? { at: paid, text: `paid off ${paid}` } : undefined}
-          width={size.width}
-        />
-      </div>
+      <ChartBox height={150} fallbackWidth={232}>
+        {(size) => (
+          <RangeLine
+            compact
+            title={`${name} over ${points[points.length - 1].years} years`}
+            labels={labels}
+            expected={expected}
+            low={seriesOf(points, part, "low")}
+            high={seriesOf(points, part, "high")}
+            todayDollars={seriesOf(points, part, "today_dollars")}
+            ticks={ticks}
+            color={color}
+            formatTick={(value) => compact(sign * value)}
+            formatValue={(value) => dollars(sign * value)}
+            endLabel={!owed || expected[expected.length - 1] > 0}
+            marker={owed && paid && labels.includes(paid) ? { at: paid, text: `paid off ${paid}` } : undefined}
+            {...size}
+          />
+        )}
+      </ChartBox>
     </div>
   );
 }

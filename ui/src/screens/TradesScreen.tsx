@@ -11,7 +11,7 @@ import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
 import { WordChoice } from "../components/WordChoice";
 import { TradeDots } from "../charts/TradeDots";
-import { useSize } from "../charts/useSize";
+import { ChartBox } from "../charts/ChartBox";
 import { formatDay } from "../format/dates";
 import type { ColorToken } from "../tokens/tokens";
 import styles from "./investments.module.css";
@@ -133,7 +133,6 @@ const DOT_COLORS: Record<keyof typeof TYPE_NAMES, ColorToken> = { brokerage: "ca
 const tradeName = (trade: Pick<Trade, "symbol" | "name">) => trade.symbol ?? trade.name;
 
 function EachTrade({ trades }: { trades: Trades }) {
-  const [box, size] = useSize<HTMLDivElement>({ width: 700, height: 420 });
   const drawn = trades.trades.filter((trade) => trade.return !== null && trade.paid !== null && trade.gain !== null);
   const dots = drawn.map((trade) => ({
     label: tradeName(trade),
@@ -154,20 +153,21 @@ function EachTrade({ trades }: { trades: Trades }) {
   return (
     <div className={styles.chartColumn}>
       <Panel title="Each trade" note="size shows the amount paid">
-        <div ref={box} className={styles.chartBox}>
-          {dots.length > 0 ? (
-            <TradeDots
-              title="Each trade by time held and return"
-              dots={dots}
-              groups={groups}
-              formatPercent={(value) => percentText(value)}
-              width={size.width}
-              height={Math.max(320, size.height - 36)}
-            />
-          ) : (
-            <p className={styles.quiet}>No trades sold with these choices.</p>
-          )}
-        </div>
+        {dots.length > 0 ? (
+          <ChartBox height={451} fallbackWidth={700} grow>
+            {(size) => (
+              <TradeDots
+                title="Each trade by time held and return"
+                dots={dots}
+                groups={groups}
+                formatPercent={(value) => percentText(value)}
+                {...size}
+              />
+            )}
+          </ChartBox>
+        ) : (
+          <p className={styles.quiet}>No trades sold with these choices.</p>
+        )}
       </Panel>
     </div>
   );
