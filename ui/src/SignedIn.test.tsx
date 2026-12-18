@@ -1,7 +1,7 @@
 // The mouse's back and forward buttons move between the screens shown, as in a
 // browser (issue 16). The engine is replaced by a stand-in data client.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import * as client from "./api/client";
@@ -32,6 +32,8 @@ vi.mock("./api/client", async (original) => ({
   getYearGrid: vi.fn(),
   getCalendar: vi.fn(),
   getByCategory: vi.fn(),
+  setTransactionCategory: vi.fn(),
+  ruleReach: vi.fn(),
 }));
 
 const engine = vi.mocked(client);
@@ -57,6 +59,8 @@ beforeEach(() => {
   engine.getYearGrid.mockResolvedValue(yearGrid);
   engine.getCalendar.mockResolvedValue(calendarMonth);
   engine.getByCategory.mockResolvedValue(byGroup);
+  engine.setTransactionCategory.mockResolvedValue(undefined);
+  engine.ruleReach.mockResolvedValue(0);
 });
 
 afterEach(() => {
@@ -222,4 +226,17 @@ test("choosing Income in By category asks for income, and a group asks for By ca
   const groupId = categoryChoices.groups.find((group) => group.counts_as === "spending")!.id;
   fireEvent.change(screen.getByRole("combobox", { name: "Group or category" }), { target: { value: `group:${groupId}` } });
   await screen.findByRole("figure", { name: byGroup.name });
+});
+
+test("a category picked on the Overview is saved once, then the Overview is asked again (11.38)", async () => {
+  await openApp();
+  const control = await screen.findByRole("button", { name: /^Category of Noodle Garden/ });
+  const asked = engine.getOverview.mock.calls.length;
+  fireEvent.click(control);
+  fireEvent.click(screen.getByRole("option", { name: "Groceries" }));
+  const groceries = categoryChoices.groups.flatMap((group) => group.categories).find((category) => category.name === "Groceries")!;
+  const noodles = overviewMtd.latest.find((row) => row.vendor === "Noodle Garden")!;
+  expect(engine.setTransactionCategory).toHaveBeenCalledTimes(1);
+  expect(engine.setTransactionCategory).toHaveBeenCalledWith(noodles.id, groceries.id, false);
+  await waitFor(() => expect(engine.getOverview.mock.calls.length).toBeGreaterThan(asked));
 });

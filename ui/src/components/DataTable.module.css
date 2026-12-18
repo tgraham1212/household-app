@@ -56,6 +56,11 @@
   background: color-mix(in srgb, var(--color-surface-selected) 60%, var(--color-surface));
 }
 
+/* A row marked as something to do, such as a transaction still to sort. */
+.row[data-marked] {
+  background: var(--color-range-band);
+}
+
 .row[aria-current="true"] {
   background: var(--color-surface-selected);
 }

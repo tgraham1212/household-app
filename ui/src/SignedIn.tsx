@@ -281,7 +281,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   );
   const recurring = useEngine<Recurring>(shown === "cash-flow/recurring" ? getRecurring : null, [asked], failed);
   const categoryChoices = useEngine<Categories>(
-    shown === "settings/categories" || shown === "cash-flow/register" || shown === "cash-flow/by-category"
+    shown === "settings/categories" ||
+      shown === "cash-flow/register" ||
+      shown === "cash-flow/by-category" ||
+      shown === "overview/overview"
       ? getCategories
       : null,
     [asked],
@@ -383,6 +386,12 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     view = (
       <OverviewScreen
         overview={overview}
+        groups={categoryChoices?.groups}
+        onReach={ruleReach}
+        onSave={(id, categoryId, everyTime) => {
+          setProblem(null);
+          setTransactionCategory(id, categoryId, everyTime).then(changed, failed);
+        }}
         onOpenGroup={(id) => {
           setByPick({ kind: "group", id });
           go("cash-flow", "by-category");

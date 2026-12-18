@@ -1129,6 +1129,10 @@ export interface Overview {
   groups: { id: number; name: string; spent: Amount; usual: Amount | null }[];
   to_sort_spent: Amount;
   latest: Transaction[];
+  /** How many transactions are still to sort, by the Register's rule (requirement 11.39). */
+  to_sort_count: number;
+  /** The 10 newest of them. */
+  latest_to_sort: Transaction[];
   /** For the month to date only. */
   coming_up?: RecurringItem[];
   still_to_come?: Amount;

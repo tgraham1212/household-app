@@ -1,10 +1,10 @@
 // Requirement 11.27: the Overview shows the chosen period at a glance.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Overview } from "../api/client";
-import { overviewMtd, overviewYear } from "../fixtures/sample";
+import { categoryChoices, overviewMtd, overviewYear, recentTransactions, toSortTransactions } from "../fixtures/sample";
 import { OverviewScreen } from "./OverviewScreen";
 
 afterEach(cleanup);
@@ -106,6 +106,90 @@ test("a transfer still to come is listed but not counted in Coming up's sums", (
   expect(net.textContent).toContain(dollars(into - out));
 });
 
-// overview-categories (#18): written in the build, test first.
-test.todo("changes a category in the transactions list");
-test.todo("marks and lists the transactions to sort");
+// Requirements 11.38 and 11.39 (overview-categories, #18): categories changed in place,
+// and the transactions to sort marked, counted and listed.
+
+const GROUPS = categoryChoices.groups;
+const idOf = (name: string) => GROUPS.flatMap((group) => group.categories).find((category) => category.name === name)!.id;
+
+function drawPicking(overview: Overview = overviewMtd) {
+  const onSave = vi.fn();
+  const onReach = vi.fn(async () => 6);
+  const view = render(<OverviewScreen overview={overview} groups={GROUPS} onReach={onReach} onSave={onSave} />);
+  return { onSave, onReach, view };
+}
+
+const latestTable = () => screen.getByRole("table", { name: /The latest transactions|still to sort/ });
+const pickerOf = (vendor: string) => within(latestTable()).getByRole("button", { name: new RegExp(`^Category of ${vendor}`) });
+
+test("changes a category in the transactions list", async () => {
+  const { onSave, onReach } = drawPicking();
+  const noodles = recentTransactions.find((row) => row.vendor === "Noodle Garden")!;
+
+  // Changed once: Noodle Garden, in Dining out, to Groceries.
+  expect(pickerOf("Noodle Garden").textContent).toContain("Dining out");
+  fireEvent.click(pickerOf("Noodle Garden"));
+  expect(screen.getByRole("checkbox", { name: "Every time for Noodle Garden" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: "Groceries" }));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave).toHaveBeenLastCalledWith(noodles.id, idOf("Groceries"), false);
+
+  // Changed every time: ticked, the list says how far it reaches before the pick.
+  fireEvent.click(pickerOf("Noodle Garden"));
+  await act(async () => fireEvent.click(screen.getByRole("checkbox", { name: "Every time for Noodle Garden" })));
+  expect(onReach).toHaveBeenLastCalledWith(noodles.id, idOf("Dining out"));
+  expect(screen.getByText("6 other transactions change too")).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: "Dining out" }));
+  expect(onSave).toHaveBeenLastCalledWith(noodles.id, idOf("Dining out"), true);
+
+  // Closed without a pick: nothing saved, the focus back on the control.
+  onSave.mockClear();
+  fireEvent.keyDown(pickerOf("Noodle Garden"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(pickerOf("Noodle Garden"));
+
+  // A transaction to sort asks for a category; "To sort" is not a choice.
+  expect(pickerOf("Corner Pantry, 9 Dec 2026").textContent).toContain("Choose a category");
+  fireEvent.click(pickerOf("Corner Pantry, 9 Dec 2026"));
+  expect(screen.queryByRole("option", { name: /To sort/ })).toBeNull();
+});
+
+test("marks and lists the transactions to sort", () => {
+  const { onSave, view } = drawPicking();
+  const rows = () => within(latestTable()).getAllByRole("row").slice(1);
+  const described = () => rows().map((row) => within(row).getByRole("rowheader").textContent);
+
+  // Some to sort: counted in the note, their rows marked, "Only to sort" offered.
+  expect(screen.getByText("10 most recent, 3 to sort")).toBeTruthy();
+  const marked = rows().filter((row) => row.hasAttribute("data-marked"));
+  expect(marked.map((row) => within(row).getByRole("rowheader").textContent)).toEqual(["Corner Pantry"]);
+  expect(rows().filter((row) => row.textContent?.includes("Choose a category"))).toEqual(marked);
+
+  // Only to sort: the 3 still to sort, newest first.
+  fireEvent.click(screen.getByRole("checkbox", { name: "Only to sort" }));
+  expect(described()).toEqual(toSortTransactions.map((row) => row.description));
+  expect(rows().every((row) => row.hasAttribute("data-marked"))).toBe(true);
+
+  // A save there: the focus goes to the next row's control once the new answer is in.
+  const [first, second, third] = toSortTransactions;
+  fireEvent.click(pickerOf("Bigbox Superstore"));
+  fireEvent.click(screen.getByRole("option", { name: "Furniture & household" }));
+  expect(onSave).toHaveBeenLastCalledWith(second.id, idOf("Furniture & household"), false);
+  const twoLeft: Overview = { ...overviewMtd, to_sort_count: 2, latest_to_sort: [first, third] };
+  view.rerender(<OverviewScreen overview={twoLeft} groups={GROUPS} onReach={vi.fn()} onSave={onSave} />);
+  expect(screen.getByText("10 most recent, 2 to sort")).toBeTruthy();
+  expect(described()).toEqual([first.description, third.description]);
+  expect(document.activeElement).toBe(pickerOf(third.vendor));
+
+  // The last one sorted: no count, no "Only to sort", the 10 latest again.
+  const sortedNow = recentTransactions.map((row) => (row.category ? row : { ...row, category: recentTransactions[0].category }));
+  const none: Overview = { ...overviewMtd, latest: sortedNow, to_sort_count: 0, latest_to_sort: [] };
+  view.rerender(<OverviewScreen overview={none} groups={GROUPS} onReach={vi.fn()} onSave={onSave} />);
+  expect(screen.getByText("10 most recent")).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Only to sort" })).toBeNull();
+  expect(rows()).toHaveLength(10);
+  expect(rows().some((row) => row.hasAttribute("data-marked"))).toBe(false);
+});

@@ -632,6 +632,7 @@ def overview(profile: OpenProfile, period: str, today: date) -> dict:
         raise CashFlowProblem("invalid", f"A period is one of {', '.join(periods.PERIODS)}.")
     held = _read(profile)
     start = periods.period_start(period, today)
+    to_sort = [row for row in held.rows if held.sorted_by_id[row["id"]].category is None]
     accounts = list(held.accounts.values())
     # Net worth over time is Calc 17, the same as Assets › Net worth's (design Decision 7);
     # today's figure is Calc 9, with each property's value today.
@@ -702,6 +703,9 @@ def overview(profile: OpenProfile, period: str, today: date) -> dict:
         "groups": groups,
         "to_sort_spent": _money(unsorted),
         "latest": [_transaction(held, row, {}) for row in held.rows[:LATEST]],
+        # Still to sort, by the Register's rule (requirement 11.39): how many, and the newest.
+        "to_sort_count": len(to_sort),
+        "latest_to_sort": [_transaction(held, row, {}) for row in to_sort[:LATEST]],
     }
     if period == "MTD":
         ahead = _month_ahead(held, today)
