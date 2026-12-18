@@ -61,4 +61,4 @@ Every engine test uses invented data only. The demo's figures must not move, exc
   - account 1 is not held before its listing month.
   - Found when run (held_check6.py and held_check7.py, which ask the engine itself): account 2 is empty, counted as 0 and not named; account 3 names 1 holding below 0 (latest m21), with no share count still below 0; account 1 shows none of its 4 later-listed stocks before listing; account 4 now has every figure known, with no dashed stretch at all. But account 1 was estimated for the whole period, from one bond priced only in the latest month. The owner chose to count a bond's carried-back price as known again (Decision 6, 12.10). Run again after that: account 1 has no estimated months and is no longer held; account 3 is estimated only until m12.
 - [x] 5.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
-- [ ] 5.5 Remind the owner of the in-person check at 3840 × 2160: Net worth's line and key, and the Accounts figure for a large account.
+- [x] 5.5 Remind the owner of the in-person check at 3840 × 2160: Net worth's line and key, and the Accounts figure for a large account.
