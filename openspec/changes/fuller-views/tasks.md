@@ -103,7 +103,7 @@ This plan merges on its own. The build goes in a new branch and pull request onc
 
   Add the new routes and fields to `docs/local-api.md`. Register `TransactionsScreen.tsx` in `docs/feature-docs.toml`. Verify that the feature-docs check passes.
 - [x] 6.4 Screenshot the four views in the demo app at both sizes, and walk them by keyboard: choose a row, open a holding, Show all and clear, and choose an account. Verify that each matches its board with the additions, and that no text overlaps.
-- [ ] 6.5 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
+- [x] 6.5 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
 
 ## Workflow follow-up
 
