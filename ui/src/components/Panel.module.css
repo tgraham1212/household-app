@@ -18,6 +18,13 @@
   margin-bottom: var(--space-4);
 }
 
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-5);
+}
+
 .title {
   font-size: var(--text-lg);
 }

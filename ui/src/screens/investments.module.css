@@ -235,3 +235,30 @@
   color: var(--color-text-quiet);
   font-size: var(--text-sm);
 }
+
+/* Beside "Trades sold": how many trades match, and Clear all. */
+.count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
+.count strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* The foot of the Gain menu: its Clear button at the right. */
+.menuEnd {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule-axis);
+}
+
+/* Room under a short Trades sold list for an open heading menu, which would be cut off by the scroll. */
+.soldScroll:has([role="dialog"]) {
+  min-height: 380px;
+}

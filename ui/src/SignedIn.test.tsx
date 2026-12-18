@@ -279,8 +279,7 @@ test.skip("keeps the register's search until the app locks", { timeout: 30000 },
   expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, expect.objectContaining({ q: "" }));
 });
 
-// Skipped until the Gain heading's menu is built (search-and-filters task 5.2).
-test.skip("keeps the trades search until the app locks", { timeout: 30000 }, async () => {
+test("keeps the trades search until the app locks", { timeout: 30000 }, async () => {
   await openApp();
   visitTab("Investments");
   visitView("Trades");
