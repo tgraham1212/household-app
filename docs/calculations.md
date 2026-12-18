@@ -247,7 +247,8 @@ that differs from Plaid's merchant name gives a different vendor key and goes to
 
 ## Calc 6: Recurring items
 
-**Module:** `engine/household/calculations/recurring.py`
+**Module:** `engine/household/calculations/recurring.py`, with the days ahead in
+`engine/household/cashflow/recurring_ahead.py`
 
 **Formula:** For each vendor key (Calc 4) and direction (money in, money out), take the
 days on which it has posted transactions, oldest first; two on the same day are one visit.
@@ -284,6 +285,20 @@ days on which it has posted transactions, oldest first; two on the same day are 
 - Ended: today is after `last + 2 rhythm lengths` (for twice a month, after `last + 1
   month`). An ended item is not listed, as recurring or to sort.
 - `a year = usual × visits a year`.
+- An item twice a month keeps its two days of the month, so its due days are those two days,
+  not days guessed from its last visits.
+- Due days: the days after today, up to the last day of the 12th calendar month from this
+  one (today 13 December 2026: 14 December 2026 to 30 November 2027), on which the item falls
+  due. They step on from its next date by its rhythm, by the same reckoning Projections uses
+  (Calc 18's `due_dates`), so the two screens agree. Transfers have due days too, but are
+  never part of the sums below. An item with no next date has none.
+- Bills: the items that count as spending (Calc 5). Money in and transfers are left out.
+  Each is taken as a positive figure, except money in counted as spending (a refund), which
+  lowers it, the same rule as the money out a month.
+- Due soon: the sum of `usual` over every due day of a bill from tomorrow through today + 30
+  days, and how many such due days there are: a weekly bill due 4 times counts 4.
+- Bills by month: for each of the 12 calendar months from this one, the sum of `usual` over
+  every due day of a bill in that month. This month's is the days after today only.
 
 **Data sources:** Posted transactions with an amount, their vendor (Calc 4), and the
 owner's Recurring and One-time marks (`docs/cash-flow.md`).
@@ -294,6 +309,14 @@ recurring every month at 17.99. A power bill that changes with the season, 110.0
 190.00 with a usual 160.00, is recurring every month at about 160.00. A grocer visited every
 week for 60.00 to 140.00 is on a rhythm, but the amounts say nothing certain, so it waits
 for the owner.
+
+On 13 December 2026, with a 65.00 bill due on the 18th each month, a 1,612.47 mortgage on the
+2nd and a 186.00 bill every three months next due on 15 January, the next 30 days run to 12
+January and hold 65.00 on 18 December and 1,612.47 on 2 January: 2 bills coming to 1,677.47.
+The 186.00 is outside. A paycheck on the 1st and 15th is due on 15 December, then on both
+days of each month, 23 days to 15 November 2027. For the bills by month, January, April, July
+and October 2027 read 251.00 (65.00 and 186.00) and every other month reads 65.00; December
+2026 reads 65.00, since the 18th is its only due day after the 13th.
 
 Gaps are measured, rather than days of the week or month, so that a bill that comes a day
 or two late still fits. Every two weeks is tried before twice a month: payments on 1 and 15

@@ -9,7 +9,7 @@ import styles from "./DataTable.module.css";
 export interface Column<Row> {
   id: string;
   /** The column's heading. */
-  header: string;
+  header: ReactNode;
   /** Columns of figures are set to the right so their digits line up. */
   align?: "left" | "right";
   /** Set on the column that names each row, so it is announced with the row's figures. */
