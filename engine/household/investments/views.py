@@ -717,7 +717,7 @@ def trades(
     years = sorted({int(trade.sold[:4]) for trade in every}, reverse=True)
     since = returns.months_back(today, 24).isoformat()
 
-    def wanted(trade: lots_calc.Trade) -> bool:
+    def in_choices(trade: lots_calc.Trade) -> bool:
         if trade.account_id not in chosen:
             return False
         if term != "any" and trade.counted_term != term:
@@ -726,11 +726,35 @@ def trades(
             return trade.sold > since
         return trade.sold.startswith(sold)
 
-    shown = sorted(
-        (trade for trade in every if wanted(trade)),
-        key=lambda trade: (trade.sold, trade.account_id, trade.security_id, trade.bought),
-        reverse=True,
-    )
+    words = q.lower().split()
+
+    def searched(trade: lots_calc.Trade) -> bool:
+        """Every word of the search is in the symbol, the name or the account's name (12.55)."""
+        text = " ".join(
+            (
+                held.symbol(trade.security_id) or "",
+                held.securities[trade.security_id]["name"] or "",
+                _account(held, trade.account_id)["name"] or "",
+            )
+        ).lower()
+        return all(word in text for word in words)
+
+    def gain_kept(trade: lots_calc.Trade) -> bool:
+        """Gains keep a gain above 0, Losses 0 or below; no known cost shows under Any only."""
+        if gain_choice == "any":
+            return True
+        if trade.gain is None:
+            return False
+        return (trade.gain > 0) == (gain_choice == "gains")
+
+    def wanted(trade: lots_calc.Trade) -> bool:
+        return in_choices(trade) and searched(trade) and gain_kept(trade)
+
+    def order(trade: lots_calc.Trade) -> tuple:
+        return (trade.sold, trade.account_id, trade.security_id, trade.bought)
+
+    shown = sorted((trade for trade in every if wanted(trade)), key=order, reverse=True)
+    before_search = sum(1 for trade in every if in_choices(trade))
     gain, left_out = lots_calc.gain_from_trades(shown)
     counted = [trade for trade in shown if trade.gain is not None]
     gainers = [trade for trade in counted if trade.gain > 0]
@@ -757,7 +781,7 @@ def trades(
         "q": q,
         "gain": gain_choice,
         # How many the account, term and year choices hold before `q` and `gain` (12.58).
-        "of": len(shown),
+        "of": before_search,
         "figures": {
             "gain": _money(gain),
             "count": len(shown),

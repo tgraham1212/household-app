@@ -239,6 +239,24 @@ sales, dividends, the tax brackets and the net investment income tax are left ou
 next 90 days, with that day, its gain at the latest price, and the tax on the gain if sold
 today and if sold on that day.
 
+## Searching trades
+
+The search on the Trades view keeps the trades that match every word you type. Each word is
+looked for, whatever its case, in the trade's symbol, the name of its security and the name
+of its account. Spaces around the words are ignored, and an empty search keeps every trade.
+
+The Gain choice keeps trades by their result. Gains keeps the trades with a gain above 0.
+Losses keeps the trades with a gain of 0 or below, so a trade that broke even counts as a
+loss. A trade with no known cost has no gain to judge, so it shows only under Any.
+
+The figures, the groups, the list and its total all follow the search and the Gain choice,
+along with the account, term and year choices. The view also says how many trades those
+last three choices hold, before the search and the Gain choice, so you can see how many the
+search left out.
+
+The tax estimate and Long term soon do not follow the search or the Gain choice. They always
+cover every Brokerage trade and lot, because tax is owed on a whole year's sales.
+
 ## Where it shows on the screen
 
 The filters of each view sit at the right of the views row, and every view asks again when a
