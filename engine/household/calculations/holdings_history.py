@@ -99,6 +99,8 @@ class History:
     unlisted: list[Item]  # items of a kind the table does not list
     # Holdings far from the broker's value on a refresh day (12.46).
     far_holdings: list[dict] = field(default_factory=list)
+    # Days whose value used a holding's first known price, carried back (12.10).
+    estimated: set[str] = field(default_factory=set)
 
     def index(self, day: str) -> int | None:
         """The place of `day`, or of the latest day before it; None before the first."""
@@ -232,17 +234,32 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
             unlisted.append(item)
     splits = tiingo_splits(rows, book)
 
-    def value(held: dict[int, Decimal], cash: int, day: str) -> int | None:
-        total = cash
+    estimated: set[str] = set()
+
+    def value(held: dict[int, Decimal], cash: int, day: str) -> tuple[int | None, bool]:
+        """The day's value, and whether a holding's price in it is an estimate (12.10)."""
+        total, guessed = cash, False
         for security_id, quantity in held.items():
             if quantity == 0:
                 continue
             security = rows.securities[security_id]
-            price = book.close(security_id, security.symbol, day)
+            price, estimate = book.close_known(security_id, security.symbol, day)
             if price is None:
-                return None
+                return None, False
+            guessed = guessed or estimate
             total += worth(quantity, price)
-        return total
+        return total, guessed
+
+    def known(held: dict[int, Decimal], cash: int, day: str) -> int | None:
+        """The day's value when no price in it is an estimate, for the checks (12.18)."""
+        found, guessed = value(held, cash, day)
+        return None if guessed else found
+
+    def record(day: str, held: dict[int, Decimal], cash: int) -> None:
+        found, guessed = value(held, cash, day)
+        values[place[day]] = found
+        if guessed:
+            estimated.add(day)
 
     quantities: list[dict[int, Decimal]] = [{} for _ in days]
     cash_by_day = [0] * len(days)
@@ -274,7 +291,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
             if security_id in held:
                 held[security_id] *= factor
         quantities[place[day]], cash_by_day[place[day]] = dict(held), cash
-        values[place[day]] = value(held, cash, day)
+        record(day, held, cash)
 
     # Back from the last refresh, starting again at each earlier one.
     held, cash = dict(rows.positions[latest]), rows.cash.get(latest, 0)
@@ -283,14 +300,14 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         day = cursor.isoformat()
         if day in rows.positions:
             if day != latest and day in rows.balances:
-                _check(rows, mismatches, day, value(held, cash, day))
+                _check(rows, mismatches, day, known(held, cash, day))
             held, cash = dict(rows.positions[day]), rows.cash.get(day, 0)
             _check_holdings(rows, book, far_holdings, day, held)
         elif day in rows.balances:
-            _check(rows, mismatches, day, value(held, cash, day))
+            _check(rows, mismatches, day, known(held, cash, day))
         if day in place:
             quantities[place[day]], cash_by_day[place[day]] = dict(held), cash
-            values[place[day]] = value(held, cash, day)
+            record(day, held, cash)
         # Undo the day: first its items, then a split that took effect that morning.
         for item, made in reversed(by_day.get(day, [])):
             if made.shares and item.security_id is not None:
@@ -314,6 +331,7 @@ def rebuild(rows: AccountRows, book: PriceBook, first: str, last: str) -> Histor
         mismatches,
         unlisted,
         far_holdings,
+        estimated,
     )
 
 

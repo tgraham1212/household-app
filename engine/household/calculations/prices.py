@@ -83,16 +83,45 @@ class PriceBook:
 
     def close(self, security_id: int, symbol: str | None, day: str) -> Decimal | None:
         """The newest price on or before a day, the market's on a tie (12.10)."""
+        found = self.newest(security_id, symbol, day)
+        if found is not None:
+            return found
+        series = self.broker.get(security_id)
+        if security_id in self.bonds and series and series.values:
+            return series.values[0]  # a bond's price changes little (12.10)
+        return None
+
+    def newest(self, security_id: int, symbol: str | None, day: str) -> Decimal | None:
+        """The newest price dated on or before a day, the market's on a tie; None before
+        the first."""
         market = self.closes[symbol].dated_on_or_before(day) if symbol in self.closes else None
         series = self.broker.get(security_id)
         broker = series.dated_on_or_before(day) if series else None
         if market is not None and (broker is None or market[0] >= broker[0]):
             return market[1]
-        if broker is not None:
-            return broker[1]
-        if security_id in self.bonds and series and series.values:
-            return series.values[0]  # a bond's price changes little (12.10)
-        return None
+        return broker[1] if broker is not None else None
+
+    def close_known(
+        self, security_id: int, symbol: str | None, day: str
+    ) -> tuple[Decimal | None, bool]:
+        """A day's price for a holding's value, and whether it is an estimate: the newest
+        price on or before the day, or else its first known price (12.10)."""
+        found = self.newest(security_id, symbol, day)
+        if found is not None:
+            return found, False
+        first = self.first_price(security_id, symbol)
+        return (first, True) if first is not None else (None, False)
+
+    def first_price(self, security_id: int, symbol: str | None) -> Decimal | None:
+        """The earliest price known for a security, market or broker, the market's on a tie."""
+        market = self.closes.get(symbol) if symbol else None
+        series = self.broker.get(security_id)
+        candidates = []
+        if market is not None and market.days:
+            candidates.append((market.days[0], 0, market.values[0]))
+        if series is not None and series.days:
+            candidates.append((series.days[0], 1, series.values[0]))
+        return min(candidates)[2] if candidates else None
 
     def market_close(self, symbol: str, day: str) -> Decimal | None:
         series = self.closes.get(symbol)
@@ -122,13 +151,17 @@ def load(connection) -> PriceBook:
     for security_id, on, price in connection.execute(
         "SELECT security_id, COALESCE(price_on, on_date), price FROM positions"
         " WHERE price IS NOT NULL"
-        " UNION ALL"
-        " SELECT security_id, on_date, price FROM investment_activity"
-        " WHERE security_id IS NOT NULL AND price IS NOT NULL AND CAST(price AS REAL) > 0"
+    ):
+        broker.setdefault(security_id, {})[on] = Decimal(price)
+    for security_id, on, price, quantity, amount, currency in connection.execute(
+        "SELECT security_id, on_date, price, quantity, amount_minor, currency"
+        " FROM investment_activity WHERE security_id IS NOT NULL"
         " AND (lower(kind) IN ('buy', 'sell')"
         " OR (lower(kind) = 'transfer' AND lower(COALESCE(subkind, '')) <> 'split'))"
     ):
-        broker.setdefault(security_id, {})[on] = Decimal(price)
+        found = trade_price(price, quantity, amount, currency or "USD")
+        if found is not None:
+            broker.setdefault(security_id, {})[on] = found
     bonds = {
         row[0]
         for row in connection.execute("SELECT id FROM securities WHERE kind = 'fixed income'")
@@ -175,6 +208,23 @@ def split_adjust(price: Decimal, day: str, splits: dict[str, Decimal]) -> Decima
     if adjusted != adjusted.quantize(ADJUSTED_PLACES):
         adjusted = adjusted.quantize(ADJUSTED_PLACES, ROUND_HALF_EVEN)
     return adjusted
+
+
+def trade_price(
+    price: str | None, quantity: str | None, amount_minor: int | None, currency: str
+) -> Decimal | None:
+    """A trade's price: the one given when above 0, else its amount over its shares, to
+    six places (12.44); None when neither can say."""
+    if price is not None and Decimal(price) > 0:
+        return Decimal(price)
+    if quantity is None or not amount_minor or Decimal(quantity) == 0:
+        return None
+    shares = abs(Decimal(quantity))
+    paid = abs(Decimal(amount_minor).scaleb(-minor_digits(currency)))
+    found = paid / shares
+    if found != found.quantize(ADJUSTED_PLACES):
+        found = found.quantize(ADJUSTED_PLACES, ROUND_HALF_EVEN)
+    return found
 
 
 def unit_of(quantity: Decimal, price: Decimal, value_minor: int, currency: str) -> Decimal | None:

@@ -10,12 +10,12 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 ## 1. Prices from trades, and the first known price
 
-- [ ] 1.1 Test first, then price a buy, sell or share transfer with no price from its amount over its shares, per unit held (design Decision 2, 12.44). Verify by adding the "A buy with no price" scenario to `tests/test_investment_returns.py::test_broker_prices_come_from_trades`.
-- [ ] 1.2 Test first, then give every holding with no earlier price its first known price, and record which days used it (Decision 6, 12.10). Verify:
+- [x] 1.1 Test first, then price a buy, sell or share transfer with no price from its amount over its shares, per unit held (design Decision 2, 12.44). Verify by adding the "A buy with no price" scenario to `tests/test_investment_returns.py::test_broker_prices_come_from_trades`.
+- [x] 1.2 Test first, then give every holding with no earlier price its first known price, and record which days used it (Decision 6, 12.10). Verify:
   - by adding the "A fund priced only later" scenario to `test_value_on_a_day`;
   - the bond scenario still gives 1,968.00 USD.
-- [ ] 1.3 Test first, then leave estimated days out of returns (Decision 6, 12.54). Verify with `tests/test_investment_returns.py::test_returns_use_no_estimate`: a fund priced only from 2025-12-15 gives returns that start on 2025-12-15.
-- [ ] 1.4 Update Calc 10 in `docs/calculations.md`: the price from amount and shares, and the first known price as an estimate. Verify that the calculations-doc check passes.
+- [x] 1.3 Test first, then leave estimated days out of returns (Decision 6, 12.54). Verify with `tests/test_investment_returns.py::test_returns_use_no_estimate`: a fund priced only from 2025-12-15 gives returns that start on 2025-12-15.
+- [x] 1.4 Update Calc 10 in `docs/calculations.md`: the price from amount and shares, and the first known price as an estimate. Verify that the calculations-doc check passes.
 
 ## 2. Rebuilding the past
 

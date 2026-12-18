@@ -186,7 +186,9 @@ def test_value_on_a_day():
     book = _book(closes={"AAPL": {"2026-12-11": "189.98"}})
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-12") == 189980
-    assert history.value_on("2026-12-10") is None, "no price yet: no value, never a guess"
+    # No price yet: the first known one, as an estimate (12.10).
+    assert history.value_on("2026-12-10") == 189980
+    assert history.estimated == {"2026-12-10"}
 
     # A fund with no market price takes the broker's price from the last refresh before.
     book = _book(broker={FUND: {"2026-11-20": "41.2537"}})
@@ -204,14 +206,22 @@ def test_value_on_a_day():
     history = hh.rebuild(_rows({"2026-12-13": {AAPL: 10}}), book, "2026-12-10", "2026-12-13")
     assert history.value_on("2026-12-11") == 190050
 
-    # A bond priced only later takes the broker's first price on the days before it.
+    # A bond priced only later takes the broker's first price on the days before it, as an
+    # estimate.
     book = _book(broker={NFBND: {"2026-03-16": "98.40"}}, bonds={NFBND})
     history = hh.rebuild(_rows({"2026-12-13": {NFBND: 20}}), book, "2025-06-01", "2026-12-13")
     assert history.value_on("2025-06-02") == 196800
-    # A fund that is not a bond, with no price before a day, has no value on that day.
-    book = _book(broker={FUND: {"2026-03-16": "98.40"}})
-    history = hh.rebuild(_rows({"2026-12-13": {FUND: 20}}), book, "2025-06-01", "2026-12-13")
-    assert history.value_on("2025-06-02") is None
+    assert "2025-06-02" in history.estimated and "2026-03-16" not in history.estimated
+
+    # A fund priced only later: 50 held since before 2025-01-02, no market price, and its
+    # first price 30.00 from a contribution of 10 more on 2025-12-15, so no cash moves.
+    buy = _item(1, "2025-12-15", "buy", "contribution", FUND, "10", "30.00", -30000)
+    book = _book(broker={FUND: {"2025-12-15": "30.00"}})
+    history = hh.rebuild(_rows({"2026-12-13": {FUND: 60}}, [buy]), book, "2025-01-02", "2026-12-13")
+    assert history.value_on("2025-06-02") == 150000
+    assert "2025-06-02" in history.estimated
+    assert max(history.estimated) == "2025-12-14"
+    assert history.value_on("2025-12-15") == 180000
 
 
 # -- requirement 12.11 ------------------------------------------------------------
@@ -303,11 +313,17 @@ def test_broker_prices_come_from_trades(home):
             ("Invented Note", "2026-11-30", "cash", "interest", "0", "0.98", 9800),
             # A buy is a price.
             ("Invented Trust Fund", "2026-12-02", "buy", "buy", "10", "42.00", -42000),
+            # A buy with no price: its amount over its shares, 375.00 / 12.5 = 30.00 (12.44).
+            ("Invented Trust Fund", "2026-11-13", "buy", "buy", "12.5", None, -37500),
+            # A price of 0 is no price either: 100.00 / 3 = 33.333333, to six places.
+            ("Invented Trust Fund", "2026-11-16", "buy", "contribution", "3", "0", -10000),
         ],
     )
     with home.read() as db:
         book = prices.load(db)
     fund, note = ids["Invented Trust Fund"], ids["Invented Note"]
+    assert book.close(fund, None, "2026-11-13") == Decimal("30.00")
+    assert book.close(fund, None, "2026-11-16") == Decimal("33.333333")
     assert book.close(fund, None, "2026-12-01") == Decimal("41.25")
     assert hh.worth(Decimal(100), book.close(fund, None, "2026-12-01")) == 412500
     assert book.close(fund, None, "2026-12-03") == Decimal("42.00")
@@ -492,7 +508,18 @@ PLANNED = "planned in openspec/changes/history-gaps, written when it is built"
 
 
 def test_returns_use_no_estimate():
-    pytest.skip(PLANNED)
+    # A fund priced only from 2025-12-15: the days before it are estimates (12.10), which
+    # returns leave out, alone or with another account (12.54).
+    buy = _item(1, "2025-12-15", "buy", "contribution", FUND, "10", "30.00", -30000)
+    book = _book(broker={FUND: {"2025-12-15": "30.00"}, NFBND: {"2024-12-01": "98.40"}})
+    fund = hh.rebuild(_rows({"2026-12-13": {FUND: 60}}, [buy]), book, "2024-12-13", "2026-12-13")
+    other = hh.rebuild(_rows({"2026-12-13": {NFBND: 5}}), book, "2024-12-13", "2026-12-13")
+    assert fund.value_on("2025-06-02") == 150000, "Net worth still sees the estimate"
+    for found in (returns.series(fund), returns.combined([fund, other])):
+        assert found.value_on("2025-12-14") is None
+        assert found.value_on("2025-12-15") is not None
+    known = zip(fund.days, returns.series(fund).values, strict=True)
+    assert next(day for day, value in known if value) == "2025-12-15"
 
 
 def test_items_with_no_holding_belong_to_the_only_holding():

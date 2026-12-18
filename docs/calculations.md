@@ -498,12 +498,18 @@ in `engine/household/sources/tiingo.py`
   the market close, or the broker's price from a refresh's positions or from a buy, a sale
   or a share transfer. When both are dated the same day, the market close. The price on a
   dividend or interest entry is the payment per share, and is never a price.
+- A buy, sale or share transfer with no price (or a price of 0) is priced at
+  `|amount| ÷ |shares|`, to six decimal places, rounded half to even. With no amount or
+  no shares, it gives no price.
 - `unit(security)` = the broker's value ÷ (quantity × price) on the latest refresh that
   gives all three, rounded to the nearest power of 10; with no such refresh, 0.01 for a
   bond and 1 for anything else. Every broker price is multiplied by it, so each price is
   the price of one unit held.
-- A bond (a security of the kind `fixed income`) with no price on or before `day` takes
-  the broker's first price for it. No other holding does: with no price, it has no value.
+- A holding with no price on or before `day` is valued at its first known price, from
+  either source, the market's on a tie. That day's value is an estimate: Net worth draws
+  it dashed (Calc 17) and returns leave it out (Calc 12). For other uses, such as a
+  transfer's worth, only a bond (a security of the kind `fixed income`) takes the
+  broker's first price; any other holding has none.
 - `adjusted(symbol, day)` = the latest adjusted close on or before `day` (used for the
   S&P 500, Calc 12).
 
@@ -520,7 +526,14 @@ and a refresh priced the shares at 191.20 for 11 December, 10 shares are worth 1
 11 December. When both price 11 December, at 190.05 and 190.10, the close is used:
 1,900.50. Tiingo does not price bonds, and a bond's price changes little, so a bond fund
 held since before June 2025 whose broker's first price is 98.40 on 16 March 2026 is valued
-at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025.
+at 98.40 before then: 20 of it are worth 1,968.00 on 2 June 2025, as an estimate. A fund
+with no market price, held since before January 2025 and first priced at 30.00 by a
+contribution on 15 December 2025, is valued at 30.00 before then too: 50 shares are worth
+1,500.00 on 2 June 2025, as an estimate.
+
+Some brokers send a buy with its shares and amount but no price. A buy of 12.5 shares for
+375.00 is priced at 375.00 ÷ 12.5 = 30.00 that day. A fee in the amount makes that price a
+little high, by the fee's share of it.
 
 Brokers quote a bond per 100 of its face value. A bond of 10,000 face value priced at 98.40
 is valued by the broker at 9,840.00, so its unit is 9,840.00 ÷ (10,000 × 98.40) = 0.01 and
