@@ -55,3 +55,8 @@ test("groups items by how often they come", () => {
   expect(screen.queryByRole("heading", { name: /To sort/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Recurring" })).toBeNull();
 });
+
+// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
+test.todo("shows what comes in, goes out and is due soon");
+test.todo("draws each item's due days over 12 months");
+test.todo("charts the bills ahead by month");

@@ -198,3 +198,8 @@ test("shares are added exactly", () => {
   expect(addDecimals(["-1.5", "0.25"])).toBe("-1.25");
   expect(addDecimals([])).toBe("0");
 });
+
+// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
+test.todo("draws each holding's price over 2 years");
+test.todo("charts the gain by holding");
+test.todo("shows what the money is in");
