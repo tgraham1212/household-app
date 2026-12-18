@@ -35,9 +35,12 @@ import type {
   RefreshResult,
   CategoryRef,
   ByCategory,
+  CalendarDay,
   CalendarMonth,
+  CalendarTransaction,
   Categories,
   Income,
+  IncomeSources,
   Overview,
   Recurring,
   RecurringItem,
@@ -506,25 +509,6 @@ const totalValues = cashFlowMonths.map(
   (_, month) => sum(gridGroups.map((group) => group.values[month])) + toSortValues[month],
 );
 
-export const yearGrid: YearGrid = {
-  months: cashFlowMonths,
-  so_far: "2026-12",
-  groups: gridGroups.map((group) => ({
-    id: group.id,
-    name: group.name,
-    usual: usd(median(group.values.slice(0, 11))),
-    ...row(group.values),
-    categories: group.categoryRows.map((category) => ({
-      id: category.id,
-      name: category.name,
-      usual: usd(median(category.values.slice(0, 11))),
-      ...row(category.values),
-    })),
-  })),
-  to_sort: row(toSortValues),
-  total: row(totalValues),
-  usual_rests_on: 11,
-};
 
 const repeated = (transaction: Transaction, rhythm: RecurringItem["rhythm"]): Transaction => ({
   ...transaction,
@@ -671,22 +655,88 @@ export const overviewYear: Overview = {
   by_month: cashFlowMonths.map((month, step) => ({ month, spent: usd(totalValues[step]) })),
 };
 
-const DAY_SPENT: Record<number, number> = {
-  1: 0, 2: 161240, 4: 2299, 5: 10763, 6: 4500, 8: 2899, 9: 1275, 10: 4630, 11: 2910, 12: 4833,
-};
+/** A busy Saturday: 13 purchases in 4 groups and a transfer (requirement 11.29). */
+const BUSY_DAY = "2026-12-05";
+const busyDay: Transaction[] = [
+  cardPurchase(4001, BUSY_DAY, "Saturday Market", "Groceries", 6412),
+  cardPurchase(4002, BUSY_DAY, "Hilltop Bakery", "Fast food & coffee", 975),
+  cardPurchase(4003, BUSY_DAY, "Noodle Garden", "Dining out", 4860),
+  cardPurchase(4004, BUSY_DAY, "Bean There Coffee", "Fast food & coffee", 625),
+  cardPurchase(4005, BUSY_DAY, "Northwind Fuel", "Fuel", 4118),
+  cardPurchase(4006, BUSY_DAY, "Riverside Parking", "Parking & tolls", 1200),
+  cardPurchase(4007, BUSY_DAY, "Paper Lantern Books", "Books", 2247),
+  cardPurchase(4008, BUSY_DAY, "Lakeview Cinema", "Movies", 3150),
+  cardPurchase(4009, BUSY_DAY, "Craft Corner", "Hobbies", 2789),
+  cardPurchase(4010, BUSY_DAY, "Threadline Outfitters", "Clothing", 5840),
+  cardPurchase(4011, BUSY_DAY, "Clip & Comb", "Salon & barber", 3500),
+  cardPurchase(4012, BUSY_DAY, "Sweet Spoon", "Fast food & coffee", 780),
+  { ...spent(4013, BUSY_DAY, "Transfer to Rainy Day Savings", "To savings", -50000), account: "Everyday Checking" },
+];
 
-/** December 2026 by day, to the 13th. */
+/** What a transaction counts as, as the engine decides it for these samples. */
+const countsAs = (transaction: Transaction): CalendarTransaction["counts_as"] =>
+  transaction.category?.counts_as ?? "spending";
+
+/** December 2026's transactions, newest first, each with what it counts as and its group. */
+const decemberTransactions: CalendarTransaction[] = [...recentTransactions, ...busyDay]
+  .map((transaction) => ({
+    ...transaction,
+    counts_as: countsAs(transaction),
+    group_id: transaction.category?.group_id ?? null,
+  }))
+  .sort((a, b) => b.posted_on.localeCompare(a.posted_on) || b.id - a.id);
+
+const decemberSpendingGroups = spendingGroups.map((group) => ({ id: group.id, name: group.name }));
+
+/** Recurring items next due after the 13th, counted by day. */
+const dueOn = (day: string) => comingUp.filter((entry) => entry.next_on === day).length;
+
+function calendarDay(day: string): CalendarDay {
+  const onDay = decemberTransactions.filter((transaction) => transaction.posted_on === day);
+  const spendingMinor = (transaction: CalendarTransaction) =>
+    transaction.counts_as === "spending" && transaction.amount ? -transaction.amount.minor : 0;
+  const groups = decemberSpendingGroups
+    .map((group) => ({
+      group_id: group.id,
+      spent: sum(onDay.filter((transaction) => transaction.group_id === group.id).map(spendingMinor)),
+    }))
+    .filter((group) => group.spent !== 0)
+    .map((group) => ({ group_id: group.group_id, spent: usd(group.spent) }));
+  return {
+    on: day,
+    spent: usd(sum(onDay.map(spendingMinor))),
+    groups,
+    to_sort: usd(sum(onDay.filter((transaction) => transaction.group_id === null).map(spendingMinor))),
+    income: usd(
+      sum(
+        onDay
+          .filter((transaction) => transaction.counts_as === "income")
+          .map((transaction) => transaction.amount?.minor ?? 0),
+      ),
+    ),
+    due: day > TODAY ? dueOn(day) : 0,
+  };
+}
+
+const decemberDays = Array.from({ length: 31 }, (_, index) => calendarDay(`2026-12-${String(index + 1).padStart(2, "0")}`));
+const usualCalendarMonth = median(totalValues.slice(0, 11));
+
+/** December 2026 by day, to the 13th, with a busy Saturday on the 5th. */
 export const calendarMonth: CalendarMonth = {
   month: "2026-12",
   today: TODAY,
-  days: Array.from({ length: 31 }, (_, index) => ({
-    on: `2026-12-${String(index + 1).padStart(2, "0")}`,
-    spent: usd(DAY_SPENT[index + 1] ?? 0),
-  })),
-  total: usd(sum(Object.values(DAY_SPENT))),
+  days: decemberDays,
+  total: usd(sum(decemberDays.map((day) => day.spent.minor))),
   before: "2026-11",
   after: null,
   history_begins_on: "2025-06-14",
+  transactions: decemberTransactions,
+  groups: decemberSpendingGroups,
+  usual_month: usd(usualCalendarMonth),
+  usual_rests_on: 11,
+  usual_to_day: decemberDays.map((_, index) => usd(Math.round((usualCalendarMonth * (index + 1)) / 31))),
+  through: TODAY,
+  still_to_come: usd(stillToCome),
 };
 
 const food = gridGroups.find((group) => group.name === "Food")!;
@@ -721,16 +771,71 @@ export const byCategory: ByCategory = {
 const payValues = cashFlowMonths.map((_, month) => (month === 11 ? 294000 : 588000));
 const interestValues = cashFlowMonths.map((_, month) => (month === 11 ? 0 : 900 + month * 15));
 
-/** Income by source. */
-export const income: Income = {
-  months: cashFlowMonths,
+const incomeValues = cashFlowMonths.map((_, month) => payValues[month] + interestValues[month]);
+const latestDeposits = recentTransactions.filter((transaction) => transaction.category?.counts_as === "income");
+
+/** The 12 months' deposits, newest first: two paychecks a month and interest at each month's end. */
+const yearDeposits: Transaction[] = cashFlowMonths
+  .flatMap((month, step) => {
+    const found: Transaction[] = [];
+    if (step < 11) {
+      const last = new Date(Date.UTC(2026, step + 1, 0)).getUTCDate();
+      found.push({
+        ...spent(5000 + step * 3, `${month}-${last}`, "Interest", "Interest", interestValues[step]),
+        account: "Rainy Day Savings",
+      });
+      found.push({
+        ...spent(5001 + step * 3, `${month}-15`, "Payroll, Ridgeline Design", "Paycheck", 294000),
+        account: "Everyday Checking",
+      });
+    }
+    found.push({
+      ...spent(5002 + step * 3, `${month}-01`, "Payroll, Ridgeline Design", "Paycheck", 294000),
+      account: "Everyday Checking",
+    });
+    return found;
+  })
+  .sort((a, b) => b.posted_on.localeCompare(a.posted_on) || b.id - a.id);
+
+/** Income by source, as the Year grid and By category's Income both show it. */
+export const incomeSources: IncomeSources = {
   sources: [
     { source: "Payroll, Ridgeline Design", ...row(payValues) },
     { source: "Interest", ...row(interestValues) },
   ],
-  total: row(cashFlowMonths.map((_, month) => payValues[month] + interestValues[month])),
+  total: row(incomeValues),
   latest_month: "2026-12",
-  deposits: recentTransactions.filter((transaction) => transaction.category?.counts_as === "income"),
+  latest_deposits: latestDeposits,
+};
+
+/** By category with Income chosen. */
+export const income: Income = {
+  months: cashFlowMonths,
+  ...incomeSources,
+  deposits: yearDeposits,
+  usual_month: usd(median(incomeValues.slice(0, 11))),
+  usual_rests_on: 11,
+};
+
+export const yearGrid: YearGrid = {
+  months: cashFlowMonths,
+  so_far: "2026-12",
+  groups: gridGroups.map((group) => ({
+    id: group.id,
+    name: group.name,
+    usual: usd(median(group.values.slice(0, 11))),
+    ...row(group.values),
+    categories: group.categoryRows.map((category) => ({
+      id: category.id,
+      name: category.name,
+      usual: usd(median(category.values.slice(0, 11))),
+      ...row(category.values),
+    })),
+  })),
+  to_sort: row(toSortValues),
+  total: row(totalValues),
+  usual_rests_on: 11,
+  income: incomeSources,
 };
 
 const recurringItems: RecurringItem[] = [

@@ -1080,16 +1080,52 @@ export interface YearGrid {
   to_sort: MonthsRow;
   total: MonthsRow;
   usual_rests_on: number;
+  /** Income by source over the same 12 months (requirement 11.15). */
+  income: IncomeSources;
+}
+
+/** One day of the calendar (requirements 11.16 and 11.30). */
+export interface CalendarDay {
+  on: string;
+  spent: Amount;
+  /** The spending of each spending group that spent that day, in the owner's order. */
+  groups: { group_id: number; spent: Amount }[];
+  /** Spending not yet in a category. */
+  to_sort: Amount;
+  /** The money that came in that day. */
+  income: Amount;
+  /** Recurring items next due that day; 0 except on days after today in the current month. */
+  due: number;
+}
+
+/** A transaction of the calendar's month, with what it counts as. */
+export interface CalendarTransaction extends Transaction {
+  counts_as: CountsAs;
+  /** Its category's group, or null while it is to sort. */
+  group_id: number | null;
 }
 
 export interface CalendarMonth {
   month: string;
   today: string;
-  days: { on: string; spent: Amount }[];
+  days: CalendarDay[];
   total: Amount;
   before: string | null;
   after: string | null;
   history_begins_on: string | null;
+  /** Every transaction of the month, newest first (requirement 11.29). */
+  transactions: CalendarTransaction[];
+  /** The spending groups in the owner's order, which sets their colours (requirement 11.18). */
+  groups: { id: number; name: string }[];
+  /** Null until there is a whole month of history (requirement 11.31). */
+  usual_month: Amount | null;
+  usual_rests_on: number;
+  /** The usual month added up evenly by day, one figure for each day; null with no usual month. */
+  usual_to_day: Amount[] | null;
+  /** The last day counted: today in the current month, else the month's last day. */
+  through: string;
+  /** Spending still to come this month; null except in the current month. */
+  still_to_come: Amount | null;
 }
 
 export interface ByCategory {
@@ -1108,13 +1144,24 @@ export interface ByCategory {
   transactions: Transaction[];
 }
 
-export interface Income {
-  months: string[];
+/** Income from each source by month, shared by the Year grid and By category's Income. */
+export interface IncomeSources {
   sources: ({ source: string } & MonthsRow)[];
   total: MonthsRow;
   /** Null when nothing has come in. */
   latest_month: string | null;
+  /** The deposits of the latest month, newest first. */
+  latest_deposits: Transaction[];
+}
+
+/** By category with Income chosen (requirement 11.19). */
+export interface Income extends IncomeSources {
+  months: string[];
+  /** The deposits of the 12 months, newest first. */
   deposits: Transaction[];
+  /** Null until there is a whole month of history. */
+  usual_month: Amount | null;
+  usual_rests_on: number;
 }
 
 export interface Recurring {

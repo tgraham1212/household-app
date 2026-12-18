@@ -4,18 +4,18 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 ## 1. Shared shapes and test files (wave 1)
 
-- [ ] 1.1 Widen the answer types in `ui/src/api/client.ts`:
+- [x] 1.1 Widen the answer types in `ui/src/api/client.ts`:
   - `CalendarMonth` per design Decision 1;
   - `IncomeView` with `usual_month`, `usual_rests_on` and 12 months of deposits;
   - `YearGrid` with `income` and `latest_deposits`;
   - `ByCategoryPick` with `{ income: true }`.
 
   Give the engine stubs that return the new fields empty. Verify that `npm run build` (type check and build) and `uv run pytest` pass.
-- [ ] 1.2 Add sample answers for the new fields to the story and test fixtures, using invented names only, and the demo profile's busy day:
+- [x] 1.2 Add sample answers for the new fields to the story and test fixtures, using invented names only, and the demo profile's busy day:
   - a Saturday with 14 transactions in 4 groups and a transfer, inside the demo's existing amount ranges.
 
   Check it does not move the recurring finder's results. Verify that `uv run pytest tests/test_demo_profile.py tests/test_recurring.py` passes.
-- [ ] 1.3 Create the test files more than one piece writes into, even if empty:
+- [x] 1.3 Create the test files more than one piece writes into, even if empty:
   - `ui/src/screens/ByCategoryIncome.test.tsx`;
   - new test functions named in the specs' **Verified by** lines.
 
