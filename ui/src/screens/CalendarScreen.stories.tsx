@@ -12,11 +12,22 @@ const november: CalendarMonth = {
   days: Array.from({ length: 30 }, (_, index) => ({
     on: `2026-11-${String(index + 1).padStart(2, "0")}`,
     spent: { minor: index === 1 ? 161240 : index % 4 === 3 ? 0 : 1200 + ((index * 3779) % 9400), currency: "USD" },
+    groups: [],
+    to_sort: { minor: 0, currency: "USD" },
+    income: { minor: 0, currency: "USD" },
+    due: 0,
   })),
   total: { minor: 0, currency: "USD" },
   before: "2026-10",
   after: "2026-12",
   history_begins_on: "2025-06-14",
+  transactions: [],
+  groups: [],
+  usual_month: null,
+  usual_rests_on: 0,
+  usual_to_day: null,
+  through: "2026-11-30",
+  still_to_come: null,
 };
 november.total.minor = november.days.reduce((sum, day) => sum + day.spent.minor, 0);
 

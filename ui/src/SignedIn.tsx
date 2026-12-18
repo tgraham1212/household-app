@@ -290,8 +290,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const firstSpending = categoryChoices?.groups.find((group) => group.counts_as === "spending");
   const pick: ByCategoryPick | null = byPick ?? (firstSpending ? { kind: "group", id: firstSpending.id } : null);
   const byCategory = useEngine<ByCategory>(
-    shown === "cash-flow/by-category" && pick ? () => getByCategory(pick) : null,
-    [pick?.kind, pick?.id, asked],
+    shown === "cash-flow/by-category" && pick && pick.kind !== "income" ? () => getByCategory(pick) : null,
+    [pick?.kind, pick && pick.kind !== "income" ? pick.id : null, asked],
     failed,
   );
   /** An owner's change was saved: what the views show is asked for again. */

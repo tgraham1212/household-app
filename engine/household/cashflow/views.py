@@ -260,6 +260,7 @@ def year_grid(profile: OpenProfile, today: date) -> dict:
         "to_sort": _row_of(months, unsorted),
         "total": _row_of(months, total),
         "usual_rests_on": rests_on,
+        "income": _income_sources(held, months),
     }
 
 
@@ -275,14 +276,34 @@ def calendar(profile: OpenProfile, month: str | None, today: date) -> dict:
     # No stepping past the month of today, nor to a month wholly before the history.
     begins = held.history_from
     has_before = begins is None or first > periods.month_start(begins)
+    last = after - timedelta(days=1)
     return {
         "month": _month_key(first),
         "today": today.isoformat(),
-        "days": [{"on": on.isoformat(), "spent": _money(amount)} for on, amount in days.items()],
+        "days": [
+            {
+                "on": on.isoformat(),
+                "spent": _money(amount),
+                "groups": [],
+                "to_sort": _money(0),
+                "income": _money(0),
+                "due": 0,
+            }
+            for on, amount in days.items()
+        ],
         "total": _money(sum(days.values())),
         "before": _month_key(before) if has_before else None,
         "after": _month_key(after) if after <= today else None,
         "history_begins_on": held.history_from.isoformat() if held.history_from else None,
+        "transactions": [],
+        "groups": [
+            {"id": group_id, "name": name} for group_id, name, _ in _spending_groups(held.choices)
+        ],
+        "usual_month": None,
+        "usual_rests_on": 0,
+        "usual_to_day": None,
+        "through": min(today, last).isoformat(),
+        "still_to_come": None,
     }
 
 
@@ -342,32 +363,44 @@ def by_category(
     }
 
 
-def income(profile: OpenProfile, today: date) -> dict:
-    """Income from each source in each of 12 months, and the latest month's deposits
-    (requirement 11.19)."""
-    held = _read(profile)
-    months = _months(today)
+def _income_sources(held: _Profile, months: list[date]) -> dict:
+    """Income from each source in each month given, and the latest month's deposits, as the
+    Year grid and By category's Income both show them (requirements 11.15 and 11.19)."""
     sources = cash_flow.income_by_source(held.entries, months)
     listed = sorted(
         ({"source": name, **_row_of(months, amounts)} for name, amounts in sources.items()),
         key=lambda s: (-s["total"]["minor"], s["source"].casefold()),
     )
-    earned = [e for e in held.entries if e.counts_as == "income" and e.on >= months[0]]
-    latest = max((periods.month_start(e.on) for e in earned), default=None)
-    deposits = [
+    earned = {e.id for e in held.entries if e.counts_as == "income" and e.on >= months[0]}
+    latest = max(
+        (periods.month_start(e.on) for e in held.entries if e.id in earned), default=None
+    )
+    latest_deposits = [
         _transaction(held, row, {})
         for row in held.rows
-        if latest
-        and row["posted_on"] >= latest.isoformat()
-        and any(e.id == row["id"] for e in earned)
+        if latest and row["posted_on"] >= latest.isoformat() and row["id"] in earned
     ]
     total = {m: sum(s.get(m, 0) for s in sources.values()) for m in months}
     return {
-        "months": [_month_key(month) for month in months],
         "sources": listed,
         "total": _row_of(months, total),
         "latest_month": _month_key(latest) if latest else None,
-        "deposits": deposits,
+        "latest_deposits": latest_deposits,
+    }
+
+
+def income(profile: OpenProfile, today: date) -> dict:
+    """Income from each source in each of 12 months, against a usual month, with the
+    deposits (requirement 11.19)."""
+    held = _read(profile)
+    months = _months(today)
+    found = _income_sources(held, months)
+    return {
+        "months": [_month_key(month) for month in months],
+        **found,
+        "deposits": found["latest_deposits"],
+        "usual_month": None,
+        "usual_rests_on": 0,
     }
 
 

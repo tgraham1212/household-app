@@ -18,7 +18,8 @@ import { moneyFormats, monthLong, monthShort, ShadedWhole, ShadeKey, type ShowAs
 import styles from "./ByCategoryScreen.module.css";
 import { TransactionsTable } from "./views";
 
-export type ByCategoryPick = { kind: "group" | "category"; id: number };
+/** A spending group, one category, or Income (requirement 11.19). */
+export type ByCategoryPick = { kind: "group" | "category"; id: number } | { kind: "income" };
 
 /** The group or category shown, for the header: the spending groups, each also offered whole. */
 export function ByCategoryChoice({
@@ -38,7 +39,7 @@ export function ByCategoryChoice({
         compact
         wholeGroups
         groups={groups.filter((group) => group.counts_as === "spending")}
-        value={value}
+        value={value.kind === "income" ? null : value}
         onChange={(choice: CategoryChoice) => choice && onChange(choice)}
       />
     </span>

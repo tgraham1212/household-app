@@ -52,6 +52,21 @@ _SUBSCRIPTIONS = [
 ]
 # A market visited every Saturday, for amounts that vary: on a rhythm, but not a bill.
 _MARKET = "Saturday Farmers Market"
+# A busy Saturday in the demo's last month, so the calendar's day list has a full day to
+# show (requirement 11.29): known shops at amounts inside their usual ranges.
+_BUSY_SATURDAY = date(2026, 12, 5)
+_BUSY_SHOPPING = [
+    ("Greenfield Grocery", 6412, "groceries"),
+    ("Noodle Garden", 4860, "dining"),
+    ("Sunrise Bagels", 975, "dining"),
+    ("Blue Door Cafe", 1425, "dining"),
+    ("Harbor Tacos", 2210, "dining"),
+    ("Summit Fuel", 4118, "fuel"),
+    ("Lantern Books", 2247, _SHOPS["Lantern Books"]),
+    ("Trail Outfitters", 5840, _SHOPS["Trail Outfitters"]),
+    ("Northside Pharmacy", 1863, _SHOPS["Northside Pharmacy"]),
+    ("Pine & Oak Hardware", 3389, _SHOPS["Pine & Oak Hardware"]),
+]
 
 CHECKING, SAVINGS, CARD, INVESTMENT, LOAN, BROKERAGE = 1, 2, 3, 4, 5, 6
 # A second card, with its own due date, so that Debts lists two (design Decision 10).
@@ -233,6 +248,11 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
                 name = rng.choice(names)
                 label = _SHOPS[name] if group == "shops" else group
                 rows.append((CARD, day(rng.randint(1, days)), name, -amount, label))
+                spent += amount
+        # Fixed amounts, drawn after the random ones so that nothing else changes.
+        if first == _BUSY_SATURDAY.replace(day=1):
+            for name, amount, label in _BUSY_SHOPPING:
+                rows.append((CARD, _BUSY_SATURDAY, name, -amount, label))
                 spent += amount
 
         # The card is paid in full from checking: a transfer, not spending.

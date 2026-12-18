@@ -18,11 +18,22 @@ const november: CalendarMonth = {
   days: Array.from({ length: 30 }, (_, index) => ({
     on: `2026-11-${String(index + 1).padStart(2, "0")}`,
     spent: usd(index % 7 === 0 ? 0 : 1000 + index * 137),
+    groups: [],
+    to_sort: usd(0),
+    income: usd(0),
+    due: 0,
   })),
   total: usd(0),
   before: "2026-10",
   after: "2026-12",
   history_begins_on: "2025-06-14",
+  transactions: [],
+  groups: [],
+  usual_month: null,
+  usual_rests_on: 0,
+  usual_to_day: null,
+  through: "2026-11-30",
+  still_to_come: null,
 };
 november.total = usd(november.days.reduce((sum, day) => sum + day.spent.minor, 0));
 
@@ -53,6 +64,10 @@ test("days still to come show no spending, and the stepper stops at this month",
     days: Array.from({ length: 31 }, (_, index) => ({
       on: `2026-12-${String(index + 1).padStart(2, "0")}`,
       spent: usd(index < 13 ? 500 : 0),
+      groups: [],
+      to_sort: usd(0),
+      income: usd(0),
+      due: 0,
     })),
     total: usd(13 * 500),
     before: "2026-11",
@@ -69,3 +84,8 @@ test("days still to come show no spending, and the stepper stops at this month",
   fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
   expect(onChoose).toHaveBeenCalledWith("2026-11");
 });
+
+// Requirements 11.29 to 11.31, written test first by the calendar piece of cash-flow-views.
+test.todo("lists the chosen day by group");
+test.todo("marks money in and bills to come");
+test.todo("compares the month with a usual month");
