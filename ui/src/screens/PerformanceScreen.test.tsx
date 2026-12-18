@@ -129,6 +129,7 @@ test("lists each account against the S&P 500", () => {
         checks: [
           { account: brokerage, day: "2026-03-02", rebuilt: usd(4800000), balance: usd(5000000) },
           { account: brokerage, holding: "NFBND", day: "2026-12-13", rebuilt: usd(98400000), broker: usd(984000) },
+          { account: brokerage, holding: "NFSTK", below_zero: "2026-05-31" },
         ],
       }}
     />,
@@ -157,5 +158,7 @@ test("lists each account against the S&P 500", () => {
     "Brokerage …3306: On 2 Mar 2026 the value worked out from the activity was $48,000 and the balance $50,000, so past values may be wrong.",
     // A holding far from the broker's value (12.46).
     "Brokerage …3306: On 13 Dec 2026 NFBND was worth $984,000 at the app's price and $9,840 at the broker's, so its values may be wrong.",
+    // A holding that working back took below 0 shares (12.52).
+    "Brokerage …3306: Working back from the activity, NFSTK would fall below 0 shares on 31 May 2026 and before, so a sale may be missing. It is counted as 0 there.",
   ]);
 });

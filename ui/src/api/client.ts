@@ -467,6 +467,7 @@ export interface AccountPerformance {
 export type PerformanceCheck =
   | { account: InvestmentAccount; day: string; rebuilt: Amount; balance: Amount }
   | { account: InvestmentAccount; holding: string; day: string; rebuilt: Amount; broker: Amount }
+  | { account: InvestmentAccount; holding: string; below_zero: string }
   | { account: InvestmentAccount; unlisted: number };
 
 export interface Performance {

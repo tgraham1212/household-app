@@ -16,12 +16,17 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from household.money import minor_digits
+from household.sources.tiingo import BENCHMARK
 
 # A bond quoted per 100 of its face value, when no refresh says otherwise (12.45).
 BOND_UNIT = Decimal("0.01")
+# A symbol whose market prices begin this long after the benchmark's was not listed before
+# them (12.53); the days cover weekends and holidays at the start of the range asked for.
+LISTING_SLACK = timedelta(days=7)
 # A price in today's shares is kept to this many places (Calc 10).
 ADJUSTED_PLACES = Decimal("0.000001")
 
@@ -131,6 +136,16 @@ class PriceBook:
         series = self.adjusted.get(symbol)
         return series.on_or_before(day) if series else None
 
+    def listing_day(self, symbol: str | None) -> str | None:
+        """The day a symbol was listed: its first market close, when that comes more than 7
+        days after the benchmark's first (12.53); None when nothing says so."""
+        series = self.closes.get(symbol) if symbol else None
+        benchmark = self.closes.get(BENCHMARK)
+        if not series or not series.days or not benchmark or not benchmark.days:
+            return None
+        first, start = date.fromisoformat(series.days[0]), date.fromisoformat(benchmark.days[0])
+        return series.days[0] if first - start > LISTING_SLACK else None
+
     def has_market_price(self, symbol: str | None) -> bool:
         return bool(symbol) and symbol in self.closes
 
@@ -153,12 +168,15 @@ def load(connection) -> PriceBook:
         " WHERE price IS NOT NULL"
     ):
         broker.setdefault(security_id, {})[on] = Decimal(price)
-    for security_id, on, price, quantity, amount, currency in connection.execute(
-        "SELECT security_id, on_date, price, quantity, amount_minor, currency"
-        " FROM investment_activity WHERE security_id IS NOT NULL"
-        " AND (lower(kind) IN ('buy', 'sell')"
+    only = only_holdings(connection)
+    for account_id, named, on, price, quantity, amount, currency in connection.execute(
+        "SELECT account_id, security_id, on_date, price, quantity, amount_minor, currency"
+        " FROM investment_activity WHERE (lower(kind) IN ('buy', 'sell')"
         " OR (lower(kind) = 'transfer' AND lower(COALESCE(subkind, '')) <> 'split'))"
     ):
+        security_id = holding_of(named, account_id, quantity, only)
+        if security_id is None:
+            continue
         found = trade_price(price, quantity, amount, currency or "USD")
         if found is not None:
             broker.setdefault(security_id, {})[on] = found
@@ -208,6 +226,31 @@ def split_adjust(price: Decimal, day: str, splits: dict[str, Decimal]) -> Decima
     if adjusted != adjusted.quantize(ADJUSTED_PLACES):
         adjusted = adjusted.quantize(ADJUSTED_PLACES, ROUND_HALF_EVEN)
     return adjusted
+
+
+def only_holdings(connection) -> dict[int, int]:
+    """By account, its one holding besides cash, when every refresh of it lists that one
+    and no other (12.50)."""
+    held: dict[int, set[int]] = {}
+    for account_id, security_id in connection.execute(
+        "SELECT DISTINCT positions.account_id, positions.security_id FROM positions"
+        " JOIN securities ON securities.id = positions.security_id"
+        " WHERE COALESCE(securities.cash_like, 0) = 0"
+    ):
+        held.setdefault(account_id, set()).add(security_id)
+    return {account: next(iter(ids)) for account, ids in held.items() if len(ids) == 1}
+
+
+def holding_of(
+    security_id: int | None, account_id: int, quantity: str | None, only: dict[int, int]
+) -> int | None:
+    """An activity item's holding: the one it names, or else, when it carries shares, its
+    account's only holding (12.50)."""
+    if security_id is not None:
+        return security_id
+    if quantity is None or Decimal(quantity) == 0:
+        return None
+    return only.get(account_id)
 
 
 def trade_price(

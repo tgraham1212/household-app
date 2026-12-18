@@ -19,13 +19,13 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 ## 2. Rebuilding the past
 
-- [ ] 2.1 Test first, then give items with shares and no holding named to an account's only holding (Decision 1, 12.50). Verify with `tests/test_investment_returns.py::test_items_with_no_holding_belong_to_the_only_holding`, covering its three scenarios.
-- [ ] 2.2 Test first, then count shares on a deposit or contribution as shares put in (Decision 3, 12.51). Verify with `test_shares_with_a_deposit_are_put_in`: 5 shares in, cash unchanged, 150.00 USD put in.
-- [ ] 2.3 Test first, then stop shares at 0 and record the first such day per account (Decision 4, 12.52). Verify with `test_past_shares_never_go_below_zero`, using the "A sale never sent" scenario.
-- [ ] 2.4 Test first, then hold no shares of a security before its listing day (Decision 5, 12.53). Verify with `test_a_stock_is_not_held_before_it_is_listed`, covering:
+- [x] 2.1 Test first, then give items with shares and no holding named to an account's only holding (Decision 1, 12.50). Verify with `tests/test_investment_returns.py::test_items_with_no_holding_belong_to_the_only_holding`, covering its three scenarios.
+- [x] 2.2 Test first, then count shares on a deposit or contribution as shares put in (Decision 3, 12.51). Verify with `test_shares_with_a_deposit_are_put_in`: 5 shares in, cash unchanged, 150.00 USD put in.
+- [x] 2.3 Test first, then stop shares at 0 and record the first such day per account (Decision 4, 12.52). Verify with `test_past_shares_never_go_below_zero`, using the "A sale never sent" scenario.
+- [x] 2.4 Test first, then hold no shares of a security before its listing day (Decision 5, 12.53). Verify with `test_a_stock_is_not_held_before_it_is_listed`, covering:
   - both scenarios;
   - a profile with no benchmark prices, which is unchanged.
-- [ ] 2.5 Update Calc 11 in `docs/calculations.md` with the four rules. Verify that the calculations-doc check passes, and that `tests/test_demo_profile.py` still passes with the demo's figures unchanged.
+- [x] 2.5 Update Calc 11 in `docs/calculations.md` with the four rules. Verify that the calculations-doc check passes, and that `tests/test_demo_profile.py` still passes with the demo's figures unchanged.
 
 ## 3. Net worth
 

@@ -575,6 +575,16 @@ def performance(profile: OpenProfile, today: date, period: str = "2Y", accounts:
                     "broker": _money(far["broker"]),
                 }
             )
+        # Each holding that working back took below 0 shares, with the latest such day (12.52).
+        for below in history.below_zero:
+            security = held.securities[below["security_id"]]
+            checks.append(
+                {
+                    "account": _account(held, account_id),
+                    "holding": security["symbol"] or security["name"] or "A holding",
+                    "below_zero": below["day"],
+                }
+            )
         if history.unlisted:
             checks.append(
                 {"account": _account(held, account_id), "unlisted": len(history.unlisted)}

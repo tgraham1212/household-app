@@ -79,7 +79,7 @@ The app SHALL count shares carried by a deposit or contribution entry as shares 
 - **THEN** the account holds 5 more shares of the fund from 2026-11-30, its cash does not change, and 150.00 USD is money put in that day
 
 ### Requirement: 12.52 Past shares never go below zero
-The app SHALL hold no fewer than 0 shares of a security on any past day, and name each account and day where working back from a refresh would have given fewer.
+The app SHALL hold no fewer than 0 shares of a security on any past day, and name each account and holding with the latest day on which working back from a refresh would have given fewer.
 
 **Rationale:** A sale the broker never sent made working back give negative shares, which pulled the line down (#83). The money from that sale is already in today's cash.
 **Traces to:** 12, 12.9, 12.18
@@ -87,7 +87,7 @@ The app SHALL hold no fewer than 0 shares of a security on any past day, and nam
 
 #### Scenario: A sale never sent
 - **WHEN** an account holds no `NFSTK` today, bought 30 on 2026-03-02 and 20 on 2026-06-01, and no sale was sent
-- **THEN** it holds 0 `NFSTK` on every day from 2026-03-02, and the account is named with the first day it would have held fewer than 0
+- **THEN** it holds 0 `NFSTK` on every day, and the account and `NFSTK` are named with 31 May 2026, the latest day it would have held fewer than 0
 
 ### Requirement: 12.53 A stock is not held before it is listed
 The app SHALL hold none of a security on days before the market's first price for it, when that first price comes more than 7 days after the market's first price of the benchmark.
