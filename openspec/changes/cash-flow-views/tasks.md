@@ -50,15 +50,15 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
 ## 4. Calendar screen (wave 2, piece C)
 
-- [ ] 4.1 Test first, then add an optional `reference` line to `TrendChart`: dashed, quiet, labelled at its end. Verify with a `TrendChart.test.tsx` case and a story.
-- [ ] 4.2 Test first, then build the month grid (requirements 11.16 and 11.30):
+- [x] 4.1 Test first, then add an optional `reference` line to `TrendChart`: dashed, quiet, labelled at its end. Verify with a `TrendChart.test.tsx` case and a story.
+- [x] 4.2 Test first, then build the month grid (requirements 11.16 and 11.30):
   - taller day cells, at least 72 px, filling the window down to the chart;
   - each cell with its spent figure, a bar split by group, "+$N in", and "N due" on later days;
   - a day chosen with a button, marked by an outline;
   - no legend.
 
   Verify with `CalendarScreen.test.tsx::shows each day's spending` and `::marks money in and bills to come`.
-- [ ] 4.3 Test first, then build the day list beside the month (requirement 11.29):
+- [x] 4.3 Test first, then build the day list beside the month (requirement 11.29):
   - groups in the owner's order, each with a swatch and subtotal;
   - To sort, then money in, then "Not counted" transfers;
   - the day's spending as the total;
@@ -66,8 +66,8 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
   - a line for an empty day.
 
   Verify with `::lists the chosen day by group`.
-- [ ] 4.4 Test first, then add the figures (spent so far, usual by now, biggest day, still to come) and the "Added up by day" chart against `usual_to_day` (requirement 11.31). Verify with `::compares the month with a usual month`, including a past month and no usual month.
-- [ ] 4.5 Update the Calendar section of `docs/cash-flow.md`. Verify that the feature-docs check passes.
+- [x] 4.4 Test first, then add the figures (spent so far, usual by now, biggest day, still to come) and the "Added up by day" chart against `usual_to_day` (requirement 11.31). Verify with `::compares the month with a usual month`, including a past month and no usual month.
+- [x] 4.5 Update the Calendar section of `docs/cash-flow.md`. Verify that the feature-docs check passes.
 
 ## 5. Join, checks and look (wave 3)
 

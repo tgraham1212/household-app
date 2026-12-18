@@ -118,7 +118,7 @@ Each view's screen is in `ui/src/screens/`, named in the last column.
 |---|---|---|---|
 | Overview | `GET /api/overview` | Net worth and its change, spent, income, saved, the usual month and the usual for the period (Calc 7), spending by group against the usual, the 10 latest transactions; for MTD, Coming up, still to come and left at month end (Calc 8) | `OverviewScreen.tsx` |
 | Cash flow › Year grid | `GET /api/cash-flow/year-grid` | Spending of each group and category in each of 12 months, with each row's usual month | `YearGridScreen.tsx` |
-| Cash flow › Calendar | `GET /api/cash-flow/calendar` | Spending on each day of one month | `CalendarScreen.tsx` |
+| Cash flow › Calendar | `GET /api/cash-flow/calendar` | One month by day: each day's spending split by group in the owner's order, the money that came in, and the recurring items due on days after today; the chosen day's transactions by group (the latest day with one is chosen first); spent so far against a usual month spread evenly over its days (Calc 8), the biggest day and, this month, what is still to come; and the spending added up by day against the usual line | `CalendarScreen.tsx` |
 | Cash flow › By category | `GET /api/cash-flow/by-category` | One group's or category's 12 months against its usual month, and its transactions | `ByCategoryScreen.tsx` |
 | Cash flow › Income | `GET /api/cash-flow/income` | Income from each source in each of 12 months, and the latest month's deposits | `IncomeScreen.tsx` |
 | Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm, money in and out a month, and vendors to sort (Calc 6) | `RecurringScreen.tsx` |

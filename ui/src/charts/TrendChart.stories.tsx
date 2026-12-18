@@ -32,5 +32,15 @@ type Story = StoryObj<typeof meta>;
 /** The dashed line is the middle of the projection; the band is its likely range. */
 export const WithAProjection: Story = { args: { projection } };
 
+/** A quiet dashed level to compare against, named at its end; it is not a projection. */
+export const WithAReference: Story = {
+  args: {
+    reference: {
+      name: "usual month",
+      points: netWorth.map(({ label, value }, index) => ({ label, value: Math.round(value * (0.7 + index * 0.02)) })),
+    },
+  },
+};
+
 /** One series needs no legend: the title says what the line is. */
 export const WhatHasHappened: Story = {};
