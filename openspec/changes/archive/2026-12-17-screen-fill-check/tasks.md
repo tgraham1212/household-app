@@ -54,8 +54,13 @@ tests come first and are seen failing before the code changes.
 ## 5. All checks, the owner's look, and the pull request
 
 - [ ] 5.1 Run every check: `uv run ruff check`, `uv run pytest` (window tests included), `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run test:fill`. Verify all pass.
-- [ ] 5.2 In-person check (the owner): open the app on the owner's 4K window, close to maximized, and look at Overview (1Y), Performance, Monthly and Net worth. Verify the charts reach across, grow taller, and the bottom of the window isn't left empty. Then open the window at its first size and confirm the screens look as before.
-- [ ] 5.3 Push `screen-fill-check` and open one pull request that closes #21, #19 and #20 and names #51. Verify Checks (with the new step), Window and Secret scan are green, and post the status on #51, #21, #19 and #20.
+- [x] 5.2 In-person check (the owner): open the app on the owner's 4K window, close to maximized, and look at Overview (1Y), Performance, Monthly and Net worth. Verify the charts reach across, grow taller, and the bottom of the window isn't left empty. Then open the window at its first size and confirm the screens look as before.
+
+  Result (2026-12-17, after merge):
+  - The charts reach across, but they grow too freely. Maximized, the Overview's Net worth chart takes the window's height while the table beside it stops halfway. With the window smaller, chart and table line up, which the owner prefers.
+  - The owner chose: a chart beside a table is as tall as that table, and a chart alone across the width grows only up to a cap. That is a follow-up change.
+  - The cash chart's overlapping names went to #67. The follow-up also adds a check for overlapping text.
+- [x] 5.3 Push `screen-fill-check` and open one pull request that closes #21, #19 and #20 and names #51. Verify Checks (with the new step), Window and Secret scan are green, and post the status on #51, #21, #19 and #20.
 
 ## Workflow follow-up
 
