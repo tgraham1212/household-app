@@ -22,6 +22,7 @@ from household.calculations import (
 )
 from household.calculations.categories import Category, Choices
 from household.calculations.vendors import vendor_key
+from household.cashflow import recurring_ahead
 from household.cashflow.records import CashFlowProblem, read_choices
 from household.connections.views import money
 from household.investments import views as investment_views
@@ -477,7 +478,7 @@ def income(profile: OpenProfile, today: date) -> dict:
 # -- recurring ------------------------------------------------------------------------
 
 
-def _item(held: _Profile, item: recurring.Item) -> dict:
+def _item(held: _Profile, item: recurring.Item, today: date | None = None) -> dict:
     newest = held.sorted_by_id[item.transaction_ids[-1]]
     category = newest.category
     counts = categories.counts_as(newest, -1 if item.direction == "out" else 1)
@@ -496,7 +497,7 @@ def _item(held: _Profile, item: recurring.Item) -> dict:
         "last_on": item.last_on.isoformat(),
         "next_on": item.next_on.isoformat() if item.next_on else None,
         # The days after today it is due, to the end of the 12th month (requirement 11.33).
-        "due": [],
+        "due": [d.isoformat() for d in recurring_ahead.due(item, today)] if today else [],
         "visits": item.visits,
         "a_year": _money(item.per_year_minor) if counts != "not_counted" else None,
         "decided_by_owner": item.decided_by_owner,
@@ -528,7 +529,7 @@ def recurring_view(profile: OpenProfile, today: date) -> dict:
     sort (requirement 11.20)."""
     held = _read(profile)
     found = _recurring_found(held, today)
-    items = [_item(held, item) for item in found.recurring]
+    items = [_item(held, item, today) for item in found.recurring]
     a_month = {"in": Fraction(0), "out": Fraction(0)}
     for item, shown in zip(found.recurring, items, strict=True):
         if shown["counts_as"] != "not_counted":
@@ -540,22 +541,30 @@ def recurring_view(profile: OpenProfile, today: date) -> dict:
         for rhythm in recurring.RHYTHMS
         if any(i["rhythm"] == rhythm for i in items)
     ]
+    rows = [
+        recurring_ahead.Row(item, shown["counts_as"])
+        for item, shown in zip(found.recurring, items, strict=True)
+    ]
+    soon = recurring_ahead.due_soon(rows, today)
     return {
         "in_a_month": _money(round(a_month["in"])),
         "out_a_month": _money(round(a_month["out"])),
         "groups": groups,
-        "to_sort": [_item(held, item) for item in found.to_sort],
+        "to_sort": [_item(held, item, today) for item in found.to_sort],
         # How many recurring items count as spending (requirement 11.32).
-        "bills": 0,
+        "bills": recurring_ahead.count_bills(rows),
         # The bills due on the 30 days after today: their sum, count and last day.
         "due_soon": {
-            "amount": _money(0),
-            "count": 0,
-            "through": (today + timedelta(days=30)).isoformat(),
+            "amount": _money(soon["amount_minor"]),
+            "count": soon["count"],
+            "through": soon["through"].isoformat(),
         },
         # The 12 calendar months from this one, each with the bills due after today
         # (requirement 11.34).
-        "months_ahead": [],
+        "months_ahead": [
+            {"month": m["month"], "bills": _money(m["bills_minor"])}
+            for m in recurring_ahead.months_ahead(rows, today)
+        ],
     }
 
 

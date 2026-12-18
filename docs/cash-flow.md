@@ -13,6 +13,8 @@ a bank or to Plaid, and the app still cannot change anything at an institution
   `engine/household/calculations/vendors.py` (the vendor name of a transaction, Calc 4),
   `engine/household/calculations/categories.py` (the category of a transaction, Calc 5),
   `engine/household/calculations/recurring.py` (recurring items, Calc 6),
+  `engine/household/cashflow/recurring_ahead.py` (their due days, due soon and bills by
+  month, Calc 6),
   `engine/household/calculations/periods.py` (periods and the usual, Calc 7),
   `engine/household/calculations/cash_flow.py` (the sums, Calc 8),
   `engine/household/calculations/net_worth.py` (net worth, Calc 9),
@@ -22,7 +24,8 @@ a bank or to Plaid, and the app still cannot change anything at an institution
   cash flow screens share)
 - **Runs:** each time a view is opened, on what the profile holds then; and when you change a
   category, a rule, a label match or a recurring mark
-- **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_cash_flow.py`,
+- **Tests:** `tests/test_categories.py`, `tests/test_recurring.py`, `tests/test_recurring_ahead.py`,
+  `tests/test_cash_flow.py`,
   `tests/test_overview.py`, `tests/test_cash_flow_api.py`, `tests/test_refresh.py`,
   `tests/test_layout.py`, `tests/test_demo_profile.py`, and each screen's `.test.tsx` beside it
   in `ui/src/screens/`
@@ -100,6 +103,17 @@ Each item's next date is its last date plus its rhythm. An item with no visit fo
 rhythm lengths has ended and is no longer listed. The rules are written out in Calc 6 of
 `docs/calculations.md`.
 
+The Recurring view shows, across the top, the recurring money in and out a month (with how
+many bills that is), what is left, and what the bills due in the next 30 days come to, with
+their count and last day. Under them each rhythm has a table of vendor, category, usual
+amount, a line of dots and the amount over a year. The line runs over the next 12 calendar
+months, shared by every row, with a dot on each day the item is due after today. A dot's area
+grows with the amount; money in is a filled dot in the colour the Calendar gives money in, a
+bill a filled dot in the colour of money out, and a transfer a hollow ring, with "not
+counted" in place of its year. Under the list, "Bills ahead by month" is a column chart of
+what the bills due after today come to in each of those months, so a month with a quarterly or
+yearly bill stands out. Money in and transfers are left out of the bills.
+
 ## Periods, the usual month and net worth
 
 The Overview's periods all start on the 1st of a month and run through today: MTD, 3M,
@@ -121,7 +135,7 @@ Each view's screen is in `ui/src/screens/`, named in the last column.
 | Cash flow › Calendar | `GET /api/cash-flow/calendar` | One month by day: each day's spending split by group in the owner's order, the money that came in, and the recurring bills due on days after today; the chosen day's transactions by group (the latest day with one is chosen first); spent so far against a usual month spread evenly over its days (Calc 8), the biggest day and, this month, what is still to come; and the spending added up by day against the usual line | `CalendarScreen.tsx` |
 | Cash flow › By category | `GET /api/cash-flow/by-category` | One group's or category's 12 months as a chart, a group's categories' shares, each month against its usual month, and its transactions | `ByCategoryScreen.tsx` |
 | Cash flow › By category, Income chosen | `GET /api/cash-flow/income` | Income from each source in each of 12 months as a chart, each source's 12 months and share, each month against a usual month of income, and the deposits of the 12 months | `ByCategoryIncome.tsx` |
-| Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm, money in and out a month, and vendors to sort (Calc 6) | `RecurringScreen.tsx` |
+| Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm with their due days over 12 months, money in and out a month, bills due in the next 30 days, bills by month, and vendors to sort (Calc 6) | `RecurringScreen.tsx` |
 | Cash flow › Register | `GET /api/transactions` | Each transaction's category, where it came from, its vendor and bank label, and how often it repeats; filters All, To sort, Recurring and One-time | `TransactionsScreen.tsx`, `TransactionPanel.tsx` |
 | Settings › Categories | `GET /api/categories` | Groups and categories, vendor rules, and the bank labels seen in the last 12 months | `CategoriesScreen.tsx` |
 

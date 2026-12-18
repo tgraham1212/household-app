@@ -79,6 +79,7 @@ class Bill:
     last_on: date
     next_on: date
     essential: bool = False
+    days: tuple[int, int] | None = None  # twice a month: its two days of the month
 
     @property
     def a_month_minor(self) -> int:
@@ -247,7 +248,7 @@ def due_dates(bill: Bill, start: date, end: date) -> list[date]:
             found.append(day)
             day = day + timedelta(days=step)
     elif bill.rhythm == recurring.TWICE_MONTHLY:
-        usual = sorted({bill.last_on.day, anchor.day})
+        usual = sorted(bill.days or {bill.last_on.day, anchor.day})
         month = periods.month_start(start)
         while month <= end:
             for number in usual:

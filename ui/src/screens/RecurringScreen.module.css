@@ -35,29 +35,11 @@
   color: var(--color-text-quiet);
 }
 
-/* The rhythms' tables line up as one list. */
+/* The rhythms' tables line up as one list: the dots of every row share the month axis. */
 .rhythm table {
   table-layout: fixed;
   width: 100%;
   min-width: 860px;
-}
-
-/* The later tables' headings stay for screen readers, kept in the table's
-   layout at no height so their columns take the same widths as the first. */
-.rhythm thead[class] {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
-}
-
-.rhythm thead[class] th {
-  height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  border: 0;
-  font-size: 0;
-  line-height: 0;
 }
 
 .rhythm :is(th, td):nth-child(1) {
@@ -65,31 +47,61 @@
 }
 
 .rhythm :is(th, td):nth-child(2) {
-  width: 11%;
+  width: 14%;
 }
 
 .rhythm :is(th, td):nth-child(3) {
-  width: 13%;
+  width: 11%;
 }
 
 .rhythm :is(th, td):nth-child(4) {
-  width: 15%;
+  width: 41%;
 }
 
 .rhythm :is(th, td):nth-child(5) {
-  width: 12%;
-}
-
-.rhythm :is(th, td):nth-child(6),
-.rhythm :is(th, td):nth-child(7) {
-  width: 8%;
-}
-
-.rhythm :is(th, td):nth-child(8) {
-  width: 9%;
+  width: 10%;
 }
 
 .rhythm :is(th, td) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The dots' column keeps its drawing to the edge, and its month names too. */
+.rhythm :is(th, td):nth-child(4) {
+  overflow: visible;
+  padding-left: var(--space-5);
+  padding-right: var(--space-5);
+}
+
+/* What the dots mean, above the first table. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-quiet);
+  font-size: var(--text-sm);
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.key li[data-kind="in"] circle {
+  fill: var(--color-gain);
+}
+
+.key li[data-kind="bill"] circle {
+  fill: var(--color-loss);
+}
+
+.key li[data-kind="transfer"] circle {
+  fill: none;
+  stroke: var(--color-mark-muted);
+  stroke-width: 1.5;
 }
