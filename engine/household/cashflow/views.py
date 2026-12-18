@@ -33,6 +33,7 @@ GRID_MONTHS = 12
 LATEST = 10  # transactions on the Overview
 SHOW = ("all", "to_sort", "recurring", "one_time")
 PAGE = 100
+LATEST_OTHER = 8  # a vendor's other visits beside the Register
 _FROM = {
     categories.OWNER: "you",
     categories.VENDOR_RULE: "rule",
@@ -199,6 +200,11 @@ def transactions(
             raise CashFlowProblem("missing", "There is no such account.")
         account = held.accounts[account_id]
     mine = [row for row in held.rows if account_id is None or row["account_id"] == account_id]
+    named = None
+    if vendor:
+        # Either direction: a refund at the shop is listed with its visits.
+        mine = [row for row in mine if vendor_key(held.sorted_by_id[row["id"]].vendor) == vendor]
+        named = mine[0] if mine else None
     repeats = _repeats(held, today)
     to_sort = [row for row in mine if held.sorted_by_id[row["id"]].category is None]
     chosen = {
@@ -219,8 +225,8 @@ def transactions(
         "pages": pages,
         "show": show,
         "history_begins_on": min((row["posted_on"] for row in mine), default=None),
-        # The vendor the list is narrowed to, by its name, or None.
-        "vendor": None,
+        # The vendor the list is narrowed to, by its name (its key when none match), or None.
+        "vendor": (held.sorted_by_id[named["id"]].vendor if named else vendor) if vendor else None,
     }
 
 
@@ -230,17 +236,54 @@ def vendor_history(profile: OpenProfile, transaction_id: int, today: date) -> di
     held = _read(profile)
     if transaction_id not in held.sorted_by_id:
         raise CashFlowProblem("missing", "There is no such transaction.")
+    chosen = next(row for row in held.rows if row["id"] == transaction_id)
+    name = held.sorted_by_id[transaction_id].vendor
+    key = vendor_key(name)
+    out = (chosen["amount_minor"] or 0) < 0
+    same = [
+        row
+        for row in held.rows  # newest first
+        if row["amount_minor"] is not None
+        and (row["amount_minor"] < 0) == out
+        and vendor_key(held.sorted_by_id[row["id"]].vendor) == key
+    ]
+    amounts = sorted(abs(row["amount_minor"]) for row in same)
+    middle = len(amounts) // 2
+    if not amounts:
+        usual = 0
+    elif len(amounts) % 2:
+        usual = amounts[middle]
+    else:
+        usual = round(Fraction(amounts[middle - 1] + amounts[middle], 2))
+    direction = "out" if out else "in"
+    found = recurring.find(_visits(held), held.decisions, today, keep_ended=True)
+    rhythm = next(
+        (
+            item.rhythm
+            for item in found.recurring
+            if item.direction == direction and vendor_key(item.vendor) == key
+        ),
+        None,
+    )
+    by_month: dict[str, int] = defaultdict(int)
+    for row in same:
+        by_month[row["posted_on"][:7]] += abs(row["amount_minor"])
+    months = [_month_key(month) for month in _months(today)]
+    repeats = _repeats(held, today)
     return {
-        "vendor": "",
-        "key": "",
-        "direction": "out",
-        "count": 0,
-        "first_on": None,
-        "usual": _money(0),
-        "rhythm": None,
-        "months": [],
-        "total": _money(0),
-        "latest": [],
+        "vendor": name,
+        "key": key,
+        "direction": direction,
+        "count": len(same),
+        "first_on": same[-1]["posted_on"] if same else None,
+        "usual": _money(usual),
+        "rhythm": rhythm,
+        "months": [{"month": month, "total": _money(by_month.get(month, 0))} for month in months],
+        "total": _money(sum(by_month.get(month, 0) for month in months)),
+        "latest": [
+            _transaction(held, row, repeats)
+            for row in [r for r in same if r["id"] != transaction_id][:LATEST_OTHER]
+        ],
     }
 
 

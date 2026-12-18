@@ -47,6 +47,7 @@ import {
   listAccounts,
   listConnections,
   listHoldings,
+  getVendorHistory,
   listTransactions,
   Refusal,
   refreshConnections,
@@ -118,7 +119,7 @@ import { HoldingsChoice, HoldingsScreen } from "./screens/HoldingsScreen";
 import { PerformanceChoice, PerformanceScreen } from "./screens/PerformanceScreen";
 import { TradesChoice, TradesScreen } from "./screens/TradesScreen";
 import { StatusScreen } from "./screens/StatusScreen";
-import { AccountPicker, RegisterFilters, TransactionsScreen } from "./screens/TransactionsScreen";
+import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./screens/TransactionsScreen";
 import { FIRST_PLACE, firstView, isBuilt, knownPlace, SECTIONS, SETTINGS } from "./menu";
 import { usePlaceHistory } from "./placeHistory";
 
@@ -151,10 +152,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   // The Overview opens on the month to date (requirement 11.23).
   const [period, setPeriod] = useState<Period>("MTD");
   // The Register opens on all accounts together; a null id is all of them.
-  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number; show: Show }>({
+  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number; show: Show; vendor: string | null }>({
     id: null,
     page: 1,
     show: "all",
+    vendor: null,
   });
   const [registerRow, setRegisterRow] = useState<number | null>(null);
   // Cash flow's own choices: the calendar's month (none is this month), and By category's
@@ -228,8 +230,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const shown = `${place.section}/${place.view}`;
   const asked = refreshed + changes;
   const registerPage = useEngine<TransactionPage>(
-    shown === "cash-flow/register" ? () => listTransactions(registerAt.id, registerAt.page, registerAt.show) : null,
-    [registerAt.id, registerAt.page, registerAt.show, asked],
+    shown === "cash-flow/register" ? () => listTransactions(registerAt.id, registerAt.page, registerAt.show, registerAt.vendor) : null,
+    [registerAt.id, registerAt.page, registerAt.show, registerAt.vendor, asked],
     failed,
   );
   const holdings = useEngine<Holdings>(
@@ -360,7 +362,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         detail={detail}
         onChoose={setChosenId}
         onOpenRegister={(id) => {
-          setRegisterAt({ id, page: 1, show: "all" });
+          setRegisterAt({ id, page: 1, show: "all", vendor: null });
           go("cash-flow", "register");
         }}
         onOpenHoldings={() => go("investments", "holdings")}
@@ -404,6 +406,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
           setProblem(null);
           setTransactionCategory(id, categoryId, everyTime).then(changed, failed);
         }}
+        onVendor={getVendorHistory}
+        onShowVendor={(vendor) => setRegisterAt({ id: null, page: 1, show: "all", vendor })}
       />
     );
   } else if (shown === "cash-flow/recurring" && recurring) {
@@ -567,6 +571,12 @@ export function SignedIn({ status, onLock }: SignedInProps) {
           toSort={registerPage?.to_sort ?? 0}
           onShow={(show) => setRegisterAt({ ...registerAt, show, page: 1 })}
         />
+        {registerAt.vendor !== null && (
+          <RegisterVendor
+            vendor={registerPage?.vendor ?? registerAt.vendor}
+            onClear={() => setRegisterAt({ ...registerAt, vendor: null, page: 1 })}
+          />
+        )}
         <AccountPicker
           accounts={accounts}
           chosenId={registerAt.id}

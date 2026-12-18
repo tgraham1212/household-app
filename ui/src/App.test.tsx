@@ -25,6 +25,7 @@ import {
   RECOVERY_KEY,
   recurring,
   transactionPage,
+  vendorHistory,
   yearGrid,
 } from "./fixtures/sample";
 
@@ -42,6 +43,7 @@ vi.mock("./api/client", async (original) => ({
   listConnections: vi.fn(),
   listHoldings: vi.fn(),
   listTransactions: vi.fn(),
+  getVendorHistory: vi.fn(),
   refreshConnections: vi.fn(),
   getOverview: vi.fn(),
   getIncome: vi.fn(),
@@ -84,6 +86,7 @@ beforeEach(() => {
   engine.listConnections.mockResolvedValue(connections);
   engine.listHoldings.mockResolvedValue(holdings);
   engine.listTransactions.mockResolvedValue(transactionPage);
+  engine.getVendorHistory.mockResolvedValue(vendorHistory);
   engine.getOverview.mockResolvedValue(overviewMtd);
   engine.getIncome.mockResolvedValue(income);
   engine.getRecurring.mockResolvedValue(recurring);
@@ -512,13 +515,13 @@ test("each view is reached from the header", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Register" }));
   expect(await screen.findByText(/History begins/)).toBeTruthy();
   // The Register opens on all accounts together, and the picker narrows it to one.
-  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all");
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null);
   const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
   expect(picker.selectedOptions[0].textContent).toBe("All accounts");
   fireEvent.change(picker, { target: { value: String(accounts[2].id) } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1, "all"));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1, "all", null));
   fireEvent.change(picker, { target: { value: "all" } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all"));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
   expect(await screen.findByRole("heading", { name: "Holdings" })).toBeTruthy();

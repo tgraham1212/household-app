@@ -4,12 +4,18 @@
 
 import { useEffect, useState } from "react";
 
-import type { CategoryGroup, Transaction } from "../api/client";
+import type { CategoryGroup, Transaction, VendorHistory } from "../api/client";
+import { ChartBox } from "../charts/ChartBox";
+import { ColumnsAgainstUsual } from "../charts/ColumnsAgainstUsual";
 import { Button } from "../components/Button";
 import { CategorySelect, type CategoryChoice } from "../components/CategorySelect";
 import { Checkbox } from "../components/Checkbox";
+import { DataTable } from "../components/DataTable";
+import { FigureRow } from "../components/FigureRow";
+import { Money } from "../components/Money";
 import { Panel } from "../components/Panel";
 import { formatDay } from "../format/dates";
+import { moneyFormats, monthShort } from "./cashFlowParts";
 import styles from "./TransactionPanel.module.css";
 import { AmountOrNot, bankLabelWords, NotGiven, RHYTHM_WORDS } from "./views";
 
@@ -139,6 +145,99 @@ export function TransactionPanel({ transaction, groups, account, onReach, onSave
           Cancel
         </Button>
       </div>
+    </Panel>
+  );
+}
+
+export interface VendorPanelProps {
+  /** The chosen transaction: its vendor's history is asked for when it changes. */
+  transactionId: number;
+  /** The chosen transaction's category, named under the 12 months' total. */
+  category: string | null;
+  onVendor: (transactionId: number) => Promise<VendorHistory>;
+  /** Called with the vendor's key to list only its transactions. */
+  onShowVendor: (key: string) => void;
+}
+
+/** "1 time", "76 times". */
+function times(count: number): string {
+  return count === 1 ? "1 time" : `${count.toLocaleString("en-US")} times`;
+}
+
+/**
+ * The chosen transaction's vendor, under its panel (requirement 11.35): how often it
+ * has been seen, the usual amount, the last 12 months, and the latest other times.
+ */
+export function VendorPanel({ transactionId, category, onVendor, onShowVendor }: VendorPanelProps) {
+  const [found, setFound] = useState<VendorHistory | null>(null);
+
+  useEffect(() => {
+    let open = true;
+    setFound(null);
+    Promise.resolve(onVendor(transactionId)).then(
+      (answer) => open && answer && setFound(answer),
+      () => {},
+    );
+    return () => {
+      open = false;
+    };
+  }, [transactionId, onVendor]);
+
+  if (found === null) return null;
+  const { usual, total, latest } = found;
+  const currency = total.currency;
+  return (
+    <Panel title={found.vendor} note="last 12 months">
+      <FigureRow
+        noWrap
+        figures={[
+          {
+            label: "Seen",
+            value: times(found.count),
+            note: found.first_on && `since ${monthShort(found.first_on)} ${found.first_on.slice(0, 4)}`,
+          },
+          {
+            label: "Usual visit",
+            value: <Money minor={usual.minor} currency={usual.currency} />,
+            note: found.rhythm && `about ${RHYTHM_WORDS[found.rhythm]}`,
+          },
+          { label: "12 months", value: <Money minor={total.minor} currency={currency} whole />, note: category },
+        ]}
+      />
+      <div className={styles.bars}>
+        <ChartBox height={170} fallbackWidth={420} grow="window">
+          {(size) => (
+            <ColumnsAgainstUsual
+              title={`${found.vendor}, month by month`}
+              labels={found.months.map((month) => monthShort(month.month))}
+              values={found.months.map((month) => month.total.minor)}
+              usual={null}
+              {...size}
+              {...moneyFormats(currency)}
+            />
+          )}
+        </ChartBox>
+      </div>
+      <h3 className={styles.others}>Other times</h3>
+      {latest.length === 0 ? (
+        <p className={styles.quiet}>No other visits.</p>
+      ) : (
+        <>
+          <DataTable
+            caption={`Other times at ${found.vendor}`}
+            rows={latest}
+            rowKey={(row) => String(row.id)}
+            columns={[
+              { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
+              { id: "account", header: "Account", cell: (row) => row.account ?? <NotGiven /> },
+              { id: "amount", header: "Amount", align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
+            ]}
+          />
+          <Button kind="link" onClick={() => onShowVendor(found.key)}>
+            Show all {found.count.toLocaleString("en-US")} in the list
+          </Button>
+        </>
+      )}
     </Panel>
   );
 }

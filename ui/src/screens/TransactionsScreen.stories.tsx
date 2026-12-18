@@ -2,8 +2,16 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import type { Show, Transaction } from "../api/client";
-import { accounts, allAccountsPage, categoryRef, startingGroups, transactionPage } from "../fixtures/sample";
-import { AccountPicker, RegisterFilters, TransactionsScreen } from "./TransactionsScreen";
+import {
+  accounts,
+  allAccountsPage,
+  categoryRef,
+  startingGroups,
+  transactionPage,
+  vendorHistory,
+  vendorSeenOnce,
+} from "../fixtures/sample";
+import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./TransactionsScreen";
 
 const meta = {
   title: "Screens/Cash flow, Register",
@@ -87,6 +95,18 @@ export const WithPanel: Story = {
   args: { page: registerPage, chosenId: 3410, ...panel },
 };
 
+/** The vendor of the chosen transaction beneath it: 76 visits, a weekly rhythm, 12 bars. */
+export const WithVendor: Story = {
+  name: "with the vendor",
+  args: { page: registerPage, chosenId: 3410, ...panel, onVendor: async () => vendorHistory, onShowVendor: () => {} },
+};
+
+/** A vendor seen once has no other visits to list. */
+export const VendorSeenOnce: Story = {
+  name: "a vendor seen once",
+  args: { page: registerPage, chosenId: 3410, ...panel, onVendor: async () => vendorSeenOnce, onShowVendor: () => {} },
+};
+
 /** Only what is still to sort. */
 export const ToSort: Story = {
   name: "to sort",
@@ -154,6 +174,7 @@ export const Controls: Story = {
     return (
       <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-4) var(--space-5)" }}>
         <RegisterFilters show={show} toSort={3} onShow={setShow} />
+        <RegisterVendor vendor="Saturday Market" onClear={() => {}} />
         <AccountPicker accounts={accounts} chosenId={null} onChoose={() => {}} />
       </div>
     );

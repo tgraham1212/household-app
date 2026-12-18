@@ -179,6 +179,21 @@ merchant's name it is used as it is, since it is already the same on each visit.
 The owner's "every time" rules and recurring marks are kept by the key, so a rule set on
 "Corner Market" also applies to "CORNER MARKET".
 
+**A vendor's history:** Beside the Register, the chosen transaction's vendor is looked up by
+its key, in the same direction: money out for a payment, money in for a refund or a
+deposit, so a refund at a shop is not one of the shop's visits. From those transactions:
+
+- the count, and the date of the first;
+- the usual visit, the median of the amounts as a positive figure (the mean of the two
+  middle ones, to the cent, when the count is even);
+- the rhythm, when the recurring finder (Calc 6) found one for that vendor and direction;
+- the 12 calendar months to this one, oldest first, each with the sum of its amounts as a
+  positive figure (this month so far), and their total;
+- the 8 latest other transactions, newest first.
+
+The Register can also list every transaction of a vendor by its key, in either direction,
+across the account and filter chosen.
+
 **Assumptions:**
 
 - One or two digits are kept, since they are often part of a name ("7 Eleven",
