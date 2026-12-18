@@ -98,6 +98,82 @@ def test_usual_month(choices):
     assert cash_flow.usual_months([], None, TODAY) == ({}, 0)
 
 
+def test_spending_by_day_and_group(choices):
+    groceries, dining = _id(choices, "Groceries"), _id(choices, "Dining out")
+    food = choices.categories[groceries].group_id
+    assert choices.categories[dining].group_id == food
+    rows = [
+        _row(1, "2026-11-02", -4210, groceries),
+        _row(2, "2026-11-02", -1500, dining),
+        _row(3, "2026-11-02", 300, dining),  # a refund lowers the group's day
+        _row(4, "2026-11-02", -700, None),  # to sort
+        _row(5, "2026-11-03", -200000, _id(choices, "Card payments")),  # a transfer
+        _row(6, "2026-11-03", 285000, _id(choices, "Paycheck")),
+        _row(7, "2026-11-03", 412, _id(choices, "Interest")),
+        _row(8, "2026-12-01", -999, groceries),  # another month
+        _row(9, "2026-11-04", None, groceries),  # no amount
+    ]
+    items = cash_flow.entries(rows, choices)
+    november = date(2026, 11, 1)
+    by_day = cash_flow.spending_by_day_and_group(items, november)
+    assert by_day[date(2026, 11, 2)] == {food: 5410, None: 700}
+    assert by_day[date(2026, 11, 3)] == {}
+    assert len(by_day) == 30
+    assert sum(sum(day.values()) for day in by_day.values()) == sum(
+        cash_flow.spending_by_day(items, november).values()
+    )
+    income = cash_flow.income_by_day(items, november)
+    assert len(income) == 30
+    assert income[date(2026, 11, 3)] == 285412
+    assert income[date(2026, 11, 2)] == 0
+
+
+def test_usual_to_day_is_even_and_ends_on_the_usual_month():
+    found = cash_flow.usual_to_day(310000, 31)
+    assert len(found) == 31
+    assert found[12] == 130000  # day 13: 3,100.00 x 13 / 31
+    assert found[-1] == 310000
+    assert found[0] == 10000
+    # Half a cent rounds away from zero, not to even: 1 x 1 / 2 and 1 x 3 / 2.
+    assert cash_flow.usual_to_day(1, 2) == [1, 1]
+    assert cash_flow.usual_to_day(3, 2) == [2, 3]
+    assert cash_flow.usual_to_day(-3, 2) == [-2, -3]
+    assert cash_flow.usual_to_day(0, 30) == [0] * 30
+
+
+def _income_in(choices, amounts: list[int], first_month: date) -> list[dict]:
+    rows = []
+    for back, amount in enumerate(amounts):
+        month = periods.month_start(first_month, -back)
+        rows.append(_row(back, month.replace(day=1).isoformat(), amount, _id(choices, "Paycheck")))
+    return rows
+
+
+def test_usual_income_month(choices):
+    # Twelve whole months, Dec 2025 to Nov 2026; the median is of the monthly totals.
+    amounts = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200]
+    rows = _income_in(choices, [a * 100 for a in amounts], date(2025, 12, 1))
+    rows.append(_row(50, "2026-12-02", 999999, _id(choices, "Paycheck")))  # this month: not in
+    rows.append(_row(51, "2026-12-03", -5000, _id(choices, "Groceries")))  # spending: not in
+    items = cash_flow.entries(rows, choices)
+    assert cash_flow.usual_income_month(items, date(2025, 11, 1), TODAY) == (65000, 12)
+    # Short history: two whole months, a median of two, to the cent (415.005 -> 415.00).
+    short = _income_in(choices, [40000, 43001], date(2026, 10, 1))
+    items = cash_flow.entries(short, choices)
+    assert cash_flow.usual_income_month(items, date(2026, 10, 1), TODAY) == (41500, 2)
+    # Two sources in one month are one figure; a month with none counts as 0.
+    two = [
+        _row(1, "2026-11-01", 5000, _id(choices, "Paycheck")),
+        _row(2, "2026-11-05", 700, _id(choices, "Interest")),
+    ]
+    items = cash_flow.entries(two, choices)
+    assert cash_flow.usual_income_month(items, date(2026, 9, 1), TODAY) == (0, 3)
+    assert cash_flow.usual_income_month(items, date(2026, 10, 1), TODAY) == (2850, 2)
+    # No whole month yet.
+    assert cash_flow.usual_income_month(items, date(2026, 12, 1), TODAY) == (None, 0)
+    assert cash_flow.usual_income_month([], None, TODAY) == (None, 0)
+
+
 def test_sums_by_category_group_day_and_source(choices):
     card = _id(choices, "Card payments")
     rows = [

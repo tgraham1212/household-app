@@ -162,6 +162,91 @@ def test_cash_flow_views(shown):
     assert shown.double.requests == []
 
 
+def test_calendar_month_answer(shown):
+    """The calendar carries the whole month (requirements 11.16, 11.29 to 11.31)."""
+    found = shown.get("/api/cash-flow/calendar").json()
+    assert found["today"] == "2026-12-13" and found["through"] == "2026-12-13"
+    days = found["days"]
+    order = [g["id"] for g in found["groups"]]
+    for day in days:
+        # Groups carry only spending, in the owner's order; with To sort they add to the day.
+        shown_groups = [g["group_id"] for g in day["groups"]]
+        assert shown_groups == [g for g in order if g in shown_groups], day["on"]
+        assert all(_money(g["spent"]) != 0 for g in day["groups"]), day["on"]
+        assert sum(_money(g["spent"]) for g in day["groups"]) + _money(day["to_sort"]) == _money(
+            day["spent"]
+        )
+    assert sum(_money(d["income"]) for d in days) > 0
+    assert any(d["groups"] for d in days)
+
+    # Bills due: only on days after today, and as many as the recurring items next due then.
+    assert all(d["due"] == 0 for d in days if d["on"] <= found["today"])
+    after = [d for d in days if d["on"] > found["today"]]
+    assert any(d["due"] > 0 for d in after)
+    items = [
+        i
+        for g in shown.get("/api/cash-flow/recurring").json()["groups"]
+        for i in g["items"]
+        if i["next_on"] and "2026-12-13" < i["next_on"] <= "2026-12-31"
+    ]
+    assert sum(d["due"] for d in days) == len(items)
+    for day in after:
+        assert day["due"] == len([i for i in items if i["next_on"] == day["on"]])
+
+    # Every transaction of the month, newest first, in the Register's shape and more.
+    listed = found["transactions"]
+    assert listed and all(t["posted_on"][:7] == "2026-12" for t in listed)
+    dates = [t["posted_on"] for t in listed]
+    assert dates == sorted(dates, reverse=True)
+    assert {"counts_as", "group_id", "category", "vendor", "amount"} <= set(listed[0])
+    spending = [t for t in listed if t["counts_as"] == "spending"]
+    assert -sum(_money(t["amount"]) for t in spending) == _money(found["total"])
+    income = [t for t in listed if t["counts_as"] == "income"]
+    assert sum(_money(t["amount"]) for t in income) == sum(_money(d["income"]) for d in days)
+    assert any(t["counts_as"] == "not_counted" for t in listed)
+    for t in listed:
+        assert t["group_id"] == (t["category"]["group_id"] if t["category"] else None)
+
+    # The usual month is the Overview's, spread evenly over the days.
+    overview = shown.get("/api/overview").json()
+    assert found["usual_month"] == overview["usual_month"] and found["usual_rests_on"] == 12
+    usual = _money(found["usual_month"])
+    spread = [_money(a) for a in found["usual_to_day"]]
+    assert len(spread) == 31 and spread[-1] == usual
+    assert spread == sorted(spread)
+    assert spread[12] * 31 in range(usual * 13 - 15, usual * 13 + 16)
+    assert found["still_to_come"] == overview["still_to_come"]
+
+    # A past month: no still to come, no bills due, and it runs to its last day.
+    past = shown.get("/api/cash-flow/calendar", params={"month": "2026-11"}).json()
+    assert past["still_to_come"] is None and past["through"] == "2026-11-30"
+    assert all(d["due"] == 0 for d in past["days"])
+    assert len(past["usual_to_day"]) == 30
+    assert _money(past["usual_to_day"][-1]) == _money(past["usual_month"])
+    assert all(t["posted_on"][:7] == "2026-11" for t in past["transactions"])
+    assert shown.double.requests == []
+
+
+def test_income_answer_and_year_grid_agree(shown):
+    income = shown.get("/api/cash-flow/income").json()
+    grid = shown.get("/api/cash-flow/year-grid").json()["income"]
+    for key in ("sources", "total", "latest_month", "latest_deposits"):
+        assert grid[key] == income[key], key
+
+    # A usual month of income, resting on the 12 whole months before this one.
+    assert income["usual_rests_on"] == 12
+    assert _money(income["usual_month"]) > 0
+
+    # The deposits are the 12 months' income, newest first, to the cent.
+    deposits = income["deposits"]
+    dates = [d["posted_on"] for d in deposits]
+    assert dates == sorted(dates, reverse=True)
+    assert sum(_money(d["amount"]) for d in deposits) == _money(income["total"]["total"])
+    latest = income["latest_deposits"]
+    assert deposits[: len(latest)] == latest
+    assert len(deposits) > len(latest)
+
+
 def test_register_filters(shown):
     every = shown.get("/api/transactions").json()
     assert every["to_sort"] > 0 and every["show"] == "all"

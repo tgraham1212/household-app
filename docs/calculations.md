@@ -370,6 +370,17 @@ does not lift the usual month for the year after it.
 - Spending by category and month, by group and month (the sum of its categories), by day,
   and income by source (vendor, Calc 4) and month: sums of those figures over the
   transactions in each cell. A month or day with none is 0.
+- Spending by day and group: for one month, the spending of each group on each day, with
+  spending not yet in a category kept apart as To sort. A refund in a spending category
+  lowers its group's day. Income by day is the money that came in on each day.
+- Bills next due on a day = the count of recurring items (Calc 6) whose next date is that
+  day. It is set only for days after today in this month. Income items count too.
+- The even usual line: for day d of a month with n days, the usual month × d ÷ n, rounded
+  to the nearest cent with a half going away from zero. The last day is the usual month
+  exactly.
+- Income's usual month = the median of each whole month's income in the 12 months before
+  this one (Calc 7's months), a month with none counting as 0. It is one figure for all
+  income, not one for each source. With no whole month, there is none.
 - So far = the sum from the 1st of this month through today.
 - Coming up = recurring items (Calc 6) whose next date is after today and in this month.
   Spending to come = the sum of their usual amounts where they count as spending; income to
@@ -387,6 +398,13 @@ the money was counted when it was spent or earned.
 On 13 December, with 685.12 spent and 2,850.00 earned so far, three subscriptions of
 109.02 in all and a paycheck of 2,850.00 still to come, the month should end with
 2,850.00 + 2,850.00 − 685.12 − 109.02 = 4,905.86 left.
+
+On 13 December, with a usual month of 3,100.00, the even usual line reads 3,100.00 × 13 ÷
+31 = 1,300.00. On 31 December it reads 3,100.00. A figure that falls exactly halfway
+between two cents goes to the one further from zero, not to the even one.
+
+If income in the last 12 whole months was 2,850.00 in 11 of them and 5,700.00 in one, the
+median is 2,850.00, so a single double month does not lift income's usual month.
 
 **Assumptions:**
 

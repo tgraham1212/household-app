@@ -11,6 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
 
 from household.calculations import categories, periods
 from household.calculations.categories import Category, Choices
@@ -112,6 +113,30 @@ def spending_by_day(items: Iterable[Entry], month: date) -> dict[date, int]:
     return found
 
 
+def spending_by_day_and_group(
+    items: Iterable[Entry], month: date
+) -> dict[date, dict[int | None, int]]:
+    """Spending of each group (None for "To sort") on each day of one month. Every day is a
+    key; a group with no entry that day is absent. A refund lowers its group's day."""
+    days = [month.replace(day=d) for d in range(1, periods.days_in_month(month) + 1)]
+    found: dict[date, dict[int | None, int]] = {day: {} for day in days}
+    for entry in items:
+        if entry.on in found and entry.counts_as == "spending":
+            key = entry.category.group_id if entry.category else None
+            found[entry.on][key] = found[entry.on].get(key, 0) + entry.spent_minor
+    return found
+
+
+def income_by_day(items: Iterable[Entry], month: date) -> dict[date, int]:
+    """The money that came in on each day of one month, 0 where none."""
+    days = [month.replace(day=d) for d in range(1, periods.days_in_month(month) + 1)]
+    found = dict.fromkeys(days, 0)
+    for entry in items:
+        if entry.on in found:
+            found[entry.on] += entry.earned_minor
+    return found
+
+
 def income_by_source(items: Iterable[Entry], months: list[date]) -> dict[str, dict[date, int]]:
     """Income from each vendor in each month given (requirement 11.19)."""
     found: dict[str, dict[date, int]] = defaultdict(lambda: dict.fromkeys(months, 0))
@@ -137,6 +162,34 @@ def usual_months(
     rows = spending_by_category_and_month(items, months)
     usual = {key: periods.usual_month([row[m] for m in months]) for key, row in rows.items()}
     return usual, len(months)
+
+
+def usual_income_month(
+    items: list[Entry], history_from: date | None, today: date
+) -> tuple[int | None, int]:
+    """Income's usual month: the median of each whole month's income before this one, up to
+    12 (requirement 11.19), and how many months it rests on. One figure for all income;
+    None and 0 with no whole month."""
+    months = periods.whole_months(history_from, today)
+    if not months:
+        return None, 0
+    totals = dict.fromkeys(months, 0)
+    for entry in items:
+        month = periods.month_start(entry.on)
+        if month in totals:
+            totals[month] += entry.earned_minor
+    return periods.usual_month([totals[m] for m in months]), len(months)
+
+
+def usual_to_day(usual_minor: int, days_in_month: int) -> list[int]:
+    """The usual month spread evenly: for day d, usual x d / days, to the cent with halves
+    rounded away from zero. The last figure is the usual month exactly (Decision 2)."""
+    found = []
+    for day in range(1, days_in_month + 1):
+        exact = Fraction(usual_minor * day, days_in_month)
+        away = int(abs(exact) + Fraction(1, 2))  # floor of |x| + 1/2
+        found.append(away if exact >= 0 else -away)
+    return found
 
 
 # -- this month --------------------------------------------------------------------------
