@@ -394,3 +394,27 @@ def test_changes_are_local_records(shown):
     assert shown.get("/api/cash-flow/recurring").json()["to_sort"] == []
     assert shown.double.requests == []
     assert date.today() != date(1900, 1, 1)  # the real date played no part above
+
+
+def test_overview_counts_what_is_to_sort_as_the_register_does(shown):
+    """Requirement 11.39 and design Decision 1 of overview-categories: the Overview counts
+    and lists the transactions to sort with the Register's own rule."""
+    register = shown.get("/api/transactions", params={"show": "to_sort"}).json()
+    overview = shown.get("/api/overview").json()
+    assert register["to_sort"] > 0
+    assert overview["to_sort_count"] == register["to_sort"]
+    newest = [row["id"] for row in register["transactions"][:10]]
+    assert [row["id"] for row in overview["latest_to_sort"]] == newest
+    assert all(row["category"] is None for row in overview["latest_to_sort"])
+    assert set(overview["latest_to_sort"][0]) == set(overview["latest"][0])
+
+    # Given a category, one leaves both.
+    categories = shown.get("/api/categories").json()
+    some = categories["groups"][0]["categories"][0]["id"]
+    sorted_now = newest[0]
+    body = {"category_id": some, "every_time": False}
+    saved = shown.put(f"/api/categories/transactions/{sorted_now}", json=body)
+    assert saved.status_code in (200, 204)
+    after = shown.get("/api/overview").json()
+    assert after["to_sort_count"] == overview["to_sort_count"] - 1
+    assert sorted_now not in [row["id"] for row in after["latest_to_sort"]]

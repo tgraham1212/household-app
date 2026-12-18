@@ -4,6 +4,8 @@
 // date, what is still to come, or for longer periods, spending in each month
 // against a usual month. The period itself is chosen in the header.
 
+import { useEffect, useRef, useState } from "react";
+
 import type { Amount, Overview, RecurringItem } from "../api/client";
 import { ChartBox } from "../charts/ChartBox";
 import { ColumnsAgainstUsual } from "../charts/ColumnsAgainstUsual";
@@ -11,6 +13,8 @@ import { Sparkline } from "../charts/Sparkline";
 import { TrendChart } from "../charts/TrendChart";
 import { DataTable } from "../components/DataTable";
 import { Change } from "../components/Change";
+import { Checkbox } from "../components/Checkbox";
+import type { CategoryGroupChoice } from "../components/CategorySelect";
 import { FigureRow, type Figure } from "../components/FigureRow";
 import { Money } from "../components/Money";
 import { Panel } from "../components/Panel";
@@ -24,6 +28,12 @@ export interface OverviewScreenProps {
   overview: Overview;
   /** Called with a group's id when its name is clicked, to open it in By category. */
   onOpenGroup?: (groupId: number) => void;
+  /** The owner's groups and categories, to change a transaction's category in place (11.38). */
+  groups?: readonly CategoryGroupChoice[];
+  /** How many other transactions an "every time" rule would change. */
+  onReach?: (transactionId: number, categoryId: number) => Promise<number>;
+  /** Save a category picked in the Transactions list: once, or every time for its vendor. */
+  onSave?: (transactionId: number, categoryId: number, everyTime: boolean) => void;
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -340,7 +350,79 @@ function ByMonthPanel({ overview }: { overview: Overview }) {
   );
 }
 
-export function OverviewScreen({ overview, onOpenGroup }: OverviewScreenProps) {
+/** Where the focus goes once a save's new answer is in: the same transaction's control,
+ * else the row that took its place, else the list itself (design Decision 3). */
+interface Refocus {
+  id: number;
+  place: number;
+  from: Overview;
+}
+
+/** The latest transactions, or only those to sort, each category changed in place (11.38, 11.39). */
+function TransactionsPanel({
+  overview,
+  accounts,
+  groups,
+  onReach,
+  onSave,
+}: Pick<OverviewScreenProps, "overview" | "groups" | "onReach" | "onSave"> & {
+  accounts: { id: number; name: string; mask: null }[];
+}) {
+  const [onlyToSort, setOnlyToSort] = useState(false);
+  const [refocus, setRefocus] = useState<Refocus | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const toSort = overview.to_sort_count;
+  const only = onlyToSort && toSort > 0;
+  const rows = only ? overview.latest_to_sort : overview.latest;
+
+  useEffect(() => {
+    if (!refocus || refocus.from === overview || !list.current) return;
+    const box = list.current;
+    const controls = [...box.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="listbox"]')];
+    const same = box.querySelector<HTMLButtonElement>(`[data-transaction="${refocus.id}"] button`);
+    (same ?? controls[refocus.place] ?? box).focus();
+    setRefocus(null);
+  }, [overview, refocus]);
+
+  const picking =
+    onReach && onSave
+      ? {
+          groups,
+          onReach,
+          onSave: (transactionId: number, categoryId: number, everyTime: boolean) => {
+            setRefocus({ id: transactionId, place: rows.findIndex((row) => row.id === transactionId), from: overview });
+            onSave(transactionId, categoryId, everyTime);
+          },
+        }
+      : undefined;
+
+  const counted = `${overview.latest.length} most recent`;
+  const note =
+    toSort > 0 ? (
+      <span className={styles.sortNote}>
+        {`${counted}, ${toSort.toLocaleString("en-US")} to sort`}
+        <Checkbox label="Only to sort" checked={onlyToSort} onChange={setOnlyToSort} />
+      </span>
+    ) : (
+      counted
+    );
+
+  return (
+    <Panel title="Transactions" note={note}>
+      <div ref={list} tabIndex={-1} className={styles.transactions}>
+        <TransactionsTable
+          caption={only ? "The latest transactions still to sort" : "The latest transactions"}
+          transactions={rows}
+          accounts={accounts}
+          markToSort
+          picking={picking}
+        />
+      </div>
+    </Panel>
+  );
+}
+
+export function OverviewScreen({ overview, onOpenGroup, groups, onReach, onSave }: OverviewScreenProps) {
   const currency = overview.net_worth.currency;
   const accounts = [
     ...new Map(
@@ -378,9 +460,7 @@ export function OverviewScreen({ overview, onOpenGroup }: OverviewScreenProps) {
 
       <div className={styles.wideRight}>
         {mtd ? <ComingUpPanel items={overview.coming_up ?? []} overview={overview} /> : <ByMonthPanel overview={overview} />}
-        <Panel title="Transactions" note={`${overview.latest.length} most recent`}>
-          <TransactionsTable caption="The latest transactions" transactions={overview.latest} accounts={accounts} />
-        </Panel>
+        <TransactionsPanel overview={overview} accounts={accounts} groups={groups} onReach={onReach} onSave={onSave} />
       </div>
     </div>
   );

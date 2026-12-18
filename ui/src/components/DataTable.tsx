@@ -45,6 +45,8 @@ export interface DataTableProps<Row> {
    * groups of a list, draw them once; the others keep them for screen readers.
    */
   showHeadings?: boolean;
+  /** Rows to mark with a faint accent band, such as those still to sort (requirement 11.39). */
+  isMarked?: (row: Row) => boolean;
 }
 
 export function DataTable<Row>({
@@ -56,6 +58,7 @@ export function DataTable<Row>({
   onRowClick,
   total,
   showHeadings = true,
+  isMarked,
 }: DataTableProps<Row>) {
   const clicked = (row: Row) => (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
@@ -89,6 +92,7 @@ export function DataTable<Row>({
               className={styles.row}
               aria-current={key === selectedKey ? "true" : undefined}
               data-choosable={onRowClick ? "" : undefined}
+              data-marked={isMarked?.(row) ? "" : undefined}
               onClick={onRowClick ? clicked(row) : undefined}
             >
               {columns.map(({ id, align = "left", rowHeader, cell }) =>

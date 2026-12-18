@@ -571,6 +571,13 @@ export const recentTransactions: Transaction[] = [
   { ...repeated(spent(3853, "2026-12-01", "Payroll, Ridgeline Design", "Paycheck", 294000), "twice_monthly"), account: "Everyday Checking" },
 ];
 
+/** The transactions still to sort, newest first: Corner Pantry among the 10 latest, and two older. */
+export const toSortTransactions: Transaction[] = [
+  recentTransactions[3],
+  { ...spent(3801, "2026-11-28", "Bigbox Superstore", null, -6420, false, 4), account: "Everyday Rewards Card" },
+  { ...spent(3795, "2026-11-21", "Harbor Hardware Co", null, -2318, false, 4), account: "Everyday Rewards Card" },
+];
+
 // What Saturday Market came to in each of the 12 months to December 2026 (so far), in cents.
 const SATURDAY_MARKET_MONTHS = [19840, 17210, 18960, 15420, 17730, 22880, 19310, 17650, 16420, 16980, 18870, 9671];
 
@@ -716,6 +723,8 @@ export const overviewMtd: Overview = {
   groups: groupSpent(11),
   to_sort_spent: usd(toSortValues[11]),
   latest: recentTransactions,
+  to_sort_count: toSortTransactions.length,
+  latest_to_sort: toSortTransactions,
   coming_up: comingUp,
   still_to_come: usd(stillToCome),
   income_to_come: usd(incomeToCome),
@@ -750,6 +759,8 @@ export const overviewYear: Overview = {
   })),
   to_sort_spent: usd(sum(toSortValues)),
   latest: recentTransactions,
+  to_sort_count: toSortTransactions.length,
+  latest_to_sort: toSortTransactions,
   by_month: cashFlowMonths.map((month, step) => ({ month, spent: usd(totalValues[step]) })),
 };
 
@@ -1072,6 +1083,8 @@ export const noHistory: {
     groups: overviewMtd.groups.map((group) => ({ ...group, spent: none, usual: null })),
     to_sort_spent: none,
     latest: [],
+    to_sort_count: 0,
+    latest_to_sort: [],
     coming_up: [],
     still_to_come: none,
     income_to_come: none,
@@ -1091,6 +1104,8 @@ export const noHistory: {
     groups: overviewYear.groups.map((group) => ({ ...group, spent: none, usual: null })),
     to_sort_spent: none,
     latest: [],
+    to_sort_count: 0,
+    latest_to_sort: [],
     by_month: overviewYear.by_month!.map((month) => ({ ...month, spent: none })),
   },
   yearGrid: {

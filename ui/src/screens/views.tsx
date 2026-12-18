@@ -2,6 +2,8 @@
 // the tables of transactions and positions.
 
 import type { AccountKind, AccountName, Amount, Position, Rhythm, Transaction } from "../api/client";
+import { CategoryPicker } from "../components/CategoryPicker";
+import type { CategoryGroupChoice } from "../components/CategorySelect";
 import { DataTable } from "../components/DataTable";
 import { Money } from "../components/Money";
 import { formatDay } from "../format/dates";
@@ -94,6 +96,15 @@ export function sumOf(amounts: (Amount | null)[]): Amount | null {
  * Repeats column, marks what is still to sort, and lets a row be chosen by its
  * description.
  */
+/** What a transactions list needs to change each category in place (requirement 11.38). */
+export interface TransactionPicking {
+  /** The owner's groups and categories; undefined until they arrive. */
+  groups: readonly CategoryGroupChoice[] | undefined;
+  /** How many other transactions an "every time" rule would change. */
+  onReach: (transactionId: number, categoryId: number) => Promise<number>;
+  onSave: (transactionId: number, categoryId: number, everyTime: boolean) => void;
+}
+
 export function TransactionsTable({
   caption,
   transactions,
@@ -102,6 +113,7 @@ export function TransactionsTable({
   markToSort = false,
   chosenId,
   onChoose,
+  picking,
 }: {
   caption: string;
   transactions: Transaction[];
@@ -114,6 +126,8 @@ export function TransactionsTable({
   chosenId?: number | null;
   /** Called with a transaction's id when its row is clicked, or its description chosen from the keyboard. */
   onChoose?: (transactionId: number) => void;
+  /** Change each category in place, and mark the rows still to sort (requirements 11.38, 11.39). */
+  picking?: TransactionPicking;
 }) {
   const named = new Map(accounts?.map((account) => [account.id, accountTitle(account)]));
   const describe = (row: Transaction) => (
@@ -128,6 +142,7 @@ export function TransactionsTable({
       rows={transactions}
       rowKey={(row) => String(row.id)}
       selectedKey={chosenId == null ? undefined : String(chosenId)}
+      isMarked={picking ? (row) => row.category === null : undefined}
       onRowClick={onChoose ? (row) => onChoose(row.id) : undefined}
       columns={[
         { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
@@ -149,8 +164,21 @@ export function TransactionsTable({
           id: "category",
           header: "Category",
           cell: (row) =>
-            row.category?.name ??
-            (markToSort ? <span className={styles.toSort}>To sort</span> : <NotGiven text="to sort" />),
+            picking ? (
+              <span data-transaction={row.id}>
+                <CategoryPicker
+                  label={`Category of ${row.vendor}, ${formatDay(row.posted_on)}`}
+                  vendor={row.vendor}
+                  current={row.category}
+                  groups={picking.groups}
+                  onReach={(categoryId) => picking.onReach(row.id, categoryId)}
+                  onPick={(categoryId, everyTime) => picking.onSave(row.id, categoryId, everyTime)}
+                />
+              </span>
+            ) : (
+              (row.category?.name ??
+              (markToSort ? <span className={styles.toSort}>To sort</span> : <NotGiven text="to sort" />))
+            ),
         },
         ...(repeats
           ? [

@@ -71,3 +71,15 @@
   text-decoration: underline;
 }
 
+
+/* The Transactions note: how many are still to sort, and "Only to sort" (11.39). */
+.sortNote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+/* Focused after a save when no control is left to take the focus. */
+.transactions:focus {
+  outline: none;
+}
