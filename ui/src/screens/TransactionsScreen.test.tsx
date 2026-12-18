@@ -333,3 +333,9 @@ test("names only accounts with transactions", () => {
   expect(names()).toHaveLength(accounts.length - empty.length + 2);
   expect(picker.value).toBe(String(empty[0].id));
 });
+
+// Planned by the search-and-filters change (#25, #52), written when it is built.
+test.todo("searches descriptions, vendors and amounts");
+test.todo("sorts by group and filters by category");
+test.todo("sorts by any heading");
+test.todo("shows how many match and clears them");

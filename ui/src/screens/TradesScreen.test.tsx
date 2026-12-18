@@ -132,3 +132,9 @@ test("lists each trade sold", () => {
   expect(list[3]).toBe("METARoth IRA …221011 Feb 202520 Aug 20261.5 yr5$2,950$3,510+$560+19.0%no tax");
   expect(list[14]).toBe("Total$36,272$38,780+$2,508");
 });
+
+// Planned by the search-and-filters change (#29, #52), written when it is built.
+test.todo("searches symbols, names and accounts");
+test.todo("filters gains or losses");
+test.todo("sorts by any heading");
+test.todo("shows how many match and clears them");
