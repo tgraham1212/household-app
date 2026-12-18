@@ -1,9 +1,12 @@
 // Parts the data views share: kind names, amounts that may be missing, and
 // the tables of transactions and positions.
 
-import type { AccountKind, AccountName, Amount, Position, Rhythm, Transaction } from "../api/client";
+import type { ReactNode } from "react";
+
+import type { AccountKind, AccountName, Amount, Position, RegisterColumn, Rhythm, SortOrder, Transaction } from "../api/client";
 import { CategoryPicker } from "../components/CategoryPicker";
 import type { CategoryGroupChoice } from "../components/CategorySelect";
+import { ariaSort, ColumnHeading } from "../components/ColumnHeading";
 import { DataTable } from "../components/DataTable";
 import { Money } from "../components/Money";
 import { formatDay } from "../format/dates";
@@ -105,6 +108,21 @@ export interface TransactionPicking {
   onSave: (transactionId: number, categoryId: number, everyTime: boolean) => void;
 }
 
+/** The Register's headings: which sorts, what the Category heading offers, and the group rows. */
+export interface TransactionSorting {
+  column: RegisterColumn;
+  order: SortOrder;
+  /** Chosen on a heading: sort by it, or turn its order around. */
+  onSort: (column: RegisterColumn) => void;
+  /** The Category heading's menu; without it the heading only sorts. */
+  categoryMenu?: (close: () => void) => ReactNode;
+  /** The Category heading is drawn as filtering. */
+  categoryFiltered: boolean;
+}
+
+/** The group row over transactions with no category, which come last. */
+const TO_SORT_GROUP = "To sort";
+
 export function TransactionsTable({
   caption,
   transactions,
@@ -114,6 +132,7 @@ export function TransactionsTable({
   chosenId,
   onChoose,
   picking,
+  sorting,
 }: {
   caption: string;
   transactions: Transaction[];
@@ -128,7 +147,26 @@ export function TransactionsTable({
   onChoose?: (transactionId: number) => void;
   /** Change each category in place, and mark the rows still to sort (requirements 11.38, 11.39). */
   picking?: TransactionPicking;
+  /** Headings that sort, with group rows while sorted by category (requirements 11.41, 11.42). */
+  sorting?: TransactionSorting;
 }) {
+  const heading = (column: RegisterColumn, label: string) => {
+    if (!sorting) return { header: label };
+    const order = sorting.column === column ? sorting.order : null;
+    const menu = column === "category" ? sorting.categoryMenu : undefined;
+    return {
+      header: (
+        <ColumnHeading
+          label={label}
+          sorted={order}
+          onSort={() => sorting.onSort(column)}
+          menu={menu}
+          filtered={column === "category" && sorting.categoryFiltered}
+        />
+      ),
+      sort: ariaSort(order),
+    };
+  };
   const named = new Map(accounts?.map((account) => [account.id, accountTitle(account)]));
   const describe = (row: Transaction) => (
     <>
@@ -144,12 +182,20 @@ export function TransactionsTable({
       selectedKey={chosenId == null ? undefined : String(chosenId)}
       isMarked={picking ? (row) => row.category === null : undefined}
       onRowClick={onChoose ? (row) => onChoose(row.id) : undefined}
+      groupRow={
+        sorting?.column === "category"
+          ? (row, previous) => {
+              const group = row.category?.group ?? TO_SORT_GROUP;
+              return group === (previous ? (previous.category?.group ?? TO_SORT_GROUP) : null) ? null : group;
+            }
+          : undefined
+      }
       columns={[
-        { id: "date", header: "Date", cell: (row) => formatDay(row.posted_on) },
-        ...(accounts ? [{ id: "account", header: "Account", cell: (row: Transaction) => named.get(row.account_id) ?? <NotGiven /> }] : []),
+        { id: "date", ...heading("date", "Date"), cell: (row) => formatDay(row.posted_on) },
+        ...(accounts ? [{ id: "account", ...heading("account", "Account"), cell: (row: Transaction) => named.get(row.account_id) ?? <NotGiven /> }] : []),
         {
           id: "description",
-          header: "Description",
+          ...heading("description", "Description"),
           rowHeader: true,
           cell: (row) =>
             onChoose ? (
@@ -162,7 +208,7 @@ export function TransactionsTable({
         },
         {
           id: "category",
-          header: "Category",
+          ...heading("category", "Category"),
           cell: (row) =>
             picking ? (
               <span data-transaction={row.id}>
@@ -189,7 +235,7 @@ export function TransactionsTable({
               },
             ]
           : []),
-        { id: "amount", header: "Amount", align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
+        { id: "amount", ...heading("amount", "Amount"), align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
       ]}
     />
   );

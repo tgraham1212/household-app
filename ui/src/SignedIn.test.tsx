@@ -251,8 +251,7 @@ function visitView(name: string) {
   fireEvent.click(within(screen.getByRole("navigation", { name: "Views" })).getByRole("link", { name }));
 }
 
-// Skipped until the Register's search box is built (search-and-filters task 3.1).
-test.skip("keeps the register's search until the app locks", { timeout: 30000 }, async () => {
+test("keeps the register's search until the app locks", { timeout: 30000 }, async () => {
   await openApp();
   visitTab("Cash flow");
   visitView("Register");

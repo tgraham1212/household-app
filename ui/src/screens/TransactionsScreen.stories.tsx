@@ -1,17 +1,18 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import type { Show, Transaction } from "../api/client";
+import type { RegisterNarrowing, Show, Transaction } from "../api/client";
 import {
   accounts,
   allAccountsPage,
   categoryRef,
+  marketPage,
   startingGroups,
   transactionPage,
   vendorHistory,
   vendorSeenOnce,
 } from "../fixtures/sample";
-import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./TransactionsScreen";
+import { AccountPicker, REGISTER_UNNARROWED, RegisterFilters, RegisterVendor, TransactionsScreen } from "./TransactionsScreen";
 
 const meta = {
   title: "Screens/Cash flow, Register",
@@ -179,4 +180,50 @@ export const Controls: Story = {
       </div>
     );
   },
+};
+
+/** The search, filter and sort kept by the story, as SignedIn keeps them. */
+function narrowable(start: RegisterNarrowing, page: Parameters<typeof TransactionsScreen>[0]["page"]) {
+  return {
+    render: (args: Parameters<typeof TransactionsScreen>[0]) => {
+      const [narrow, setNarrow] = useState(start);
+      return <TransactionsScreen {...args} page={page} {...panel} narrow={narrow} onNarrow={setNarrow} />;
+    },
+  };
+}
+
+/** Opens the Category heading's menu, as a click would. */
+const openCategoryMenu = ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  canvasElement.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')?.click();
+};
+
+/** A search for "market", sorted by group, then category, with a small row naming each group. */
+export const Searching: Story = {
+  name: "a search, sorted by group",
+  ...narrowable(
+    { ...REGISTER_UNNARROWED, q: "market", sort: "category", order: "asc" },
+    { ...marketPage, total: 9, of: 649 },
+  ),
+};
+
+/** Three categories ticked and the Category menu open, over the Food group. */
+export const CategoryFilter: Story = {
+  name: "a category filter, menu open",
+  ...narrowable(
+    { ...REGISTER_UNNARROWED, categories: [15, 16, 5], sort: "category", order: "asc" },
+    { ...marketPage, total: 9, of: 649 },
+  ),
+  play: openCategoryMenu,
+};
+
+/** Sorted by amount, largest out first. */
+export const ByAmount: Story = {
+  name: "sorted by amount",
+  ...narrowable({ ...REGISTER_UNNARROWED, sort: "amount", order: "asc" }, { ...registerPage, total: 3402, of: 3402 }),
+};
+
+/** A search that finds nothing. */
+export const NothingMatches: Story = {
+  name: "nothing matches",
+  ...narrowable({ ...REGISTER_UNNARROWED, q: "zzz" }, { ...marketPage, transactions: [], total: 0, of: 649, pages: 1 }),
 };

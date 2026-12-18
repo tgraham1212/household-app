@@ -26,3 +26,12 @@
   color: var(--color-text-quiet);
   font-size: var(--text-sm);
 }
+
+/* Beside the heading, with the note pushed to the far side. */
+.beside {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-right: auto;
+  font-size: var(--text-sm);
+}
