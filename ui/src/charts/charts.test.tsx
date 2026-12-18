@@ -360,3 +360,6 @@ test("names of bills along the cash line never overlap, however close the bills"
   );
   expect(new Set(rows).size).toBeGreaterThan(1);
 });
+
+// chart-fixes (#67): written in the build; named by requirement 14.21.
+test.todo("marks the months with bills beyond the usual by their total");
