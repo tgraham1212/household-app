@@ -313,7 +313,7 @@ The main chart of each screen of the five tabs SHALL be as tall as its row when 
 - **THEN** the automated check fails and names the screen, the window size, the chart, its height and its limit
 
 ### Requirement: 7.22 No screen leaves a large area empty
-At 1280 × 800 and 2560 × 1440, no view of the five tabs, in any period or Table and Charts choice, SHALL leave an empty area under the header larger than 20% of the screen, unless listed as a known gap with the issue that fixes it.
+At 1280 × 800 and 2560 × 1440, no view of the five tabs (in any period, and By category with Income chosen) SHALL leave an empty area under the header over 20% of the screen, unless it is a known gap with the issue that fixes it.
 
 **Rationale:** An empty screen shows less than it could (owner, 2026-12-14). The band below a screen whose charts are done growing is not counted (2026-12-17).
 **Traces to:** 7
@@ -324,7 +324,7 @@ At 1280 × 800 and 2560 × 1440, no view of the five tabs, in any period or Tabl
 - **THEN** the automated check fails and names the view, its choice, the window size and the share left empty
 
 #### Scenario: A known gap
-- **WHEN** Cash flow › Calendar is listed as a known gap for issue #23 and leaves 68% of the screen empty
+- **WHEN** Cash flow › Recurring is listed as a known gap for issue #65 and leaves 38% of the screen empty
 - **THEN** the automated check passes it and names it among the known gaps
 
 #### Scenario: A known gap that is fixed
@@ -343,8 +343,12 @@ At 1280 × 800 and 2560 × 1440, no view of the five tabs, in any period or Tabl
 - **WHEN** a view with no growing chart, such as Assets › Accounts, ends halfway down the window
 - **THEN** the band below its content is counted as empty
 
+#### Scenario: Income in By category
+- **WHEN** the check measures Cash flow › By category
+- **THEN** it measures the view as it opens and again with Income chosen, and names the second "Group or category Income"
+
 ### Requirement: 7.23 No text overlaps other text
-At 1280 × 800 and 2560 × 1440, no two pieces of visible text on a view of the five tabs, in any period or Table and Charts choice, SHALL overlap, chart labels included, unless listed as a known gap with the issue that fixes it.
+At 1280 × 800 and 2560 × 1440, no two pieces of visible text on a view of the five tabs, in any period, and By category also with Income chosen, SHALL overlap, chart labels included, unless listed as a known gap with the issue that fixes it.
 
 **Rationale:** Text drawn over other text can't be read; the owner found bill names crossing on the cash chart (owner, 2026-12-17, #67).
 **Traces to:** 7

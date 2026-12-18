@@ -28,13 +28,14 @@ The app SHALL take each spending category's usual month as the median of its spe
 - **THEN** no usual month is shown, and the view says there is not yet a whole month of history
 
 ### Requirement: 11.15 The year grid shows spending by group and month
-The Year grid view SHALL show the spending of each spending group, and of each category within a group the owner opens, in each of the 12 months ending with the current month, with a total for each month and each row, as a table or as charts.
+The Year grid view SHALL show the spending of each spending group, and of each category within a group the owner opens, in each of the 12 months ending with the current month, with a total for each month and each row, as a table with charts of spending by group and income by source beneath it.
 
+**Rationale:** The owner chose round 9's option B on 2026-12-17: the table and the charts are read together, so there is no switch between them.
 **Traces to:** 11, 7
 **Verified by:** Test: `ui/src/screens/YearGridScreen.test.tsx::shows each group in each of 12 months`
 
 #### Scenario: Shown as a table
-- **WHEN** the owner opens Year grid with Table chosen
+- **WHEN** the owner opens Year grid
 - **THEN** a row for each spending group and a total row show 12 months each, the current month marked "so far"
 
 #### Scenario: A group is opened
@@ -42,11 +43,15 @@ The Year grid view SHALL show the spending of each spending group, and of each c
 - **THEN** rows for Groceries, Dining out and Fast food & coffee appear beneath it, and they add up to Food's row
 
 #### Scenario: Shown as charts
-- **WHEN** the owner chooses Charts
-- **THEN** the groups' figures are drawn as stacked columns by month, with every group named in a legend
+- **WHEN** the owner opens Year grid
+- **THEN** beneath the table, the groups' figures are drawn as stacked columns by month with every group named in a legend, and beside them income is drawn by source and month, with each source's 12-month total and share
+
+#### Scenario: No switch
+- **WHEN** the owner opens Year grid
+- **THEN** no Table and Charts switch is shown
 
 ### Requirement: 11.16 The calendar shows spending by day
-The Calendar view SHALL show one month's spending on each day, with the day's total and the month's total, and a way to step to the month before and after.
+The Calendar view SHALL show one month's spending on each day, split by spending group, with the day's total and the month's total, and a way to step to the month before and after.
 
 **Traces to:** 11, 7
 **Verified by:** Test: `ui/src/screens/CalendarScreen.test.tsx::shows each day's spending`
@@ -55,19 +60,24 @@ The Calendar view SHALL show one month's spending on each day, with the day's to
 - **WHEN** the owner opens Calendar for November 2026
 - **THEN** each of its 30 days shows that day's spending, and the month's total is shown once
 
-### Requirement: 11.17 By category shows one group or category over time
-The By category view SHALL show the chosen group's or category's spending in each of the 12 months ending with the current month against its usual month, and its transactions newest first; a chosen group also shows its categories' shares.
+#### Scenario: A day split by group
+- **WHEN** 5 December 2026 holds 120.00 USD of Food and 40.00 USD of Transportation
+- **THEN** that day shows 160.00 USD and a bar split 3 to 1 in Food's and Transportation's colours
 
+### Requirement: 11.17 By category shows one group or category over time
+The By category view SHALL show the chosen group's or category's spending in each of the 12 months ending with the current month against its usual month, as a chart beside a table of each month against the usual, and its transactions newest first; a chosen group also shows its categories' shares.
+
+**Rationale:** The owner chose round 9's option C on 2026-12-17: one layout for every choice, with no Table and Charts switch. A group's categories by month are in the Year grid, where the group opens.
 **Traces to:** 11, 7
 **Verified by:** Test: `ui/src/screens/ByCategoryScreen.test.tsx::shows one group's or category's months and transactions`
 
 #### Scenario: A category is chosen
 - **WHEN** the owner chooses Dining out
-- **THEN** the view shows Dining out's 12 months with its usual month marked, and lists its transactions newest first
+- **THEN** the view shows Dining out's 12 months with its usual month marked, a table of each month against the usual, and lists its transactions newest first
 
 #### Scenario: A group is chosen
 - **WHEN** the owner chooses the group Food
-- **THEN** the view shows Food's 12 months split into Groceries, Dining out and Fast food & coffee, and lists the transactions of all 3
+- **THEN** the view shows Food's 12 months split into Groceries, Dining out and Fast food & coffee, their shares beside the chart, and lists the transactions of all 3
 
 ### Requirement: 11.18 Charts colour at most 7 groups or categories
 The cash flow charts SHALL draw the first 7 spending groups in the owner's order in the 7 category colours and every further group together as "Other" in the muted colour, and within one group its categories in the same way.
@@ -85,14 +95,23 @@ The cash flow charts SHALL draw the first 7 spending groups in the owner's order
 - **THEN** the first 7 take category colours 1 to 7 and the last 2 are drawn together as "Other"
 
 ### Requirement: 11.19 Income shows each source by month
-The Income view SHALL show income from each source (its vendor) in each of the 12 months ending with the current month, each source's 12-month total, and the deposits of the latest month, as a table or as charts.
+The By category view, with Income chosen, SHALL show income from each source (its vendor) in each of the 12 months ending with the current month, each source's 12-month total and share, each month's income against a usual month of income, and the deposits of the 12 months newest first.
 
-**Traces to:** 11, 7
-**Verified by:** Test: `ui/src/screens/IncomeScreen.test.tsx::shows each source by month`
+**Rationale:** The owner chose round 9's option C on 2026-12-17: income is one more choice in By category, not a view of its own. Its usual month follows requirement 11.14's rule.
+**Traces to:** 11, 7, 11.14
+**Verified by:** Test: `ui/src/screens/ByCategoryIncome.test.tsx::shows each income source by month`
 
 #### Scenario: Two sources
-- **WHEN** the profile holds paychecks from Brightwater Design and interest from Rainy Day Savings
-- **THEN** the view shows both sources by month, each with its 12-month total, and no spending
+- **WHEN** the profile holds paychecks from Brightwater Design and interest from Rainy Day Savings, and the owner chooses Income
+- **THEN** the view shows both sources by month, each with its 12-month total and share, and no spending
+
+#### Scenario: No Income view
+- **WHEN** the owner opens Cash flow
+- **THEN** its views are Year grid, Calendar, By category, Recurring and Register
+
+#### Scenario: Income's usual month
+- **WHEN** the income in the whole months before December 2026 has a median of 5,711.62 USD
+- **THEN** Income's usual month is 5,711.62 USD, and each month is shown against it
 
 ### Requirement: 11.20 The recurring view groups items by how often they come
 The Recurring view SHALL list the recurring items grouped by rhythm, each with its vendor, group and category, account, usual amount, last and next dates and amount over a year, below the recurring money in and out a month and, while any wait, the vendors to sort.
@@ -145,3 +164,59 @@ The Register SHALL show the chosen transaction beside the list, with its account
 #### Scenario: Cancelled
 - **WHEN** the owner picks a category and chooses Cancel
 - **THEN** nothing is saved and the transaction keeps its category
+
+### Requirement: 11.29 The calendar lists the chosen day's transactions by group
+The Calendar view SHALL list every transaction of the chosen day beside the month: its spending by group in the owner's order with subtotals, then money in, then transfers as not counted, totalled as the day's spending.
+
+**Rationale:** Round 9's Calendar B, "Busy 1" (owner, 2026-12-17): the groups named here replace a legend.
+**Traces to:** 11, 7
+**Verified by:** Test: `ui/src/screens/CalendarScreen.test.tsx::lists the chosen day by group`
+
+#### Scenario: A busy day
+- **WHEN** the owner chooses Saturday 5 December 2026, which holds 14 transactions in 4 groups and one transfer
+- **THEN** all 14 are listed under their 4 groups, each group with its subtotal and colour, the transfer last as not counted, and the day's spending as the total
+
+#### Scenario: The day shown first
+- **WHEN** the owner opens Calendar on 13 December 2026 and the latest transaction in December is on 12 December
+- **THEN** 12 December is the chosen day
+
+#### Scenario: A day with nothing
+- **WHEN** the owner chooses a day with no transactions
+- **THEN** the list says there were no transactions that day
+
+#### Scenario: No legend
+- **WHEN** the owner opens Calendar
+- **THEN** no colour legend is shown under the month
+
+### Requirement: 11.30 The calendar marks money in and bills to come
+The Calendar view SHALL show on each day the income that arrived that day, and, on each day after today in the current month, how many recurring bills (recurring items that count as spending) are next due that day.
+
+**Traces to:** 11, 11.10
+**Verified by:** Test: `ui/src/screens/CalendarScreen.test.tsx::marks money in and bills to come`
+
+#### Scenario: A paycheck arrives
+- **WHEN** a paycheck of 2,850.00 USD arrived on 1 December 2026
+- **THEN** 1 December shows 2,850.00 in, apart from its spending
+
+#### Scenario: Bills ahead
+- **WHEN** today is 13 December 2026 and 2 recurring items are next due on 18 December
+- **THEN** 18 December shows 2 due, and no day before 14 December shows any due
+
+### Requirement: 11.31 The calendar compares the month with a usual month
+The Calendar view SHALL show the month's spending so far against a usual month spread evenly over its days, its biggest day and, in the current month, the spending still to come, and draw the spending added up by day against that usual line.
+
+**Rationale:** Spending means most against what is usual by that day; round 9's board spread it evenly (owner, 2026-12-17).
+**Traces to:** 11, 11.14, 7
+**Verified by:** Test: `ui/src/screens/CalendarScreen.test.tsx::compares the month with a usual month`
+
+#### Scenario: Partway through a month
+- **WHEN** today is 13 December 2026, the usual month is 3,100.00 USD and 2,339.26 USD has been spent
+- **THEN** spent so far is 2,339.26 USD, usual by now is 1,300.00 USD (3,100.00 × 13 ÷ 31), and the chart's usual line ends at 3,100.00 USD on 31 December
+
+#### Scenario: A past month
+- **WHEN** the owner steps back to November 2026
+- **THEN** the figures show November's whole spending against the whole usual month, and no spending to come
+
+#### Scenario: No usual month yet
+- **WHEN** the profile has no whole month of history
+- **THEN** the usual figure and the usual line are not shown, and the view says there is not yet a whole month of history
