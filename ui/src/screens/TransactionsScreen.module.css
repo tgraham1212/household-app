@@ -12,3 +12,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The chosen transaction and its vendor, one above the other beside the list. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+/* The vendor the list is narrowed to, beside the filters. */
+.vendor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: 600;
+}

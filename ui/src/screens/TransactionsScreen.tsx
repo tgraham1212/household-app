@@ -4,12 +4,12 @@
 // often it repeats. Given the owner's categories, the chosen transaction sits in
 // a panel beside the list, where its category is changed.
 
-import type { Account, CategoryGroup, Show, TransactionPage } from "../api/client";
+import type { Account, CategoryGroup, Show, TransactionPage, VendorHistory } from "../api/client";
 import { Button } from "../components/Button";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
 import { formatDay } from "../format/dates";
-import { TransactionPanel } from "./TransactionPanel";
+import { TransactionPanel, VendorPanel } from "./TransactionPanel";
 import layout from "./TransactionsScreen.module.css";
 import styles from "./views.module.css";
 import { accountTitle, TransactionsTable } from "./views";
@@ -33,6 +33,10 @@ export interface TransactionsScreenProps {
   onReach?: (transactionId: number, categoryId: number) => Promise<number>;
   /** Save a transaction's category, once or every time for its vendor. */
   onSave?: (transactionId: number, categoryId: number | null, everyTime: boolean) => void;
+  /** The chosen transaction's vendor and its history. With onShowVendor, the vendor panel is shown. */
+  onVendor?: (transactionId: number) => Promise<VendorHistory>;
+  /** List only the vendor's transactions, given its key. */
+  onShowVendor?: (key: string) => void;
 }
 
 const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];
@@ -68,7 +72,23 @@ const NONE: Record<Show, string> = {
 
 const ALL = "all";
 
-/** The account picker, for the right of the views row. A null account is all of them. */
+/** The vendor the list is narrowed to, for the views row, with a way to clear it (requirement 11.36). */
+export function RegisterVendor({ vendor, onClear }: { vendor: string; onClear: () => void }) {
+  return (
+    <span className={layout.vendor}>
+      <span>{vendor}</span>
+      <Button compact onClick={onClear}>
+        Clear
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * The account picker, for the right of the views row. A null account is all of them. Only
+ * accounts holding a transaction are offered, whatever the filter, with the chosen account
+ * kept even when it holds none (requirement 11.37).
+ */
 export function AccountPicker({
   accounts,
   chosenId,
@@ -86,11 +106,13 @@ export function AccountPicker({
       onChange={(event) => onChoose(event.target.value === ALL ? null : Number(event.target.value))}
     >
       <option value={ALL}>All accounts</option>
-      {accounts.map((account) => (
-        <option key={account.id} value={account.id}>
-          {account.name}, {account.institution ?? "no institution"} {account.mask ? `…${account.mask}` : ""}
-        </option>
-      ))}
+      {accounts
+        .filter((account) => account.transactions > 0 || account.id === chosenId)
+        .map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}, {account.institution ?? "no institution"} {account.mask ? `…${account.mask}` : ""}
+          </option>
+        ))}
     </select>
   );
 }
@@ -104,6 +126,8 @@ export function TransactionsScreen({
   onChooseRow,
   onReach,
   onSave,
+  onVendor,
+  onShowVendor,
 }: TransactionsScreenProps) {
   if (accounts.length === 0) {
     return (
@@ -161,13 +185,23 @@ export function TransactionsScreen({
     <div className={layout.register}>
       {list}
       {chosen && (
-        <TransactionPanel
-          transaction={chosen}
-          groups={groups}
-          account={chosen.account ?? named.get(chosen.account_id) ?? null}
-          onReach={onReach}
-          onSave={onSave}
-        />
+        <div className={layout.side}>
+          <TransactionPanel
+            transaction={chosen}
+            groups={groups}
+            account={chosen.account ?? named.get(chosen.account_id) ?? null}
+            onReach={onReach}
+            onSave={onSave}
+          />
+          {onVendor && onShowVendor && (
+            <VendorPanel
+              transactionId={chosen.id}
+              category={chosen.category?.name ?? null}
+              onVendor={onVendor}
+              onShowVendor={onShowVendor}
+            />
+          )}
+        </div>
       )}
     </div>
   );

@@ -60,3 +60,18 @@
   gap: var(--space-4);
   margin-top: var(--space-6);
 }
+
+/* The vendor beneath it: the 12 months, then the other times. */
+.bars {
+  margin-top: var(--space-5);
+}
+
+.others {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-md);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--color-text-quiet);
+}

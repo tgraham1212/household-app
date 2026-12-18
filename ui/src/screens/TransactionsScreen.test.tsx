@@ -4,9 +4,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Transaction, TransactionPage } from "../api/client";
-import { accounts, allAccountsPage, categoryRef, startingGroups, transactionPage } from "../fixtures/sample";
-import { AccountPicker, RegisterFilters, TransactionsScreen } from "./TransactionsScreen";
+import type { Transaction, TransactionPage, VendorHistory } from "../api/client";
+import { accounts, allAccountsPage, categoryRef, startingGroups, transactionPage, vendorHistory, vendorSeenOnce } from "../fixtures/sample";
+import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./TransactionsScreen";
 
 afterEach(cleanup);
 
@@ -63,12 +63,12 @@ test("one account's transactions leave out the account column", () => {
   expect(screen.queryByRole("columnheader", { name: "Account" })).toBeNull();
 });
 
-test("the picker offers all accounts first, then each account", () => {
+test("the picker offers all accounts first, then each account that has transactions", () => {
   const onChoose = vi.fn();
   render(<AccountPicker accounts={accounts} chosenId={null} onChoose={onChoose} />);
   const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
 
-  expect(picker.options.length).toBe(accounts.length + 1);
+  expect(picker.options.length).toBe(accounts.filter((account) => account.transactions > 0).length + 1);
   expect(picker.options[0].textContent).toBe("All accounts");
   expect(picker.value).toBe("all");
   fireEvent.change(picker, { target: { value: String(accounts[1].id) } });
@@ -261,7 +261,75 @@ test("names where a category came from, including the vendor's usual (requiremen
   expect(screen.queryByText("Category from")).toBeNull();
 });
 
-// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
-test.todo("shows the chosen transaction's vendor");
-test.todo("lists one vendor's transactions on request");
-test.todo("names only accounts with transactions");
+const withVendor = (answer: VendorHistory, onShowVendor = vi.fn()) => (
+  <TransactionsScreen
+    accounts={accounts}
+    page={page([row(3790, answer.vendor, "Groceries")])}
+    onChoose={() => {}}
+    onPage={() => {}}
+    groups={startingGroups}
+    chosenId={3790}
+    onChooseRow={() => {}}
+    onReach={async () => 0}
+    onSave={() => {}}
+    onVendor={async () => answer}
+    onShowVendor={onShowVendor}
+  />
+);
+
+test("shows the chosen transaction's vendor", async () => {
+  const { unmount } = render(withVendor(vendorHistory));
+  expect(await screen.findByText("76 times")).toBeTruthy();
+  const panel = screen.getByText("76 times").closest("section")!;
+  expect(within(panel).getByText("since Jan 2025")).toBeTruthy();
+  expect(within(panel).getByText("$43.08")).toBeTruthy();
+  expect(within(panel).getByText("about every week")).toBeTruthy();
+  // The 12 months' total, with the main category beneath.
+  expect(within(panel).getByText("12 months")).toBeTruthy();
+  expect(within(panel).getByText("Groceries")).toBeTruthy();
+  // A bar for each month, in a chart that grows with the window.
+  expect(panel.querySelector('[data-chart-box][data-chart-grow="window"]')).not.toBeNull();
+  // The 8 latest other visits.
+  const others = within(within(panel).getByRole("table", { name: "Other times at Saturday Market" }));
+  expect(others.getAllByRole("row").slice(1)).toHaveLength(8);
+  expect(others.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["Date", "Account", "Amount"]);
+  unmount();
+
+  // Seen once: no rhythm and no other visits.
+  render(withVendor(vendorSeenOnce));
+  expect(await screen.findByText("1 time")).toBeTruthy();
+  const once = screen.getByText("1 time").closest("section")!;
+  expect(within(once).queryByText(/about every/)).toBeNull();
+  expect(within(once).getByText("No other visits.")).toBeTruthy();
+  expect(within(once).queryByRole("button", { name: /Show all/ })).toBeNull();
+});
+
+test("lists one vendor's transactions on request", async () => {
+  const onShowVendor = vi.fn();
+  const { unmount } = render(withVendor(vendorHistory, onShowVendor));
+  fireEvent.click(await screen.findByRole("button", { name: "Show all 76 in the list" }));
+  expect(onShowVendor).toHaveBeenCalledWith("saturday market");
+  unmount();
+
+  // The header names the vendor beside the filters, and clears it.
+  const onClear = vi.fn();
+  render(<RegisterVendor vendor="Saturday Market" onClear={onClear} />);
+  expect(screen.getByText("Saturday Market")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(onClear).toHaveBeenCalledTimes(1);
+});
+
+test("names only accounts with transactions", () => {
+  const empty = accounts.filter((account) => account.transactions === 0);
+  expect(empty.length).toBe(3);
+  const { rerender } = render(<AccountPicker accounts={accounts} chosenId={null} onChoose={() => {}} />);
+  const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
+  const names = () => Array.from(picker.options).map((option) => option.textContent ?? "");
+  expect(names()).toHaveLength(accounts.length - empty.length + 1);
+  expect(names()[0]).toBe("All accounts");
+  for (const account of empty) expect(names().some((name) => name.startsWith(account.name))).toBe(false);
+  // A chosen account with none stays shown, so the screen does not jump.
+  rerender(<AccountPicker accounts={accounts} chosenId={empty[0].id} onChoose={() => {}} />);
+  expect(names()).toHaveLength(accounts.length - empty.length + 2);
+  expect(picker.value).toBe(String(empty[0].id));
+});
