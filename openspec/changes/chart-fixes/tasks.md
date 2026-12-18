@@ -23,8 +23,8 @@ The plan pull request holds `test.todo` entries for the two tests the specs name
 
 ## 3. The demo's crowded August
 
-- [ ] 3.1 Test first, then add the yearly tuition bill to `engine/household/demo.py` (design Decision 6). Verify with `tests/test_demo_profile.py`: Recurring finds it as yearly, and Projections' cash ahead holds August 2027 with both the tuition and the cabin.
-- [ ] 3.2 Run every engine and screen test. Update only the expected figures that read the demo's balances or bills, and check each by hand against the new bill. Verify that `uv run pytest` and `npm test` pass.
+- [x] 3.1 Test first, then add the yearly tuition bill to `engine/household/demo.py` (design Decision 6). Verify with `tests/test_demo_profile.py`: Recurring finds it as yearly, and Projections' cash ahead holds August 2027 with both the tuition and the cabin.
+- [x] 3.2 Run every engine and screen test. Update only the expected figures that read the demo's balances or bills, and check each by hand against the new bill. Verify that `uv run pytest` and `npm test` pass.
 
 ## 4. #34's notes on the owner's profile
 
