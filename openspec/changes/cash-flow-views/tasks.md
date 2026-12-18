@@ -85,7 +85,7 @@ Waves (see design.md): group 1 is done first, by me. Groups 2, 3 and 4 can run s
 
   Verify that the feature-docs check passes.
 - [x] 5.4 Screenshot the stories and the demo app at 1280 × 800 and 2560 × 1440 (Year grid; By category for a group, a category and Income; Calendar this month and last). Compare them with the round 9 boards and fix any overlap, clipping or empty band. Tab through the calendar's days and the day list. Verify by looking at each screenshot.
-- [ ] 5.5 Run the window tests that the owner's open app does not block, and the CI checks on the PR (Checks, Window, Secret scan). Verify that all are green.
+- [x] 5.5 Run the window tests that the owner's open app does not block, and the CI checks on the PR (Checks, Window, Secret scan). Verify that all are green.
 
 ## Workflow follow-up
 
