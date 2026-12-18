@@ -88,9 +88,10 @@ See proposal.md for why. What the code does today:
 
 ### 8. The end figure is measured
 
-- **Measuring.** `endLabelRoom(text)` keeps its signature. It measures the text with a canvas in the end label's font: the value size, weight 600, and the page's font family, read once from the document. It adds the label's offset (10) and a margin (8).
-- **When there is no canvas,** as in jsdom, it falls back to the old guess, so it never returns less than before.
-- **Accounts.** It passes a new `formatLatest` prop, `formatWholeUnits`, for the end figure. `formatValue` stays for the box that follows the pointer, so cents show there. `NetWorthLine` uses `formatLatest ?? formatValue`, so Net worth is unchanged.
+- **Measuring.** `endLabelRoom(text)` keeps its signature. It measures the text as the chart draws it: in an SVG text with the end label's size (13) and weight (600), inside a drawing with the charts' `figures` class, so it has the page's font and figures of equal width. The drawing is put in the page only while it is measured. It adds the label's offset (10) and a margin (8).
+  - *Changed when built:* the plan measured with a canvas. A canvas cannot draw figures of equal width (`font-variant-numeric: tabular-nums`), so it measured "$72,510" at 41.8 px where the chart draws 49.6 px, and the new edge rule failed on Projections › Monthly.
+- **When the page cannot measure,** as in jsdom, it falls back to the old guess, so it never returns less than before.
+- **Accounts.** It passes a new `formatLatest` prop for the end figure: `formatMoneyWhole`, new in `ui/src/format/money.ts`, which writes whole units with the currency ("$44,855"), rounding as `formatWholeUnits` does. `formatValue` stays for the box that follows the pointer, so cents show there. `NetWorthLine` uses `formatLatest ?? formatValue`, so Net worth is unchanged.
 
 ### 9. The edge rule in the screen check
 
@@ -105,7 +106,7 @@ See proposal.md for why. What the code does today:
 - **[Implied prices from fees]** → An amount that includes a fee gives a slightly higher price. *Mitigation:* the error is the fee's share, well under 12.46's 10%, and positions overrule trades on refresh days.
 - **[The listing rule and a ticker change]** → A renamed symbol whose market history starts at the rename would drop its shares before it. *Mitigation:* the old symbol's shares are their own security, so the total holds when the broker reports the change as two items. If it does not, the account is named by 12.18 on a refresh day.
 - **[Estimates hide a missing price]** → A carried-back price can look like a real value. *Mitigation:* the dashed line and the key name every such account and day.
-- **[Canvas fonts]** → If the web font has not loaded when measured, the width comes from the fallback font. *Mitigation:* the margin, and the new screen check catches any figure still cut off.
+- **[Fonts not yet loaded]** → If the web font has not loaded when measured, the width comes from the fallback font. *Mitigation:* the margin, and the new screen check catches any figure still cut off.
 
 ## Migration Plan
 

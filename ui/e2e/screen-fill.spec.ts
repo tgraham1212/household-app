@@ -1,17 +1,18 @@
-// The screen-fill check: requirements 7.20 to 7.23 (docs/style-guide.md, "Filling the
+// The screen-fill check: requirements 7.20 to 7.24 (docs/style-guide.md, "Filling the
 // window"). Each window size is its own Playwright project. Every view of the five tabs is
 // measured once, in each of its choices, and the rules are judged on those measures.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type TestInfo } from "@playwright/test";
-import { type Box, LIMITS, largestEmpty, overlaps, percent, usedSquares, widthShare } from "./fill-math";
+import { type Box, LIMITS, largestEmpty, overlaps, pastEdge, percent, usedSquares, widthShare } from "./fill-math";
 import { CHECKED_VIEWS, type Chart, type Measure, choices, choose, measure, open } from "./measure";
 import { runDir } from "./run";
 
-/** A page allowed, for now, to break a rule: 7.22 ("empty") or 7.23 ("overlap"). */
+/** A page allowed, for now, to break a rule: 7.22 ("empty"), 7.23 ("overlap") or 7.24
+ * ("edge"). */
 interface Gap {
-  rule: "empty" | "overlap";
+  rule: "empty" | "overlap" | "edge";
   view: string;
   choice: string;
   size: string;
@@ -230,5 +231,28 @@ test("no text overlaps other text", ({}, info) => {
   expect(failures, failures.join("\n")).toEqual([]);
 });
 
-// Planned by the history-gaps change (#82), written when it is built (rule 7.24).
-test.fixme("no text runs past the edge of its chart", () => {});
+/** How far text may run past its chart's edge before it counts as cut off, in pixels. */
+const EDGE_PX = 1;
+
+test("no text runs past the edge of its chart", ({}, info) => {
+  const size = info.project.name;
+  const failures: string[] = [];
+  const known: string[] = [];
+  const gaps = checkGaps("edge", size, failures);
+  for (const page of pages) {
+    const found = page.measure.texts
+      .flatMap(({ text, whole, chart }) => (whole && chart ? [{ text, past: pastEdge(whole, chart) }] : []))
+      .filter(({ past }) => past > EDGE_PX)
+      .map(({ text, past }) => `"${text}" by ${Math.round(past)} px`);
+    const gap = gaps.find((entry) => entry.view === page.view && entry.choice === page.choice);
+    if (found.length > 0) {
+      const list = found.slice(0, 5).join("; ") + (found.length > 5 ? `; and ${found.length - 5} more` : "");
+      if (gap) known.push(`${where(page)}: ${list}, a known gap (#${gap.issue}).`);
+      else failures.push(`${where(page)} at ${size}: text runs past the edge of its chart: ${list}.`);
+    } else if (gap) {
+      failures.push(`${where(page)}: no text runs past its chart now; take it off known-gaps.json (#${gap.issue}).`);
+    }
+  }
+  report(info, "Known text past an edge", known);
+  expect(failures, failures.join("\n")).toEqual([]);
+});

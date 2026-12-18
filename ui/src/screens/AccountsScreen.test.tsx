@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Account } from "../api/client";
+import { formatMoney } from "../format/money";
 import { accountMonths, accounts, accountWithoutBalance, holdings, transactionPage } from "../fixtures/sample";
 import { AccountsScreen, type AccountsScreenProps } from "./AccountsScreen";
 
@@ -145,6 +146,24 @@ test("shows the chosen account's last 12 months", () => {
   expect(within(screen.getByRole("table", { name: "Latest transactions of Everyday Checking" })).getAllByRole("row").length).toBe(1 + 6);
   fireEvent.click(screen.getByRole("button", { name: "Open in Register" }));
   expect(handlers.onOpenRegister).toHaveBeenCalledWith(1);
+});
+
+test("writes the balance chart's latest figure without cents, and keeps them in the pointer box", () => {
+  // Requirement 7.25: the end of the line has little room, so its figure is in whole dollars.
+  const latest = { ...accounts[0].months[11], balance: { minor: 4485453, currency: "USD" } };
+  const checking = { ...accounts[0], months: [...accounts[0].months.slice(0, 11), latest] };
+  show({ accounts: [checking, ...accounts.slice(1)], chosenId: 1, detail: null, months: accountMonths });
+
+  const chart = screen.getByRole("figure", { name: "Balance at each month end" });
+  const texts = [...chart.querySelectorAll("text")].map((text) => text.textContent);
+  expect(texts).toContain("$44,855");
+  expect(texts).not.toContain("$44,854.53");
+
+  // The box that follows the pointer, here reached by the keyboard, keeps the cents.
+  fireEvent.focus(chart.querySelector("svg[tabindex]") as SVGElement);
+  const box = document.querySelector(".recharts-tooltip-wrapper") as HTMLElement;
+  expect(box.textContent).toContain(formatMoney(checking.months[0].balance.minor, "USD"));
+  expect(box.textContent).toMatch(/\.\d\d/);
 });
 
 test("a card's months show what was owed, and an account with no transactions shows no in or out", () => {

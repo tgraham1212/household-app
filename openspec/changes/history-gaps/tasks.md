@@ -37,14 +37,16 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 ## 4. The edge check and the end figure
 
-- [ ] 4.1 Test first, then add the edge rule to `ui/e2e/measure.ts` and `ui/e2e/screen-fill.spec.ts` (Decision 9, 7.24), with its own empty list in `ui/e2e/known-gaps.json`, before the end figure changes. Replace the `test.todo` with `no text runs past the edge of its chart`. Verify that it fails on the Accounts chart at 1280 × 800, naming the cut-off figure.
-- [ ] 4.2 Test first, then measure `endLabelRoom` with a canvas in the label's font, falling back to the old guess, and add `formatLatest` to `NetWorthLine` (Decision 8, 7.25). Replace the `test.todo` with `ui/src/charts/charts.test.tsx::writes the latest figure without cents, with room for it`: with a stubbed canvas, the room covers the measured width plus the offset; with no canvas, it is the old guess.
-- [ ] 4.3 Pass `formatLatest` with whole units from `ui/src/screens/AccountsScreen.tsx`. Verify:
+- [x] 4.1 Test first, then add the edge rule to `ui/e2e/measure.ts` and `ui/e2e/screen-fill.spec.ts` (Decision 9, 7.24), with its own empty list in `ui/e2e/known-gaps.json`, before the end figure changes. Replace the `test.todo` with `no text runs past the edge of its chart`. Verify that it fails on the Accounts chart at 1280 × 800, naming the cut-off figure.
+  - Found when built: in today's demo the figure fits at both sizes (it ends 22 px inside the chart at 1280 × 800), so the rule passes. With the room made 50 px too small for one run, it failed at both sizes, naming "$44,854.53" on Accounts and "$72,510" on Projections › Monthly.
+- [x] 4.2 Test first, then measure `endLabelRoom` with a canvas in the label's font, falling back to the old guess, and add `formatLatest` to `NetWorthLine` (Decision 8, 7.25). Replace the `test.todo` with `ui/src/charts/charts.test.tsx::writes the latest figure without cents, with room for it`: with a stubbed canvas, the room covers the measured width plus the offset; with no canvas, it is the old guess.
+  - Changed when built: measured in a hidden SVG text with the charts' `figures` class, not a canvas, which cannot draw figures of equal width (Decision 8). The test stubs the SVG measure instead of a canvas.
+- [x] 4.3 Pass `formatLatest` with whole units from `ui/src/screens/AccountsScreen.tsx` (`formatMoneyWhole`, new, tested in `ui/src/format/money.test.ts`). Verify:
   - with a case in `ui/src/screens/AccountsScreen.test.tsx`: the end figure reads "$44,855" and the box that follows the pointer "$44,854.53";
   - the edge rule from 4.1 now passes at both sizes.
-- [ ] 4.4 Update the docs:
+- [x] 4.4 Update the docs:
   - rules 7.24 and 7.25, and the new failure message, in the screen check section of `docs/style-guide.md`;
-  - the NetWorthLine row there.
+  - the NetWorthLine row there, and the held-stretch words on it and on the Net worth screen row, brought up to "every figure known" and "estimated" (from tasks 3.2 and 3.3).
 
   Verify that the feature-docs check passes.
 
