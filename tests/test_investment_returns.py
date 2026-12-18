@@ -505,10 +505,6 @@ def test_change_in_value():
     assert split.start + split.put_in + split.dividends + split.price_changes == split.end
 
 
-# Planned by the history-gaps change (#83); each is written when that change is built.
-PLANNED = "planned in openspec/changes/history-gaps, written when it is built"
-
-
 def test_returns_use_no_estimate():
     # A fund priced only from 2025-12-15: the days before it are estimates (12.10), which
     # returns leave out, alone or with another account (12.54).

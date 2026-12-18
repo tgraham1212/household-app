@@ -52,8 +52,8 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 ## 5. Checks and the owner's profile
 
-- [ ] 5.1 Verify that `uv run pytest`, `ruff check`, `npm test`, `npx tsc --noEmit`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap, no overlap and no text past a chart's edge.
-- [ ] 5.2 Screenshot Assets › Net worth and Assets › Accounts in the demo at both sizes. Verify that the end figure is whole and inside the chart, and that the dashed stretch and its key read as designed.
+- [x] 5.1 Verify that `uv run pytest`, `ruff check`, `npm test`, `npx tsc --noEmit`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap, no overlap and no text past a chart's edge.
+- [x] 5.2 Screenshot Assets › Net worth and Assets › Accounts in the demo at both sizes. Verify that the end figure is whole and inside the chart, and that the dashed stretch and its key read as designed.
 - [ ] 5.3 Ask the owner to run `held_check2.py`, `held_check4.py` and `held_check5.py` on their profile, with counts and months only. Verify:
   - account 4 is dashed only before December 2025;
   - account 2 is no longer named;
