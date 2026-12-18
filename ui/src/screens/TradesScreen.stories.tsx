@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { userEvent, within } from "storybook/test";
+
 import { tradesSample, tradesView } from "../fixtures/sample";
-import { TradesChoice, TradesScreen } from "./TradesScreen";
+import { TRADES_UNNARROWED, TradesChoice, TradesScreen } from "./TradesScreen";
 
 const meta = {
   title: "Screens/Investments, Trades",
@@ -19,6 +21,8 @@ const meta = {
             onAccounts={() => {}}
             onTerm={() => {}}
             onSold={() => {}}
+            narrow={args.narrow}
+            onNarrow={() => {}}
           />
         </div>
         <Story />
@@ -52,4 +56,25 @@ export const NothingSoon: Story = {
 export const None: Story = {
   name: "no trades",
   args: { trades: { ...tradesView("all", "any", "2024"), years: tradesSample.years } },
+};
+
+/** A search for "aapl": the figures, the dots, By group and the list cover its trades; the count and Clear all show. */
+export const Searched: Story = {
+  name: "a search on",
+  args: {
+    trades: tradesView("all", "any", "last-2-years", { q: "aapl" }),
+    narrow: { ...TRADES_UNNARROWED, q: "aapl" },
+  },
+};
+
+/** The Gain heading open on Losses, the largest loss first. */
+export const GainMenu: Story = {
+  name: "the Gain menu open on losses",
+  args: {
+    trades: tradesView("all", "any", "last-2-years", { gain: "losses" }),
+    narrow: { ...TRADES_UNNARROWED, gain: "losses", sort: "gain", order: "asc" },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: /^Gain,/ }));
+  },
 };
