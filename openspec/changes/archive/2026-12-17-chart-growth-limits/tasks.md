@@ -67,11 +67,15 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
 - [x] 5.1 Run every check: `uv run ruff check`, `uv run pytest`, `npm --prefix ui test`, `npm --prefix ui run build` and `npm --prefix ui run test:fill`. Verify all pass.
 
   Run (2026-12-17): ruff clean; pytest 469 passed, 14 skipped (the window tests, with the owner's app open); Vitest 720 passed; the build passes; the screen-fill check 9 passed. Neither run touched the owner's data folder.
-- [ ] 5.2 In-person check (the owner): open the app maximized on the owner's 4K window and look at Overview (MTD and 1Y), Performance, Monthly, Net worth and Trades. Verify:
+- [x] 5.2 In-person check (the owner): open the app maximized on the owner's 4K window and look at Overview (MTD and 1Y), Performance, Monthly, Net worth and Trades. Verify:
   - charts beside a table line up with it;
   - charts alone across the width are taller than before #66 but not oversized;
   - the window at a smaller size looks as in the owner's second screenshot.
-- [ ] 5.3 Push `chart-growth-limits` and open one pull request that closes #69 and names #51 and #67. Verify Checks, Window and Secret scan are green, and post the status on the card and #51.
+
+  Result (2026-12-17): the owner checked on the 4K window and reported all checks good.
+- [x] 5.3 Push `chart-growth-limits` and open one pull request that closes #69 and names #51 and #67. Verify Checks, Window and Secret scan are green, and post the status on the card and #51.
+
+  Result (2026-12-17): pull request #70, CI green (Checks, Window, Secret scan); status posted on #69 and #51. The owner merged #68 and #70.
 
 ## Workflow follow-up
 
