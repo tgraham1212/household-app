@@ -52,12 +52,14 @@ test("shows the usual month, the cushion, cash ahead and one-time costs", () => 
   expect(steps.textContent).toContain("Moved to investments");
   expect(steps.textContent).toContain("+$709");
 
-  // Cash for the next 12 months, with the line at 3 months of essentials and the bills named.
+  // Cash for the next 12 months, with the line at 3 months of essentials, the months with
+  // bills beyond the usual marked by one key, and no bill named on the chart (14.21).
   const cash = within(panel("Cash, the next 12 months"));
   expect(cash.getByText("from $24,120 today")).toBeTruthy();
   const cashChart = cash.getByRole("figure", { name: "Cash over the next 12 months" });
   expect(cashChart.textContent).toContain("3 months of essentials");
-  for (const bill of ["Home insurance", "Property taxes", "Auto insurance"]) expect(cashChart.textContent).toContain(bill);
+  for (const bill of ["Home insurance", "Property taxes", "Auto insurance"]) expect(cashChart.textContent).not.toContain(bill);
+  expect(cash.getByText("A month with bills beyond the usual, sized by their total")).toBeTruthy();
 
   // The cushion against the usual 3 to 6 months.
   const cushion = within(panel("Cushion"));

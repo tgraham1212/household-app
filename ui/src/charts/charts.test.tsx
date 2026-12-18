@@ -18,7 +18,7 @@ import {
   tradesSample,
   usual,
 } from "../fixtures/sample";
-import { formatMoney, formatWholeUnits } from "../format/money";
+import { formatMoney, formatWholeUnits, MINUS } from "../format/money";
 import { ColumnsAgainstUsual } from "./ColumnsAgainstUsual";
 import { LoanYears } from "./LoanYears";
 import { MonthParts } from "./MonthParts";
@@ -26,7 +26,7 @@ import { lineTicks, NetWorthLine } from "./NetWorthLine";
 import { PriceChart } from "./PriceChart";
 import { ReturnChart, spread } from "./ReturnChart";
 import { StackedColumns } from "./StackedColumns";
-import { CashAhead, nameWidth, placeNames } from "./CashAhead";
+import { CashAhead, CashTip } from "./CashAhead";
 import { categoryColor, netWorthPartColors } from "../tokens/tokens";
 import { roundTicks } from "./theme";
 import { placeLabels, TradeDots } from "./TradeDots";
@@ -320,46 +320,54 @@ test("names of crowded dots never overlap", () => {
   expect(placeLabels([dot("EDGE", 295, 50, 1)], plot)).toEqual([{ x: 286, y: 50, anchor: "end" }]);
 });
 
-test("names of bills due in months next to each other go either side of the line", () => {
+test("marks the months with bills beyond the usual by their total", () => {
+  // Requirement 14.21: no names on the chart; a dot sized by each month's total; the names,
+  // amounts and total in the box that follows the pointer.
+  const water = [{ name: "Riverbend Water & Sewer", amount: 18_600 }];
+  const august = [
+    { name: "Northfield Tuition Payment", amount: 320_000 },
+    { name: "Lakeview Cabin Rentals", amount: 95_000 },
+  ];
+  const labels = ["Today", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const billsOf: Record<string, typeof water> = { Jan: water, Apr: water, Jul: water, Aug: august, Oct: water };
   const { container } = render(
     <CashAhead
       title="Cash ahead"
-      points={[
-        { label: "Jan", value: 2_000_000, bills: [] },
-        { label: "Feb", value: 1_900_000, bills: [{ name: "Home insurance", amount: 120_000 }] },
-        { label: "Mar", value: 1_800_000, bills: [{ name: "Property taxes", amount: 300_000 }] },
-        { label: "Apr", value: 1_900_000, bills: [] },
-        { label: "May", value: 1_900_000, bills: [] },
-        { label: "Jun", value: 1_900_000, bills: [] },
-      ]}
+      points={labels.map((label, index) => ({ label, value: 7_000_000 + index * 10_000, bills: billsOf[label] ?? [] }))}
       {...formats}
-      width={320}
+      width={640}
     />,
   );
-  const y = (name: string) => {
-    const text = [...container.querySelectorAll("text")].find((element) => element.textContent === name);
-    expect(text, name).toBeDefined();
-    return Number(text?.getAttribute("y"));
-  };
-  const dot = (index: number) => Number(container.querySelectorAll(".recharts-reference-dot circle")[index].getAttribute("cy"));
-  expect(y("Home insurance")).toBeGreaterThan(dot(0));
-  expect(y("Property taxes")).toBeLessThan(dot(1));
-});
+  const texts = [...container.querySelectorAll("text")].map((text) => text.textContent ?? "");
+  for (const name of ["Riverbend", "Northfield", "Lakeview"]) {
+    expect(texts.some((text) => text.includes(name)), name).toBe(false);
+  }
+  // The ringed dots, in month order (the last dot is the line's end).
+  const radii = [...container.querySelectorAll(".recharts-reference-dot circle")]
+    .slice(0, 5)
+    .map((circle) => Number(circle.getAttribute("r")));
+  const [jan, apr, jul, aug, oct] = radii;
+  expect(aug).toBeGreaterThan(jan);
+  expect(new Set([jan, apr, jul, oct]).size).toBe(1);
+  expect(Math.min(...radii)).toBeGreaterThanOrEqual(4);
+  cleanup();
 
-test("names of bills along the cash line never overlap, however close the bills", () => {
-  const names = ["Riverbend Water & Sewer", "Riverbend Water & Sewer", "Riverbend Water & Sewer", "Lakeview Cabin Rentals", "Riverbend Water & Sewer"];
-  const xs = [60, 150, 240, 270, 330];
-  const placed = names.map((name, index) => ({ x: xs[index], width: nameWidth(name) }));
-  const rows = placeNames(placed);
-  placed.forEach((one, i) =>
-    placed.forEach((other, j) => {
-      if (i < j && rows[i] === rows[j]) {
-        expect(Math.abs(one.x - other.x), `${names[i]} and ${names[j]}`).toBeGreaterThanOrEqual((one.width + other.width) / 2);
-      }
-    }),
-  );
-  expect(new Set(rows).size).toBeGreaterThan(1);
-});
+  render(<CashTip point={{ label: "Aug 27", value: 7_706_600, bills: august }} formatValue={formats.formatValue} />);
+  const box = document.body.textContent ?? "";
+  for (const part of [
+    "Aug 27",
+    "Cash",
+    formats.formatValue(7_706_600),
+    "Northfield Tuition Payment",
+    "Lakeview Cabin Rentals",
+    "Beyond the usual month",
+  ]) {
+    expect(box, part).toContain(part);
+  }
+  expect(box).toContain(`${MINUS}${formats.formatValue(415_000)}`);
+  cleanup();
 
-// chart-fixes (#67): written in the build; named by requirement 14.21.
-test.todo("marks the months with bills beyond the usual by their total");
+  // A month with no bills beyond the usual shows only its cash.
+  render(<CashTip point={{ label: "May", value: 7_050_000, bills: [] }} formatValue={formats.formatValue} />);
+  expect(document.body.textContent).not.toContain("Beyond the usual month");
+});

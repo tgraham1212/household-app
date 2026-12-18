@@ -37,10 +37,35 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Bills paid less often than monthly are named where they fall due. */
+/** A dot on each month with bills paid less often than monthly, sized by their total; the
+ * names are in the box that follows the pointer. */
 export const WithBills: Story = {};
 
-/** No bill every three months or every year: nothing is named. */
+/** No bill every three months or every year: no dots. */
 export const NoBills: Story = {
   args: { points: points.map((point) => ({ ...point, bills: [] })) },
+};
+
+/** Five bills with long names in three months next to each other (#67): the dots grow with
+ * each month's total, and no name is written on the chart. */
+export const Crowded: Story = {
+  args: {
+    points: points.map((point, index) => ({
+      ...point,
+      bills:
+        index === 6
+          ? [
+              { name: "Riverbend Water & Sewer District", amount: 18_600 },
+              { name: "Northfield Homeowners Association", amount: 42_000 },
+            ]
+          : index === 7
+            ? [{ name: "Northfield Tuition Payment Plan", amount: 320_000 }]
+            : index === 8
+              ? [
+                  { name: "Lakeview Cabin Rentals and Lodging", amount: 95_000 },
+                  { name: "Summit Auto Insurance Company", amount: 61_000 },
+                ]
+              : [],
+    })),
+  },
 };

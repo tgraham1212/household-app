@@ -168,6 +168,14 @@ function Cash({ monthly }: { monthly: Monthly }) {
   const { cash_ahead: ahead, cushion } = monthly;
   return (
     <Panel title="Cash, the next 12 months" note={`from ${dollars(cushion.cash.minor)} today`}>
+      {ahead.some((point) => point.bills.length > 0) && (
+        <p className={styles.key}>
+          <svg className={styles.ring} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <circle cx="6" cy="6" r="4.5" />
+          </svg>
+          A month with bills beyond the usual, sized by their total
+        </p>
+      )}
       <ChartBox height={230} fallbackWidth={500}>
         {(size) => (
           <CashAhead

@@ -6,14 +6,14 @@ The plan pull request holds `test.todo` entries for the two tests the specs name
 
 ## 1. Cash over the next 12 months (#67)
 
-- [ ] 1.1 Test first, then size the month dots by their bills' total (design Decision 1). Remove `placeNames`, `nameWidth`, `NAME_ROWS`, the names on the chart and their two tests (Decision 2). Verify with `ui/src/charts/charts.test.tsx::marks the months with bills beyond the usual by their total`:
+- [x] 1.1 Test first, then size the month dots by their bills' total (design Decision 1). Remove `placeNames`, `nameWidth`, `NAME_ROWS`, the names on the chart and their two tests (Decision 2). Verify with `ui/src/charts/charts.test.tsx::marks the months with bills beyond the usual by their total`:
   - no bill name is written in the chart;
   - a month of 4,150.00 has a larger dot than one of 186.00;
   - the four 186.00 months' dots are the same size;
   - no dot has a radius under 4.
-- [ ] 1.2 Test first, then give the chart its own pointer box (Decision 2): the month, "Cash" with its figure, each bill with its amount as money out, and "Beyond the usual month" with the total. Verify in the same test, by pointing at August in the spec's case: the box reads cash 77,066.00, both bills and -4,150.00.
-- [ ] 1.3 Add the key above the chart (Decision 3), shown only when a month has bills. Verify with `ui/src/screens/MonthlyScreen.test.tsx::shows the usual month, the cushion, cash ahead and one-time costs`, which gains the key's words.
-- [ ] 1.4 Update `CashAhead.stories.tsx` with a crowded case (5 bills with long names in 3 months next to each other). Verify that the stories test passes and that the story shows no text over text.
+- [x] 1.2 Test first, then give the chart its own pointer box (Decision 2): the month, "Cash" with its figure, each bill with its amount as money out, and "Beyond the usual month" with the total. Verify in the same test, by pointing at August in the spec's case: the box reads cash 77,066.00, both bills and -4,150.00.
+- [x] 1.3 Add the key above the chart (Decision 3), shown only when a month has bills. Verify with `ui/src/screens/MonthlyScreen.test.tsx::shows the usual month, the cushion, cash ahead and one-time costs`, which gains the key's words.
+- [x] 1.4 Update `CashAhead.stories.tsx` with a crowded case (5 bills with long names in 3 months next to each other). Verify that the stories test passes and that the story shows no text over text.
 
 ## 2. Net worth's held stretch (#34)
 
