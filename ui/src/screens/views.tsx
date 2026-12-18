@@ -18,6 +18,9 @@ export const KIND_GROUPS: Record<AccountKind, string> = {
   other: "Other",
 };
 
+/** The kinds whose balance is what is owed, so that it is taken away from what is held. */
+export const OWED_KINDS: readonly AccountKind[] = ["credit_card", "loan"];
+
 /** What a figure the institution did not give is shown as (requirement 4.3). */
 export const NOT_GIVEN = "not given";
 

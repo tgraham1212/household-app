@@ -810,7 +810,8 @@ for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000
 
 ## Calc 17: Net worth over time
 
-**Module:** `engine/household/calculations/net_worth_history.py`
+**Module:** `engine/household/calculations/net_worth_history.py` (each account's months are
+put together in `engine/household/connections/views.py`)
 
 **Formula:**
 
@@ -826,6 +827,17 @@ for November 2026 and 388,000 for November 2025, was worth 431,500.00 × 388,000
   time (Calc 15); with its principal and interest not known, held at that balance.
 - **A property:** its value at the month end (Calc 16).
 - **Net worth:** bank and other accounts + investments + properties − cards − loans.
+- **An account's months (Accounts view):** the account's balance at the end of each of the
+  last 12 months, from the figures above, oldest first, ending with this month at the latest
+  balance. They begin at the later of 12 months ago and the account's first day of history,
+  its first transaction or first recorded balance; a month that is only held flat, before
+  that, is not shown. A card's or a loan's balance is what is owed. The change is `latest ÷
+  first − 1`, in percent to 0.1, and empty when the first is 0 or fewer than 2 months are
+  shown.
+- **An account's money in and out, each month:** the posted transactions of the month, in
+  the Register's signs: money in is the sum of those above 0, money out the sum of those
+  below 0. For a card, payments and refunds are money in and charges are money out. An
+  account that holds no transactions has neither.
 - **What moved it, from one month end to the next:** markets = the investments' change − the
   money put in over the month (Calc 11); home values = the change of each property valued at
   both month ends; saved = the change in net worth − markets − home values.
@@ -841,7 +853,11 @@ stored.
 2026-12-10 and a deposit of 1,000.00 on 2026-12-12, so it held 2,000.00 + 50.00 − 1,000.00
 = 1,050.00 at the end of November. In a month in which net worth rose 6,405.00, the
 investments rose 5,000.00 with 1,495.00 put in, and the home rose 1,000.00: markets is
-3,505.00, home values 1,000.00 and saved 1,900.00.
+3,505.00, home values 1,000.00 and saved 1,900.00. If the checking account held 51,254.53
+on 2026-12-13 after receiving 2,850.00 and paying out 2,144.48 so far in December, its
+December row reads 2,850.00 in, −2,144.48 out and 51,254.53, and its November balance is
+51,254.53 − 2,850.00 + 2,144.48 = 50,549.01. If its November balance was 40,000.00 and
+December's is 50,000.00, its change is 25.0%.
 
 **Assumptions:**
 
