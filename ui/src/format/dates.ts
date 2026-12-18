@@ -19,6 +19,12 @@ export function formatDay(iso: string): string {
   return DAY.format(calendarDay(iso));
 }
 
+/** A month as "Dec 2026", from "2026-12". */
+export function formatMonth(month: string): string {
+  const [year, number] = month.split("-").map(Number);
+  return `${MONTHS[number - 1]} ${year}`;
+}
+
 /** A calendar day without its year: "12 Dec". */
 export function formatShortDay(iso: string): string {
   return SHORT_DAY.format(calendarDay(iso));

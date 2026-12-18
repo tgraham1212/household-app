@@ -215,8 +215,16 @@ The requests the screen uses are listed in `docs/local-api.md`.
 The views sit in the tabs already chosen for the app (`docs/screen-map.md`):
 
 - **Assets, Accounts** (`ui/src/screens/AccountsScreen.tsx`): every account by kind, with
-  its institution, latest balance and that balance's date. The chosen account's figures sit
-  beside the list, with its latest transactions, or its positions for an investment account.
+  its institution, latest balance, a small line of its last 12 months and their change, and a
+  subtotal for each kind. Under the list, the net of all accounts: what the accounts hold less
+  what credit cards and loans owe. The chosen account sits beside the list: its balance and
+  that balance's date, its change over the 12 months in money, a chart of its month-end
+  balances, a table of each month's money in, money out and balance at the month's end (the
+  current month reads "so far", and an account with no transactions shows a dash for in and
+  out), and its 6 latest transactions with a way into the Register, or its positions for an
+  investment account. The months come from the engine (`GET /api/accounts` for the lines,
+  `GET /api/accounts/{id}/months` for the table); how they are worked out is in
+  `docs/calculations.md`, Calc 17.
 - **Cash flow, Register** (`ui/src/screens/TransactionsScreen.tsx`): every account's
   transactions together, newest first, each naming its account; the picker at the right of
   the views row narrows it to one account.

@@ -194,7 +194,7 @@ const withHistory = (base: Account, transactions: number, start: number): Accoun
     return { month, balance: usd(Math.round(start + ((now - start) * step) / 11) + wave) };
   });
   const first = months[0].balance.minor;
-  const change = first === 0 ? null : Math.round(((now - first) / Math.abs(first)) * 1000) / 10;
+  const change = first === 0 ? null : Math.round(((now - first) / Math.abs(first)) * 1000) / 10; // a card or loan balance is what is owed, as the engine gives it
   return { ...base, transactions, months, change };
 };
 
@@ -202,10 +202,10 @@ export const accounts: Account[] = [
   withHistory(account(1, "checking", "Everyday Checking", "Lakeshore Bank", "4417", 481236, 471236), 1214, 398000),
   withHistory(account(2, "checking", "Joint Checking", "Lakeshore Bank", "2093", 214008, 214008), 640, 190000),
   withHistory(account(3, "savings", "Rainy Day Savings", "Lakeshore Bank", "9020", 1825000, 1825000), 48, 1480000),
-  withHistory(account(4, "credit_card", "Rewards Card", "Summit Card Services", "7751", -128419, 1071581, "2026-12-09"), 1960, -134000),
+  withHistory(account(4, "credit_card", "Rewards Card", "Summit Card Services", "7751", 128419, 1071581, "2026-12-09"), 1960, 134000),
   withHistory(account(5, "investment", "Brokerage", "Northfield Investments", "3306", 14291844), 0, 10800000),
   withHistory(account(6, "investment", "Rollover IRA", "Northfield Investments", "8842", 8830615), 0, 6500000),
-  withHistory(account(7, "loan", "Home Mortgage", "Lakeshore Bank", "5568", -18641072), 0, -19380000),
+  withHistory(account(7, "loan", "Home Mortgage", "Lakeshore Bank", "5568", 18641072), 0, 19380000),
 ];
 
 /** Everyday Checking's last 12 months, newest first: two paychecks a month in, the rest out

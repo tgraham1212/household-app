@@ -46,6 +46,7 @@ import {
   setTransactionCategory,
   listAccounts,
   listConnections,
+  getAccountMonths,
   listHoldings,
   getVendorHistory,
   listTransactions,
@@ -59,6 +60,7 @@ import {
   setTaxRates,
   takeOverConnections,
   type Account,
+  type AccountMonths,
   type Assumptions,
   type LongTerm,
   type Monthly,
@@ -145,6 +147,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const [connections, setConnections] = useState<Connections | null>(null);
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AccountDetail>(null);
+  const [accountMonths, setAccountMonths] = useState<AccountMonths | null>(null);
   // Counts the refreshes that have ended, so that open views ask again.
   const [refreshed, setRefreshed] = useState(0);
   // Counts the owner's own changes (categories, marks), so that open views ask again.
@@ -214,6 +217,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     if (!chosen || place.section !== "assets") return;
     let current = true;
     setDetail(null);
+    setAccountMonths(null);
+    getAccountMonths(chosen.id).then((found) => current && setAccountMonths(found), failed);
     if (chosen.kind === "investment") {
       listHoldings().then((found) => {
         const account = found.find((candidate) => candidate.id === chosen.id);
@@ -360,6 +365,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         accounts={accounts}
         chosenId={chosenId}
         detail={detail}
+        months={accountMonths}
         onChoose={setChosenId}
         onOpenRegister={(id) => {
           setRegisterAt({ id, page: 1, show: "all", vendor: null });

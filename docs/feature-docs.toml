@@ -93,6 +93,7 @@ code = [
     "engine/household/connections/linking.py",
     "engine/household/connections/refresh.py",
     "engine/household/connections/views.py",
+    "ui/src/screens/AccountsScreen.tsx",
     "engine/household/launcher.py",
     "engine/household/allowed_hosts.py",
     "engine/household/storage/migrations/002_connected_accounts.sql",
