@@ -260,3 +260,8 @@ test("names where a category came from, including the vendor's usual (requiremen
   );
   expect(screen.queryByText("Category from")).toBeNull();
 });
+
+// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
+test.todo("shows the chosen transaction's vendor");
+test.todo("lists one vendor's transactions on request");
+test.todo("names only accounts with transactions");

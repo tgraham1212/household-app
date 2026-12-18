@@ -70,3 +70,7 @@ test("the chosen account shows its latest transactions, and an investment accoun
   expect(screen.getByRole("heading", { name: "Holdings" })).toBeTruthy();
   expect(screen.getByText("Northfield Total Stock Index")).toBeTruthy();
 });
+
+// Placeholders for tests that the fuller-views change's requirements name; the build writes them.
+test.todo("takes what is owed away in the net");
+test.todo("shows the chosen account's last 12 months");
