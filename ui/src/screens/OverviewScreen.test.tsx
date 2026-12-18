@@ -105,3 +105,7 @@ test("a transfer still to come is listed but not counted in Coming up's sums", (
   const dollars = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
   expect(net.textContent).toContain(dollars(into - out));
 });
+
+// overview-categories (#18): written in the build, test first.
+test.todo("changes a category in the transactions list");
+test.todo("marks and lists the transactions to sort");
