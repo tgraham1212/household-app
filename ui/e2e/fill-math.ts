@@ -1,5 +1,5 @@
-// The arithmetic of the screen-fill check (requirements 7.20 and 7.22; design Decision 3 of
-// the screen-fill-check change). The page reports where its content is; these functions,
+// The arithmetic of the screen-fill check (requirements 7.20, 7.22 and 7.23; design Decision 3
+// of the screen-fill-check change and Decision 6 of chart-growth-limits). The page reports where its content is; these functions,
 // run outside the page, turn that into the figures the rules are judged on.
 
 /** A rectangle in screen pixels, from the top left corner of the page. */
@@ -84,6 +84,29 @@ export function largestEmpty(used: readonly (readonly boolean[])[]): Empty {
     }
   }
   return { ...best, share: rows * columns > 0 ? bestArea / (rows * columns) : 0 };
+}
+
+/** How much two pieces of text must share to overlap (7.23): at least this many pixels
+ * across and down, and down by at least this share of the smaller one's height. Less than
+ * that, they only touch, as words side by side or lines one under another do. */
+export const OVERLAP = { pixels: 3, heightShare: 0.2 } as const;
+
+/** The pairs of boxes that overlap, by their places in the list, each pair in order. */
+export function overlaps(boxes: readonly Box[]): [number, number][] {
+  const pairs: [number, number][] = [];
+  for (let first = 0; first < boxes.length; first++) {
+    const a = boxes[first];
+    for (let second = first + 1; second < boxes.length; second++) {
+      const b = boxes[second];
+      const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      const smaller = Math.min(a.height, b.height);
+      if (across >= OVERLAP.pixels && down >= OVERLAP.pixels && down >= OVERLAP.heightShare * smaller) {
+        pairs.push([first, second]);
+      }
+    }
+  }
+  return pairs;
 }
 
 /** A chart's width as a share of its space's width (7.20). */

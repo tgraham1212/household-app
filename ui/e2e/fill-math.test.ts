@@ -1,8 +1,8 @@
 // The screen-fill check's arithmetic, on grids small enough to work out by hand
-// (requirements 7.20 and 7.22).
+// (requirements 7.20, 7.22 and 7.23).
 
 import { describe, expect, it } from "vitest";
-import { largestEmpty, usedSquares, widthShare } from "./fill-math";
+import { largestEmpty, overlaps, usedSquares, widthShare } from "./fill-math";
 
 const grid = (rows: string[]) => rows.map((row) => [...row].map((square) => square === "#"));
 
@@ -55,5 +55,37 @@ describe("a chart's share of its space", () => {
     expect(widthShare(760, 1408)).toBeCloseTo(0.54, 2);
     expect(widthShare(1209, 1209)).toBe(1);
     expect(widthShare(100, 0)).toBe(0);
+  });
+});
+
+describe("overlapping text", () => {
+  const word = (x: number, y: number, width = 40, height = 16) => ({ x, y, width, height });
+
+  it("leaves out words side by side on a line", () => {
+    expect(overlaps([word(0, 0), word(40, 0), word(81, 0)])).toEqual([]);
+  });
+
+  it("leaves out a line directly under another, even when their boxes share a pixel or two", () => {
+    expect(overlaps([word(0, 0), word(0, 16), word(0, 30)])).toEqual([]);
+  });
+
+  it("finds two labels that cross", () => {
+    expect(overlaps([word(0, 0), word(100, 0), word(20, 6)])).toEqual([[0, 2]]);
+  });
+
+  it("finds a label inside another's box", () => {
+    expect(overlaps([word(0, 0, 200, 40), word(50, 10)])).toEqual([[0, 1]]);
+  });
+
+  it("needs 3 pixels across and down", () => {
+    // 2 pixels across: they touch. 3 pixels across and 8 down: they overlap.
+    expect(overlaps([word(0, 0), word(38, 8)])).toEqual([]);
+    expect(overlaps([word(0, 0), word(37, 8)])).toEqual([[0, 1]]);
+  });
+
+  it("needs the shared height to be at least 20% of the smaller box's height", () => {
+    // Boxes 16 tall share 3 pixels down (19%): they touch. 4 pixels (25%): they overlap.
+    expect(overlaps([word(0, 0), word(10, 13)])).toEqual([]);
+    expect(overlaps([word(0, 0), word(10, 12)])).toEqual([[0, 1]]);
   });
 });

@@ -284,10 +284,10 @@ Rules every chart follows:
   in the tests as on the screen. A screen puts every chart in a `ChartBox`
   (`ui/src/charts/ChartBox.tsx`), which measures the space and hands the chart its size.
   The chart takes the box's full width (requirement 7.20). Its height is its smallest
-  height, below. A screen's main chart is marked `grow`: it takes the height left in the
-  window once the screen's other content is drawn, and is never shorter than its smallest
-  height (requirement 7.21). Where nothing can be measured, as in the screen tests, the
-  box hands over its fallback size.
+  height, below. A screen's main chart grows (requirement 7.21): with its row when it shares
+  the row with another panel, or with the window up to 1.5 times its smallest height when
+  it is alone across the width ("Filling the window", below). Where nothing can be
+  measured, as in the screen tests, the box hands over its fallback size.
 
 Amounts reach a chart as whole minor units (cents), like everywhere else on the screen. The
 screen passes each chart two small functions that turn a value into text: a short one for
@@ -295,74 +295,79 @@ the axis and a full one for the box that follows the pointer.
 
 ### Filling the window
 
-The screens of the five tabs use the window they are given: charts reach across their
-space, the main chart grows with the window's height, and no large area is left empty
-(requirements 7.20 to 7.22). Settings and the screens before sign-in are forms and lists,
-and are not held to this.
+The screens of the five tabs use the window they are given:
+- charts reach across their space;
+- each screen's main chart grows, with its row or with the window up to a cap;
+- no large area is left empty;
+- no text runs over other text.
+
+These are requirements 7.20 to 7.23. Settings and the screens before sign-in are forms and lists, and are not held to this.
+
+**How a main chart grows** (its `ChartBox`'s `grow`):
+
+- **`"row"`, with its row.** A chart that shares its row with another panel is as tall as that row, so it lines up with the table beside it. It does not take the window's height. When its smallest height is taller than the panel beside it, the chart sets the row's height.
+- **`"window"`, with the window, up to a cap.** A chart alone across the width takes the height left in the window, up to **1.5 times** its smallest height (`GROWTH_LIMIT` in `ui/src/charts/ChartBox.tsx`). Any height left after that stays empty below the screen's content. On a page already taller than the window, it stays at its smallest height. Several window charts on one screen share the height left equally.
 
 **The limits:**
 
 - A chart is at least **90%** as wide as its chart box.
-- No empty rectangle under the header is larger than **20%** of the area judged. The area
-  runs from the header's foot to the foot of the window, or of the page when it is longer.
-- Content is any line of text, chart, image, field, button or rule. Panel borders and
-  backgrounds don't count.
-- A growing chart is never shorter than its smallest height. When the page is already
-  taller than the window, it stays at that height, or grows only to be as tall as the
-  panel beside it in its row (as Trades' chart does beside its stack of panels).
-  Otherwise, the screen's content reaches to within 20% of the window's foot.
+- No empty rectangle under the header is larger than **20%** of the area judged.
+  - The area runs from the header's foot to the foot of the window, or of the page when it is longer.
+  - When each growing chart on the screen lines up with its row or is at its largest height, the area ends at the foot of the screen's content. The band below is the window being taller than the screen needs.
+  - A screen with no growing chart is judged to the window's foot.
+- Content is any line of text, chart, image, field, button or rule. Panel borders and backgrounds don't count.
+- A growing chart is never shorter than its smallest height. A row chart's space ends level with what is beside it, within 16 pixels. A window chart is never taller than its largest height.
+- No two pieces of text that are shown overlap, chart labels included. Two pieces overlap when they share at least 3 pixels across and 3 down, and the shared height is at least 20% of the smaller one's. Words side by side, and lines one under another, only touch. Text that is hidden, kept for screen readers only, or in the box that follows the pointer is not checked.
 
-**The smallest heights** (each screen's main chart, which grows, in bold):
+**Each screen's charts**, with the smallest height and, for a window chart, the largest (the main chart in bold):
 
-| Screen | Charts and their smallest height (pixels) |
+| Screen | Charts (pixels) |
 |---|---|
-| Overview | **Net worth 260**, **Spending by month 230** (the two rows share the extra height) |
-| Cash flow › Year grid, Charts | **Spending by group 340** |
-| Cash flow › By category, Charts | **a group's chart 320**, or **a category's chart 300** |
-| Cash flow › Income, Charts | **Income by source and month 260** |
+| Overview | **Net worth**, row, 260; **Spending by month**, row, 230 |
+| Cash flow › Year grid, Charts | **Spending by group**, window, 340 to 510 |
+| Cash flow › By category, Charts | **a group's chart**, window, 320 to 480; or **a category's chart**, window, 300 to 450 |
+| Cash flow › Income, Charts | **Income by source and month**, window, 260 to 390 |
 | Cash flow › Calendar | Added up by day 240 (none grows until the calendar is redrawn, #23) |
 | Investments › Holdings | the opened holding's chart 230 (inside the table, so it doesn't grow) |
-| Investments › Performance | **Return 300** |
-| Investments › Trades | **Each trade 451** |
-| Assets › Net worth | **Net worth 260**, What moved it 200 |
-| Assets › Debts | **the loan's chart 220** |
-| Projections › Monthly | **Each month 280**, A usual month (as tall as its steps), Cash, the next 12 months 230 |
-| Projections › Long term | **Net worth 300**, each part's chart 150 |
+| Investments › Performance | **Return**, window, 300 to 450 |
+| Investments › Trades | **Each trade**, row, 451 |
+| Assets › Net worth | **Net worth**, window, 260 to 390; What moved it 200 |
+| Assets › Debts | **each loan's chart**, window, 220 to 330 |
+| Projections › Monthly | **Each month**, window, 280 to 420; A usual month (as tall as its steps); Cash, the next 12 months 230 |
+| Projections › Long term | **Net worth**, row (beside Assumptions), 300; each part's chart 150 |
 
-**The check.** `npm --prefix ui run test:fill` builds the screen. It starts the engine on
-a fresh demo profile in a new folder under the system's temporary folder, never the owner's
-data folder. It opens every view of the five tabs in Edge at 1280 × 800 (the window's
-first size) and at 2560 × 1440 (the owner's screen, close to maximized), in each period
-and each Table or Charts choice. It runs on every push, in the Checks job. The code is in
-`ui/e2e/`: `screen-fill.spec.ts` holds the rules, `measure.ts` reads the page and
-`fill-math.ts` does the arithmetic, which Vitest tests.
+**The check.** `npm --prefix ui run test:fill` builds the screen and starts the engine on a fresh demo profile, in a new folder under the system's temporary folder. It never touches the owner's data folder.
+- It opens every view of the five tabs in Edge at two sizes: 1280 × 800 (the window's first size) and 2560 × 1440 (the owner's screen, close to maximized).
+- Each view is opened in each period and each Table or Charts choice.
+- It runs on every push, in the Checks job.
 
-**Reading a failure.** Each line names the view, its choice, what is wrong and the figure.
-For example:
+The code is in `ui/e2e/`:
+- `screen-fill.spec.ts` holds the rules;
+- `measure.ts` reads the page;
+- `fill-math.ts` does the arithmetic, which Vitest tests.
 
-- `overview/overview (Period 1Y): "Spending by month" is 560 pixels wide, 56% of its
-  space's 1006`. The chart isn't taking its box's width: draw it at the width its
-  `ChartBox` hands over.
+**Reading a failure.** Each line names the view, its choice, what is wrong and the figure. For example:
+
+- `overview/overview (Period 1Y): "Spending by month" is 560 pixels wide, 56% of its space's 1006`. The chart isn't taking its box's width: draw it at the width its `ChartBox` hands over.
 - `"Net worth" is not drawn in a chart box`. Put the chart in a `ChartBox`.
-- `no chart grows with the window`. Mark the screen's main chart's `ChartBox` `grow`.
-  The page passes the window's height down to it by itself (`ui/src/App.module.css`):
-  every box holding a growing chart grows in a column and stretches in a row or grid,
-  and a `Panel` holding one becomes a column. A wrapper between them must be a flex
-  column or a grid for the height to reach the chart.
-- `an area of 38% of the screen is empty`. The screen has too little on it for the
-  window. Draw more, or redraw it. Only while an issue for it is open, add it to the
-  known gaps.
+- `no chart grows, with its row or with the window`. Give the screen's main chart's `ChartBox` a `grow`: `"row"` when it shares its row with another panel, `"window"` when it is alone across the width.
+  - A row chart's panel becomes a column and stretches in its row by itself (`ui/src/App.module.css`, `Panel.module.css`).
+  - A window chart is given its height in script, so nothing else is needed.
+- `"Net worth" ends 240 pixels above what is beside it; it should be as tall as its row`. Its box isn't stretched. Check that it is `grow="row"` and that the boxes between the row and the chart are flex columns.
+- `"Return" is 760 pixels tall, over its largest height of 450`. The chart is drawn past its cap. Draw it at the height its `ChartBox` hands over.
+- `the screen ends 500 pixels above the window's foot ... while a chart could still grow into that space`. A window chart isn't taking the height left.
+- `an area of 38% of the screen is empty`. The screen has too little on it for the window. Draw more, or redraw it. Only while an issue for it is open, add it to the known gaps.
+- `text overlaps other text: "Water bill" and "Car insurance, Gym membership"`. Two pieces of text are drawn over each other; both are named by their first 30 characters. Move or shorten one of them. Only while an issue for it is open, add it to the known gaps.
 
-**Known gaps** (`ui/e2e/known-gaps.json`) are the views allowed, for now, to leave more
-than 20% empty. Each entry gives:
+**Known gaps** (`ui/e2e/known-gaps.json`) are the pages allowed, for now, to break rule 7.22 or 7.23. Each entry gives:
+- the rule: `"empty"` (7.22) or `"overlap"` (7.23);
 - the view;
 - its choice: `""` for the view as it opens, or for example `"Show as Table"`;
 - the window size, as `1280x800` or `2560x1440`;
 - the issue that will fix it;
-- the share measured when it was added.
+- what was measured when it was added.
 
-The check lists them in its report. It fails on an entry without an issue, and on an
-entry that now passes: take that one off. The list only shrinks.
+The check lists them in its report. It fails on an entry without an issue, and on an entry that now passes: take that one off. The list only shrinks.
 
 ### Price charts (candlesticks)
 

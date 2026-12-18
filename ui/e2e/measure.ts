@@ -16,10 +16,20 @@ export interface Chart {
   chart: Box;
   /** The chart box it sits in (`data-chart-box`), or null when it has none. */
   space: Box | null;
-  /** Whether its box grows with the window (requirement 7.21). */
-  grows: boolean;
+  /** How its box grows (requirement 7.21): with its row, with the window up to its
+   * largest height, or not at all. */
+  grows: "row" | "window" | "no";
   /** Its smallest height, given by its box. */
   smallest: number | null;
+  /** Its largest height, given by a box that grows with the window. */
+  largest: number | null;
+}
+
+/** A piece of text that is shown, and its box (requirement 7.23). */
+export interface Text {
+  box: Box;
+  /** Its first 30 characters, to name it in a message. */
+  text: string;
 }
 
 export interface Measure {
@@ -30,6 +40,8 @@ export interface Measure {
   /** Everything that counts as content: lines of text, charts, images, fields, buttons, rules. */
   content: Box[];
   charts: Chart[];
+  /** Every piece of text that is shown, chart labels included, cut to what can be seen. */
+  texts: Text[];
 }
 
 /** Reads the page as it is drawn now, scrolled to the top. Runs inside the page. */
@@ -55,6 +67,60 @@ export async function measure(page: Page): Promise<Measure> {
       const marks = document.querySelectorAll("img, input, select, button, canvas, hr, [role=img]");
       for (const element of [...drawings, ...marks]) content.push(box(element.getBoundingClientRect()));
 
+      // Every piece of text that is shown (7.23), chart labels included. Text that is hidden,
+      // kept for screen readers only, or scrolled or cut out of its box is left out or cut to
+      // what shows.
+      const texts: { box: { x: number; y: number; width: number; height: number }; text: string }[] = [];
+      const clips = new Map<Element, DOMRect | null>();
+      const clipOf = (element: Element): DOMRect | null => {
+        if (clips.has(element)) return clips.get(element) ?? null;
+        const style = getComputedStyle(element);
+        const own = style.overflowX !== "visible" || style.overflowY !== "visible" ? element.getBoundingClientRect() : null;
+        const outer = element.parentElement ? clipOf(element.parentElement) : null;
+        let clip = own ?? outer;
+        if (own && outer) {
+          const x = Math.max(own.left, outer.left);
+          const y = Math.max(own.top, outer.top);
+          clip = new DOMRect(x, y, Math.max(0, Math.min(own.right, outer.right) - x), Math.max(0, Math.min(own.bottom, outer.bottom) - y));
+        }
+        clips.set(element, clip);
+        return clip;
+      };
+      const shown = (element: Element) =>
+        element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        !element.closest("title, desc, style, script, .recharts-tooltip-wrapper");
+      const measured = new Set<Element>();
+      const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = textWalker.nextNode(); node; node = textWalker.nextNode()) {
+        const words = node.textContent?.trim();
+        const parent = node.parentElement;
+        if (!words || !parent || !shown(parent)) continue;
+        // Each line the text takes. React may write one chart label as several pieces of text
+        // in one element ("name", " ", "value"), so each piece is measured on its own; where
+        // the browser gives no box for a piece in a chart, the element's box stands in, once.
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        let rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+        if (rects.length === 0 && parent.closest("svg")) {
+          if (measured.has(parent)) continue;
+          measured.add(parent);
+          rects = [parent.getBoundingClientRect()];
+        }
+        const clip = clipOf(parent);
+        for (const rect of rects) {
+          let { left, top, right, bottom } = rect;
+          if (clip) {
+            left = Math.max(left, clip.left);
+            top = Math.max(top, clip.top);
+            right = Math.min(right, clip.right);
+            bottom = Math.min(bottom, clip.bottom);
+          }
+          // Text cut to under 2 pixels is not shown (text for screen readers only is cut to 1).
+          if (right - left < 2 || bottom - top < 2) continue;
+          texts.push({ box: { x: left, y: top, width: right - left, height: bottom - top }, text: words.slice(0, 30) });
+        }
+      }
+
       const charts = drawings
         .map((svg) => ({ svg, rect: svg.getBoundingClientRect() }))
         .filter(({ rect }) => rect.width >= smallest.width && rect.height >= smallest.height)
@@ -67,12 +133,15 @@ export async function measure(page: Page): Promise<Measure> {
             svg.querySelector("title")?.textContent?.trim() ||
             "a chart";
           const given = space?.dataset.chartHeight;
+          const largest = space?.dataset.chartLargest;
+          const kind = space?.dataset.chartGrow;
           return {
             name,
             chart: box(rect),
             space: space ? box(space.getBoundingClientRect()) : null,
-            grows: space?.dataset.chartGrow === "true",
+            grows: (kind === "row" || kind === "window" ? kind : "no") as "row" | "window" | "no",
             smallest: given ? Number(given) : null,
+            largest: largest ? Number(largest) : null,
           };
         });
 
@@ -81,6 +150,7 @@ export async function measure(page: Page): Promise<Measure> {
         area: { x: 0, y: top, width, height: foot - top },
         content,
         charts,
+        texts,
       };
     },
     { smallest: CHART_SMALLEST },

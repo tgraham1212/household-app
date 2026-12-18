@@ -10,8 +10,8 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
 
 ## 2. The check (design Decisions 4 to 7)
 
-- [ ] 2.1 Add `overlaps(boxes)` to `ui/e2e/fill-math.ts`, with Vitest tests in `fill-math.test.ts`: two boxes touching side by side, one line under another, two crossing, one inside another, and the 3-pixel and 20% edges. Verify `npm --prefix ui test -- e2e/fill-math` passes.
-- [ ] 2.2 Change `ui/e2e/measure.ts`:
+- [x] 2.1 Add `overlaps(boxes)` to `ui/e2e/fill-math.ts`, with Vitest tests in `fill-math.test.ts`: two boxes touching side by side, one line under another, two crossing, one inside another, and the 3-pixel and 20% edges. Verify `npm --prefix ui test -- e2e/fill-math` passes.
+- [x] 2.2 Change `ui/e2e/measure.ts`:
   - read text drawn in charts, and only text that is shown;
   - read each chart box's kind and largest height.
 
@@ -22,7 +22,9 @@ One branch, `chart-growth-limits`, and one pull request, under the epic #51, for
   - `rule` in `known-gaps.json`, with the 14 entries marked `"empty"`.
 
   Verify on today's screens that the 7.21 test fails and names the Overview's Net worth at 2560 × 1440 (not level with its table) and Performance's Return (over its largest height). Record the failing run.
-- [ ] 2.3 Update "Filling the window" in `docs/style-guide.md`:
+
+  Failing run (2026-12-17): on today's screens the 7.21 test fails at both sizes on every view with charts, "no chart grows, with its row or with the window", because the boxes don't yet say how they grow. The named failures (Overview's Net worth, Performance's Return) are seen in 3.2, after the screens choose a kind and before the layout changes. The overlap test first flagged Performance's line-end labels, a false finding: React writes a label as several pieces of text in one element, and each piece took the element's box. Each piece is now measured on its own, and the demo shows no overlap.
+- [x] 2.3 Update "Filling the window" in `docs/style-guide.md`:
   - the two ways to grow;
   - the cap;
   - each chart's largest height beside its smallest;
