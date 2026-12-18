@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { NetWorth } from "../api/client";
-import { netWorthHeld, netWorthSample } from "../fixtures/sample";
+import { netWorthSample } from "../fixtures/sample";
 import { NetWorthChoice, NetWorthScreen } from "./NetWorthScreen";
 
 afterEach(cleanup);
@@ -102,8 +102,16 @@ test("starts the axis near the figures", () => {
   expect(ticks.at(-1)).toBeGreaterThanOrEqual(520000);
 });
 
-test("names the parts held at an earliest balance", () => {
-  // A savings account held at its earliest balance before 2025-12-15.
+test("draws the held stretch dashed and names it when pointed at", () => {
+  const chart = () => screen.getByRole("figure", { name: "Net worth at each month end" });
+  const key = () => screen.getByRole("button", { name: "Some accounts held flat before their first known balance" });
+  const box = () => document.getElementById(key().getAttribute("aria-controls") ?? "");
+  const named = () =>
+    within(box() as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+
+  // Savings held before 2025-12-15: dashed to then, marked, and named with its day.
   render(
     <NetWorthScreen
       netWorth={{
@@ -112,37 +120,77 @@ test("names the parts held at an earliest balance", () => {
       }}
     />,
   );
-  const held = screen.getByRole("list", { name: "Held at an earliest figure" });
-  expect(held.textContent).toBe(
-    "Rainy Day Savings is held at its earliest balance before 15 Dec 2025, and worked out from then.",
-  );
+  expect(chart().querySelectorAll(".recharts-area-curve[stroke-dasharray]")).toHaveLength(1);
+  expect(chart().textContent).toContain("every balance known from 15 Dec 2025");
+  expect(screen.queryByText(/is held at its earliest balance/)).toBeNull();
+  expect(key().getAttribute("aria-expanded")).toBe("false");
+  expect(box()?.hidden).toBe(true);
+  fireEvent.focus(key());
+  expect(key().getAttribute("aria-expanded")).toBe("true");
+  expect(named()).toEqual(["Rainy Day Savings, before 15 Dec 2025"]);
+  // Escape closes it; a press opens it, and another closes it.
+  fireEvent.keyDown(key(), { key: "Escape" });
+  expect(key().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(key());
+  expect(key().getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(key());
+  expect(key().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.mouseEnter(key());
+  expect(key().getAttribute("aria-expanded")).toBe("true");
   cleanup();
 
-  // A card held throughout, and a property with no index, are named too.
+  // Eight held, the last before 2025-07-31: no sentences, one key, all 8 named.
+  const eight = ["Everyday Checking", "Rainy Day Savings", "Brokerage Account", "Retirement Account", "Roth IRA", "Rollover IRA", "Health Savings", "Home Loan"];
   render(
     <NetWorthScreen
       netWorth={{
-        ...netWorthHeld,
+        ...netWorthSample,
+        held: eight.map((name, index) => ({
+          name,
+          kind: name === "Home Loan" ? ("loan" as const) : ("account" as const),
+          worked_out_from: index === 0 ? "2025-01-01" : index === 1 ? "2025-07-05" : "2025-07-31",
+        })),
+      }}
+    />,
+  );
+  expect(chart().textContent).toContain("every balance known from 31 Jul 2025");
+  expect(screen.queryByText(/is held at its earliest balance/)).toBeNull();
+  fireEvent.focus(key());
+  expect(named()).toHaveLength(8);
+  expect(named()[0]).toBe("Everyday Checking, before 1 Jan 2025");
+  cleanup();
+
+  // One held throughout and one before 2025-07-31: dashed to 31 Jul only; "throughout".
+  render(
+    <NetWorthScreen
+      netWorth={{
+        ...netWorthSample,
         held: [
           { name: "Store Card", kind: "account", worked_out_from: null },
-          { name: "Cabin", kind: "property", worked_out_from: null },
+          { name: "Home Loan", kind: "loan", worked_out_from: "2025-07-31" },
         ],
       }}
     />,
   );
-  expect(
-    within(screen.getByRole("list", { name: "Held at an earliest figure" }))
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toEqual([
-    "Store Card is held at its earliest balance throughout.",
-    "Cabin is at today's value throughout: its ZIP code has no index.",
-  ]);
+  expect(chart().textContent).toContain("every balance known from 31 Jul 2025");
+  fireEvent.focus(key());
+  expect(named()).toEqual(["Store Card, throughout", "Home Loan, before 31 Jul 2025"]);
   cleanup();
 
-  // With nothing held, nothing is named.
+  // Nothing held: solid, no mark and no key.
   render(<NetWorthScreen netWorth={netWorthSample} />);
-  expect(screen.queryByRole("list", { name: "Held at an earliest figure" })).toBeNull();
+  expect(chart().querySelectorAll(".recharts-area-curve[stroke-dasharray]")).toHaveLength(0);
+  expect(chart().textContent).not.toContain("every balance known");
+  expect(screen.queryByRole("button", { name: /held flat/ })).toBeNull();
+  cleanup();
+
+  // A home with no index keeps its sentence, and draws no dash or key.
+  render(
+    <NetWorthScreen netWorth={{ ...netWorthSample, held: [{ name: "Cabin", kind: "property", worked_out_from: null }] }} />,
+  );
+  expect(screen.getByText("Cabin is at today's value throughout: its ZIP code has no index.")).toBeTruthy();
+  expect(chart().querySelectorAll(".recharts-area-curve[stroke-dasharray]")).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: /held flat/ })).toBeNull();
 });
 
 test("names Zillow as the source", () => {
@@ -155,6 +203,3 @@ test("names Zillow as the source", () => {
   render(<NetWorthScreen netWorth={{ ...netWorthSample, zillow: false }} />);
   expect(screen.queryByText("Home values: Zillow")).toBeNull();
 });
-
-// chart-fixes (#34): written in the build; named by requirement 13.28.
-test.todo("draws the held stretch dashed and names it when pointed at");

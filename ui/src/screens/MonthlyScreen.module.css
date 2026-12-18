@@ -46,3 +46,19 @@
 .scroll {
   overflow-x: auto;
 }
+
+/* The cash chart's key: a ring like the chart's, and what it marks (14.21). */
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-quiet);
+  font-size: var(--text-xs);
+}
+
+.ring circle {
+  fill: var(--color-surface);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}

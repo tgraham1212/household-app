@@ -324,3 +324,41 @@ def test_demo_has_trades_for_every_investment_view(store):
     soon = taxes.long_term_soon(brokerage, tickers, book, rates, demo.LAST_DAY)
     assert soon, "a lot turns long term within 90 days"
     assert any(lot.cost is None for lot in open_lots), "shares moved in keep no cost"
+
+
+def test_demo_has_a_crowded_august(store):
+    """Design Decision 6 of chart-fixes: a yearly tuition bill falls in August beside the
+    cabin, so the Monthly cash chart has a month with two bills beyond the usual (14.21) and
+    the overlap check guards their names."""
+    from household.projections import views as projection_views
+
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    try:
+        with profile.read() as connection:
+            choices = records.read_choices(connection)
+            rows = connection.execute("SELECT * FROM transactions WHERE NOT pending").fetchall()
+        sorted_rows = [(row, categories.sort(row, choices)) for row in rows]
+        tuition = [
+            row for row, _ in sorted_rows if row["description"] == "Northfield Tuition Payment"
+        ]
+        assert [(row["posted_on"][5:], row["amount_minor"]) for row in tuition] == [
+            ("08-20", -320000),
+            ("08-20", -320000),
+        ]
+        found_by_row = {row["description"]: found for row, found in sorted_rows}
+        assert found_by_row["Northfield Tuition Payment"].category.name == "Tuition & school fees"
+        visits = [
+            Visit(row["id"], f.vendor, date.fromisoformat(row["posted_on"]), row["amount_minor"])
+            for row, f in sorted_rows
+        ]
+        found = recurring.find(visits, {}, demo.LAST_DAY)
+        (bill,) = [item for item in found.recurring if item.vendor == "Northfield Tuition Payment"]
+        assert bill.rhythm == "yearly" and bill.amount_minor == 320000
+
+        ahead = projection_views.monthly(profile, demo.LAST_DAY)["cash_ahead"]
+        (august,) = [point for point in ahead if point["on"] == "2027-08-31"]
+        names = {bill["name"] for bill in august["bills"]}
+        assert {"Northfield Tuition Payment", "Lakeview Cabin Rentals"} <= names
+    finally:
+        profile.close()

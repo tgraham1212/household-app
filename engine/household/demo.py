@@ -157,6 +157,7 @@ _CATEGORIES = {
     "water": ("RENT_AND_UTILITIES", "RENT_AND_UTILITIES_WATER"),
     "travel": ("TRAVEL", "TRAVEL_LODGING"),
     "repairs": ("HOME_IMPROVEMENT", "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE"),
+    "tuition": ("GENERAL_SERVICES", "GENERAL_SERVICES_EDUCATION"),
 }
 
 
@@ -217,11 +218,12 @@ def _spending(rng: random.Random) -> list[tuple[int, date, str, int, str]]:
         rows.append((CHECKING, day(12), "City Power & Light", power, "utilities"))
         rows.append((CHECKING, day(18), "Clearwave Internet", -6500, "internet"))
         # Bills less often than monthly, for Projections: water every three months, and a
-        # cabin booked each August.
+        # cabin booked and the school's tuition paid each August, two bills in one month.
         if first.month in (1, 4, 7, 10):
             rows.append((CHECKING, day(10), "Riverbend Water & Sewer", -18600, "water"))
         if first.month == 8:
             rows.append((CHECKING, day(14), "Lakeview Cabin Rentals", -95000, "travel"))
+            rows.append((CHECKING, day(20), "Northfield Tuition Payment", -320000, "tuition"))
         # A new roof: a one-time cost large enough to be listed on its own.
         if (first.year, first.month) == (2026, 9):
             rows.append((CHECKING, day(8), "Ridgeline Roofing", -186000, "repairs"))

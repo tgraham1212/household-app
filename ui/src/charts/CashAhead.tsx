@@ -1,11 +1,13 @@
 // Cash over the months ahead as one line from today, with a dashed line at a level to
-// stay above (3 months of essentials) and a ringed dot where a bill paid less often than
-// monthly falls due, named beside it. Answers "will the cash cover what is coming?" (14.10).
+// stay above (3 months of essentials) and a ringed dot on each month with bills paid less
+// often than monthly, sized by their total. The bills are named only in the box that
+// follows the pointer. Answers "will the cash cover what is coming?" (14.10, 14.21).
 
 import { CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import styles from "./charts.module.css";
 import { endLabelRoom } from "./NetWorthLine";
+import { MINUS } from "../format/money";
 import { axisLine, axisTick, chartTheme, roundTicks, tooltipStyle } from "./theme";
 
 export interface CashPoint {
@@ -29,44 +31,40 @@ export interface CashAheadProps {
   height?: number;
 }
 
-/** The rows a bill's name can sit in, nearest the line first. */
-export const NAME_ROWS = [
-  { position: "bottom", offset: 8 },
-  { position: "top", offset: 12 },
-  { position: "bottom", offset: 24 },
-  { position: "top", offset: 28 },
-] as const;
-
-const NAME_CHARACTER = 5.4;
-const NAME_GAP = 8;
 const Y_AXIS_WIDTH = 52;
 const LEFT = 8;
 
-/** The width a name takes on the chart, near enough to keep names apart. */
-export function nameWidth(name: string): number {
-  return Math.ceil(name.length * NAME_CHARACTER);
+/** The smallest and largest radius of a month's dot: its area grows with the bills' total. */
+export const DOT_RADIUS = { smallest: 4, spread: 5 } as const;
+
+/** A month's dot: 4 pixels, plus up to 5 by the square root of its share of the largest. */
+export function billDotRadius(total: number, largest: number): number {
+  if (largest <= 0) return DOT_RADIUS.smallest;
+  return DOT_RADIUS.smallest + DOT_RADIUS.spread * Math.sqrt(Math.max(0, total) / largest);
 }
 
-/**
- * Puts each name, centred at its x, in the first row where it clears the names already in
- * that row and anything else in the way there (such as the figure at the line's end).
- * Returns the row of each name; a name that clears no row goes in the last.
- */
-export function placeNames(
-  names: readonly { x: number; width: number }[],
-  blocked: readonly { row: number; from: number; to: number }[] = [],
-): number[] {
-  const taken: { row: number; from: number; to: number }[] = [...blocked];
-  return names.map(({ x, width }) => {
-    const from = x - width / 2;
-    const to = x + width / 2;
-    const free = NAME_ROWS.findIndex(
-      (_, row) => !taken.some((other) => other.row === row && from < other.to + NAME_GAP && other.from < to + NAME_GAP),
-    );
-    const row = free === -1 ? NAME_ROWS.length - 1 : free;
-    taken.push({ row, from, to });
-    return row;
-  });
+const billsTotal = (bills: CashPoint["bills"]) => bills.reduce((sum, { amount }) => sum + amount, 0);
+
+/** The box that follows the pointer: the month, its cash, and the bills beyond the usual. */
+export function CashTip({ point, formatValue }: { point: CashPoint | undefined; formatValue: (value: number) => string }) {
+  if (!point) return null;
+  const out = (amount: number) => `${MINUS}${formatValue(amount)}`;
+  return (
+    <div style={tooltipStyle.contentStyle}>
+      <div style={tooltipStyle.labelStyle}>{point.label}</div>
+      <div style={tooltipStyle.itemStyle}>Cash: {formatValue(point.value)}</div>
+      {point.bills.length > 0 && (
+        <>
+          {point.bills.map(({ name, amount }, index) => (
+            <div key={`${name} ${index}`} style={tooltipStyle.itemStyle}>
+              {name}: {out(amount)}
+            </div>
+          ))}
+          <div style={{ ...tooltipStyle.itemStyle, fontWeight: 600 }}>Beyond the usual month: {out(billsTotal(point.bills))}</div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function CashAhead({ title, points, level, formatTick, formatValue, width = 500, height = 230 }: CashAheadProps) {
@@ -75,18 +73,8 @@ export function CashAhead({ title, points, level, formatTick, formatValue, width
   const ticks = roundTicks(0, Math.max(...points.map(({ value }) => value), level?.value ?? 0), 3);
   const endText = formatValue(last?.value ?? 0);
   const right = endLabelRoom(endText);
-  // Where each point falls across the chart, to keep the bills' names clear of each other.
-  const plotLeft = LEFT + Y_AXIS_WIDTH;
-  const step = points.length > 1 ? (width - right - plotLeft) / (points.length - 1) : 0;
-  const lastX = plotLeft + step * (points.length - 1);
-  const billed = points
-    .map((point, index) => ({ ...point, x: plotLeft + step * index, name: point.bills.map(({ name }) => name).join(", ") }))
-    .filter(({ bills }) => bills.length > 0);
-  const nameRows = placeNames(
-    billed.map(({ x, name }) => ({ x, width: nameWidth(name) })),
-    [0, 1].map((row) => ({ row, from: lastX + 4, to: lastX + 14 + nameWidth(endText) * 1.3 })),
-  );
-
+  const billed = points.filter(({ bills }) => bills.length > 0);
+  const largest = Math.max(0, ...billed.map(({ bills }) => billsTotal(bills)));
   return (
     <figure className={`${styles.chart} figures`} aria-label={title}>
       <ComposedChart
@@ -117,14 +105,11 @@ export function CashAhead({ title, points, level, formatTick, formatValue, width
           />
         )}
         <Tooltip
-          {...tooltipStyle}
           cursor={{ stroke: chartTheme.axis }}
           isAnimationActive={false}
-          labelFormatter={(label) => {
-            const bills = points.find((point) => point.label === label)?.bills ?? [];
-            return [String(label), ...bills.map(({ name, amount }) => `${name} ${formatValue(amount)} due`)].join(", ");
-          }}
-          formatter={(value) => [formatValue(Number(value)), "Cash"]}
+          content={({ active, label }) =>
+            active ? <CashTip point={points.find((point) => point.label === label)} formatValue={formatValue} /> : null
+          }
         />
         <Line
           dataKey="value"
@@ -136,21 +121,15 @@ export function CashAhead({ title, points, level, formatTick, formatValue, width
           dot={false}
           isAnimationActive={false}
         />
-        {billed.map(({ label, value, name }, index) => (
+        {billed.map(({ label, value, bills }) => (
           <ReferenceDot
             key={label}
             x={label}
             y={value}
-            r={chartTheme.dotRadius}
+            r={billDotRadius(billsTotal(bills), largest)}
             fill={chartTheme.surface}
             stroke={chartTheme.value}
             strokeWidth={2}
-            label={{
-              value: name,
-              ...NAME_ROWS[nameRows[index]],
-              fill: chartTheme.value,
-              fontSize: chartTheme.labelSize,
-            }}
           />
         ))}
         {last && (
