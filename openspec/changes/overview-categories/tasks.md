@@ -43,5 +43,5 @@ The plan pull request holds `test.todo` entries for the two tests the spec names
   Verify that the feature-docs and requirements checks pass.
 - [x] 4.2 Verify that `uv run pytest`, `ruff check`, `npm test`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap and no overlapping text.
 - [x] 4.3 Screenshot the Overview in the demo at both sizes: closed, with a picker open, and with "Only to sort" ticked. Walk it by keyboard: open a picker, move, Escape; open, tick "every time", pick. Verify that it matches board B2 and that no text overlaps.
-- [ ] 4.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
-- [ ] 4.5 Remind the owner of the in-person check at 3840×2160: sort one transaction from the Overview, once and every time for its vendor.
+- [x] 4.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
+- [x] 4.5 Remind the owner of the in-person check at 3840×2160: sort one transaction from the Overview, once and every time for its vendor.
