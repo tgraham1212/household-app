@@ -9,26 +9,28 @@ This plan merges on its own. The build goes in a new branch and pull request onc
 
 ## 1. Shared shapes, state and pieces (wave 1)
 
-- [ ] 1.1 Widen `ui/src/api/client.ts`:
+- [x] 1.1 Widen `ui/src/api/client.ts`:
   - `listTransactions` takes an options object with `q`, `categories`, `sort` and `order` beside the current ones;
   - `TransactionPage` gains `of`;
   - `getTrades` takes `q` and `gain`;
   - `Trades` gains `of`.
 
   Make both transaction routes and the trades route accept the new parameters (design Decisions 1 and 4), check their values, ignore them, and answer `of` equal to `total`. A bad value answers 400 with a plain message. Verify that `npm run build` and `uv run pytest` pass.
-- [ ] 1.2 Add `of` to the sample answers in `ui/src/fixtures/sample.ts`. Add enough invented transactions and trades to show each state from the mock-ups:
+- [x] 1.2 Add `of` to the sample answers in `ui/src/fixtures/sample.ts`. Add enough invented transactions and trades to show each state from the mock-ups:
   - a word that matches several vendors;
   - an amount;
   - two groups' categories;
   - three sales of one symbol, two at a loss.
 
+  Done with the trades already in the sample (two AAPL sales; five losses), which `tradesView` now narrows as the engine does: three more INTC sales would have changed every Trades test's counts. The Register gains `marketPage`, "market" across three groups.
+
   Verify that the existing stories and tests still pass with `npm test`.
-- [ ] 1.3 Test first, then build `ui/src/components/SearchBox.tsx` and `ui/src/components/ColumnHeading.tsx` (Decision 6), with stories. Give `DataTable` an optional `sort` on a column for `aria-sort`. Verify with their tests:
+- [x] 1.3 Test first, then build `ui/src/components/SearchBox.tsx` and `ui/src/components/ColumnHeading.tsx` (Decision 6), with stories. Give `DataTable` an optional `sort` on a column for `aria-sort`. Verify with their tests:
   - the 300 ms pause, Enter and Escape;
   - the arrow and `aria-sort`;
   - the funnel and brighter heading while a filter is on;
   - the menu opening, closing on Escape and on a click outside, staying inside the window, and working by keyboard.
-- [ ] 1.4 In `ui/src/SignedIn.tsx`, give `registerAt` the fields `q`, `categories` and `sort`, and `tradesAt` the fields `q`, `gain` and `sort` (Decision 7). Pass them, with handlers, to `TransactionsScreen` and `TradesScreen` as new props the screens ignore for now. Changing the search, the categories or the sort sends the Register to page 1. Test first: `SignedIn.test.tsx::keeps the register's search until the app locks` and `::keeps the trades search until the app locks` (requirements 11.44, 12.59).
+- [x] 1.4 In `ui/src/SignedIn.tsx`, give `registerAt` the fields `q`, `categories` and `sort`, and `tradesAt` the fields `q`, `gain` and `sort` (Decision 7). Pass them, with handlers, to `TransactionsScreen`, `TradesScreen` and `TradesChoice` as new props (`narrow`, `onNarrow`) the screens ignore for now. Changing the search, the categories or the sort sends the Register to page 1. Test first: `SignedIn.test.tsx::keeps the register's search until the app locks` and `::keeps the trades search until the app locks` (requirements 11.44, 12.59). Both are written in full and skipped (`test.skip`) until the search box and Gain menu exist; pieces B and D each turn on their own.
 - [x] 1.5 Create the test files the pieces write into. This was done in the plan, so the requirements check passes:
   - `test.todo` entries for every screen test the specs name, in `TransactionsScreen.test.tsx`, `TradesScreen.test.tsx` and `SignedIn.test.tsx`;
   - `tests/test_register_search.py` and `tests/test_trades_search.py`, with a skipped placeholder for each test the specs name.
@@ -92,7 +94,7 @@ This plan merges on its own. The build goes in a new branch and pull request onc
   - `npx vitest run`;
   - `npm run build`.
 - [ ] 6.2 Run the screen-fill check (`npm run test:fill`) at both sizes with a search on and a heading menu open on each screen. Verify that it passes with no new known gaps.
-- [ ] 6.3 Update the docs:
+- [ ] 6.3 Update the docs (done in wave 1, with the shared files; check them again after the join):
   - the Register and Trades rows in `docs/screen-map.md` (round 10, option C);
   - the new parameters and `of` in `docs/local-api.md`;
   - `SearchBox` and `ColumnHeading` in `docs/style-guide.md`.

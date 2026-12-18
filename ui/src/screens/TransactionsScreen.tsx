@@ -5,7 +5,7 @@
 // a panel beside the list, where its category is changed.
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import type { Account, CategoryGroup, Show, TransactionPage, VendorHistory } from "../api/client";
+import type { Account, CategoryGroup, RegisterNarrowing, Show, TransactionPage, VendorHistory } from "../api/client";
 import { Button } from "../components/Button";
 import { Panel } from "../components/Panel";
 import { Switch } from "../components/Switch";
@@ -16,6 +16,9 @@ import styles from "./views.module.css";
 import { accountTitle, TransactionsTable } from "./views";
 
 export const PAGE_SIZE = 100;
+
+/** The Register with no search, no category filter, newest first (requirement 11.43). */
+export const REGISTER_UNNARROWED: RegisterNarrowing = { q: "", categories: [], sort: "date", order: "desc" };
 
 export interface TransactionsScreenProps {
   /** The accounts to choose from. */
@@ -38,6 +41,10 @@ export interface TransactionsScreenProps {
   onVendor?: (transactionId: number) => Promise<VendorHistory>;
   /** List only the vendor's transactions, given its key. */
   onShowVendor?: (vendor: { key: string; direction: "in" | "out" }) => void;
+  /** The search, category filter and sort now (requirements 11.40 to 11.43). */
+  narrow?: RegisterNarrowing;
+  /** Search, filter or sort the list; the list goes back to its first page. */
+  onNarrow?: (narrow: RegisterNarrowing) => void;
 }
 
 const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];

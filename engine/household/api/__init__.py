@@ -467,10 +467,24 @@ def create_app(
         show: str = "all",
         vendor: str | None = None,
         direction: str | None = None,
+        q: str | None = None,
+        categories: str | None = None,
+        sort: str = "date",
+        order: str | None = None,
     ) -> dict:
         profile = sign_in.opened()
         return cash_views.transactions(
-            profile, account_id, page, show, day_for(profile), vendor, direction
+            profile,
+            account_id,
+            page,
+            show,
+            day_for(profile),
+            vendor,
+            direction,
+            q,
+            categories,
+            sort,
+            order,
         )
 
     @app.get("/api/transactions")
@@ -479,10 +493,24 @@ def create_app(
         show: str = "all",
         vendor: str | None = None,
         direction: str | None = None,
+        q: str | None = None,
+        categories: str | None = None,
+        sort: str = "date",
+        order: str | None = None,
     ) -> dict:
         profile = sign_in.opened()
         return cash_views.transactions(
-            profile, None, page, show, day_for(profile), vendor, direction
+            profile,
+            None,
+            page,
+            show,
+            day_for(profile),
+            vendor,
+            direction,
+            q,
+            categories,
+            sort,
+            order,
         )
 
     @app.get("/api/transactions/{transaction_id}/vendor")
@@ -512,9 +540,15 @@ def create_app(
         return investment_views.performance(profile, day_for(profile), period, accounts)
 
     @app.get("/api/investments/trades")
-    def show_trades(accounts: str = "all", term: str = "any", sold: str = "last-2-years") -> dict:
+    def show_trades(
+        accounts: str = "all",
+        term: str = "any",
+        sold: str = "last-2-years",
+        q: str = "",
+        gain: str = "any",
+    ) -> dict:
         profile = sign_in.opened()
-        return investment_views.trades(profile, day_for(profile), accounts, term, sold)
+        return investment_views.trades(profile, day_for(profile), accounts, term, sold, q, gain)
 
     @app.get("/api/settings/tax-rates")
     def show_tax_rates() -> dict:

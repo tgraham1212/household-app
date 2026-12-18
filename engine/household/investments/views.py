@@ -26,6 +26,10 @@ CHART_DAYS = 730  # the price chart of an opened holding covers 24 months
 CHOICES = ("all", investment_accounts.RETIREMENT, investment_accounts.BROKERAGE)
 GROUPS = ("holding", "account")
 TERMS = ("any", "long", "short")
+# Trades with a gain, with a loss or none, or any (requirement 12.56), and the longest
+# search taken (requirement 12.55).
+GAINS = ("any", "gains", "losses")
+LONGEST_SEARCH = 100
 LAST_TWO_YEARS = "last-2-years"
 NO_TAX = "no tax"
 RATE_KEYS = {"income": "tax.income", "long_term": "tax.long_term", "state": "tax.state"}
@@ -693,11 +697,18 @@ def trades(
     accounts: str = "all",
     term: str = "any",
     sold: str = LAST_TWO_YEARS,
+    q: str = "",
+    gain_choice: str = "any",
 ) -> dict:
     """Every trade sold, filtered; the figures, groups and list; and, for Brokerage whatever
-    the filters, the tax for each year and the lots long term soon (12.37 to 12.40)."""
+    the filters, the tax for each year and the lots long term soon (12.37 to 12.40). The
+    search `q` and the `gain_choice` narrow the trades too (12.55, 12.56)."""
     if term not in TERMS:
         raise InvestmentProblem("invalid", "A term is any, long or short.")
+    if len(q) > LONGEST_SEARCH:
+        raise InvestmentProblem("invalid", f"A search is at most {LONGEST_SEARCH} characters.")
+    if gain_choice not in GAINS:
+        raise InvestmentProblem("invalid", "Gain is any, gains or losses.")
     if sold != LAST_TWO_YEARS and not (sold.isdigit() and len(sold) == 4):
         raise InvestmentProblem("invalid", "Sold is last-2-years or a year.")
     held = _read(profile, today)
@@ -743,6 +754,10 @@ def trades(
         "term": term,
         "sold": sold,
         "years": years,
+        "q": q,
+        "gain": gain_choice,
+        # How many the account, term and year choices hold before `q` and `gain` (12.58).
+        "of": len(shown),
         "figures": {
             "gain": _money(gain),
             "count": len(shown),

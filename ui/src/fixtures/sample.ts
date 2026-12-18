@@ -10,6 +10,7 @@ import type {
   VendorHistory,
   AccountChoice,
   AccountName,
+  GainChoice,
   Holding,
   HoldingRow,
   Holdings,
@@ -342,6 +343,7 @@ export const transactionPage: TransactionPage = {
     spent(1209, "2026-11-28", "Tall Pines Hardware", "Maintenance & repairs", null),
   ],
   total: 1214,
+  of: 1214,
   to_sort: 1,
   show: "all",
   page: 1,
@@ -362,12 +364,32 @@ export const allAccountsPage: TransactionPage = {
     spent(3857, "2026-12-08", "Paper Lantern Books", "Books", -2899, false, 4),
   ],
   total: 3862,
+  of: 3862,
   to_sort: 0,
   show: "all",
   page: 1,
   pages: 39,
   history_begins_on: "2025-06-14",
   vendor: null,
+};
+
+/** "All accounts" searched for "market" and sorted by group, then category (requirements
+ * 11.40, 11.41): vendors in three groups, the groups in the owner's order. */
+export const marketPage: TransactionPage = {
+  ...allAccountsPage,
+  transactions: [
+    spent(3790, "2026-10-16", "Market Street Hardware", "Maintenance & repairs", -4218),
+    spent(3611, "2026-06-23", "Market Street Hardware", "Maintenance & repairs", -11864, false, 2),
+    spent(3862, "2026-12-12", "Corner Market", "Groceries", -8417, true),
+    spent(3844, "2026-12-05", "Saturday Farmers Market", "Groceries", -5905),
+    spent(3829, "2026-11-28", "Saturday Farmers Market", "Groceries", -3995),
+    spent(3850, "2026-12-08", "Fish Market Grill", "Dining out", -6420),
+    spent(3801, "2026-11-14", "Fish Market Grill", "Dining out", -5875),
+    spent(3855, "2026-12-03", "Market Square Garage", "Parking & tolls", -1400, false, 4),
+    spent(3815, "2026-11-19", "Market Square Garage", "Parking & tolls", -950, false, 4),
+  ],
+  total: 9,
+  pages: 1,
 };
 
 const held = (
@@ -1045,6 +1067,7 @@ export const toSortPage: TransactionPage = {
   account: null,
   transactions: recentTransactions.filter((transaction) => transaction.category === null),
   total: 1,
+  of: 1,
   to_sort: 1,
   show: "to_sort",
   page: 1,
@@ -1561,12 +1584,26 @@ function tradeGroup(name: string, trades: Trade[]): TradeGroup {
 const counted = (t: Trade) => (t.term === "long" || (t.term === "no tax" && t.days_held > 365) ? "long" : "short");
 
 /** The trades a choice of filters covers, with the figures, groups and total worked out from them. */
-export function tradesView(choice: AccountChoice = "all", term: TermChoice = "any", sold: SoldChoice = "last-2-years"): Trades {
-  const shown = TRADES.filter(
+export function tradesView(
+  choice: AccountChoice = "all",
+  term: TermChoice = "any",
+  sold: SoldChoice = "last-2-years",
+  narrow: { q?: string; gain?: GainChoice } = {},
+): Trades {
+  const chosen = TRADES.filter(
     (t) =>
       (choice === "all" || t.account.type === choice) &&
       (term === "any" || counted(t) === term) &&
       (sold === "last-2-years" || t.sold.startsWith(sold)),
+  );
+  // As the engine does (requirements 12.55, 12.56): every word in the symbol, name or account.
+  const q = (narrow.q ?? "").trim();
+  const gain = narrow.gain ?? "any";
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = chosen.filter(
+    (t) =>
+      words.every((word) => [t.symbol, t.name, t.account.name].some((text) => (text ?? "").toLowerCase().includes(word))) &&
+      (gain === "any" || (gain === "gains" ? t.gain!.minor > 0 : t.gain!.minor <= 0)),
   );
   const gainers = shown.filter((t) => t.gain!.minor > 0);
   const losers = shown.filter((t) => t.gain!.minor <= 0);
@@ -1579,6 +1616,9 @@ export function tradesView(choice: AccountChoice = "all", term: TermChoice = "an
     term,
     sold,
     years: [2026, 2025],
+    q,
+    gain,
+    of: chosen.length,
     figures: {
       gain: usd(gainOf(shown)),
       count: shown.length,

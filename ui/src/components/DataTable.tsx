@@ -21,6 +21,8 @@ export interface Column<Row> {
    * widths whatever their rows hold, so tables stacked under one another line up.
    */
   width?: string;
+  /** Set on the column the list is sorted by, for screen readers (see ColumnHeading). */
+  sort?: "ascending" | "descending";
 }
 
 export interface DataTableProps<Row> {
@@ -76,8 +78,8 @@ export function DataTable<Row>({
       )}
       <thead className={showHeadings ? undefined : styles.unseen}>
         <tr>
-          {columns.map(({ id, header, align = "left" }) => (
-            <th key={id} scope="col" className={styles.heading} data-align={align}>
+          {columns.map(({ id, header, align = "left", sort }) => (
+            <th key={id} scope="col" className={styles.heading} data-align={align} aria-sort={sort}>
               {header}
             </th>
           ))}

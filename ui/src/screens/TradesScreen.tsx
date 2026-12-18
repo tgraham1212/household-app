@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 
-import type { AccountChoice, Amount, SoldChoice, TermChoice, Trade, Trades, YearTax } from "../api/client";
+import type { AccountChoice, Amount, SoldChoice, TermChoice, Trade, Trades, TradesNarrowing, YearTax } from "../api/client";
 import tableStyles from "../components/DataTable.module.css";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
@@ -28,8 +28,15 @@ import {
 } from "./investmentParts";
 import viewStyles from "./views.module.css";
 
+/** Trades with no search, any gain, newest sold first (requirement 12.58). */
+export const TRADES_UNNARROWED: TradesNarrowing = { q: "", gain: "any", sort: "sold", order: "desc" };
+
 export interface TradesScreenProps {
   trades: Trades;
+  /** The search, gain choice and sort now (requirements 12.55 to 12.58). */
+  narrow?: TradesNarrowing;
+  /** Search, filter or sort; the engine is asked again for a new search or gain choice. */
+  onNarrow?: (narrow: TradesNarrowing) => void;
 }
 
 const TERM_OPTIONS = [
@@ -55,6 +62,9 @@ export function TradesChoice({
   onAccounts: (accounts: AccountChoice) => void;
   onTerm: (term: TermChoice) => void;
   onSold: (sold: SoldChoice) => void;
+  /** The search now, and a way to change it; the search box sits after Sold (12.55). */
+  narrow?: TradesNarrowing;
+  onNarrow?: (narrow: TradesNarrowing) => void;
 }) {
   return (
     <span className={styles.controls}>

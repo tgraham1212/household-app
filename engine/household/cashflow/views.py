@@ -33,6 +33,11 @@ CURRENCY = "USD"
 GRID_MONTHS = 12
 LATEST = 10  # transactions on the Overview
 SHOW = ("all", "to_sort", "recurring", "one_time")
+# The Register's columns, each of which sorts the list (requirements 11.41, 11.42), and
+# the longest search taken (design Decision 1).
+SORTS = ("date", "account", "description", "category", "amount")
+ORDERS = ("asc", "desc")
+LONGEST_SEARCH = 100
 PAGE = 100
 LATEST_OTHER = 8  # a vendor's other visits beside the Register
 _FROM = {
@@ -189,15 +194,22 @@ def transactions(
     today: date,
     vendor: str | None = None,
     direction: str | None = None,
+    q: str | None = None,
+    categories: str | None = None,
+    sort: str = "date",
+    order: str | None = None,
 ) -> dict:
     """One page of transactions, newest first, with each one's category and whether it
     repeats, filtered by `show` (requirement 11.21) and, given a vendor's key, to that
     vendor (requirement 11.36). Given a direction too ("in" or "out"), only the vendor's
-    transactions that way are listed, the same ones its vendor panel counts (11.35)."""
+    transactions that way are listed, the same ones its vendor panel counts (11.35).
+    Then searched by `q`, narrowed to `categories` (ids, comma separated) and sorted by
+    `sort` and `order` (requirements 11.40 to 11.42, design Decisions 1 to 3)."""
     if show not in SHOW:
         raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
     if direction not in (None, "in", "out"):
         raise CashFlowProblem("invalid", "Direction is in or out.")
+    _check_narrowing(q, categories, sort, order)
     held = _read(profile)
     account = None
     if account_id is not None:
@@ -232,6 +244,8 @@ def transactions(
         "account": account,
         "transactions": [_transaction(held, row, repeats) for row in listed],
         "total": len(chosen),
+        # How many the account, Show and vendor hold before the search and categories (11.43).
+        "of": len(chosen),
         "to_sort": len(to_sort),
         "page": page,
         "pages": pages,
@@ -240,6 +254,18 @@ def transactions(
         # The vendor the list is narrowed to, by its name (its key when none match), or None.
         "vendor": (held.sorted_by_id[named["id"]].vendor if named else vendor) if vendor else None,
     }
+
+
+def _check_narrowing(q: str | None, categories: str | None, sort: str, order: str | None) -> None:
+    """Refuse a search, categories, sort or order the Register does not take."""
+    if q is not None and len(q) > LONGEST_SEARCH:
+        raise CashFlowProblem("invalid", f"A search is at most {LONGEST_SEARCH} characters.")
+    if categories is not None and not all(part.isdigit() for part in categories.split(",")):
+        raise CashFlowProblem("invalid", "Categories are category ids, separated by commas.")
+    if sort not in SORTS:
+        raise CashFlowProblem("invalid", f"Sort is one of {', '.join(SORTS)}.")
+    if order not in (None, *ORDERS):
+        raise CashFlowProblem("invalid", "Order is asc or desc.")
 
 
 def vendor_history(profile: OpenProfile, transaction_id: int, today: date) -> dict:

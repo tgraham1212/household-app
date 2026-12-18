@@ -237,13 +237,39 @@ export interface Transaction {
 /** Which transactions a page holds (requirement 11.21). */
 export type Show = "all" | "to_sort" | "recurring" | "one_time";
 
+/** The Register's columns, each of which sorts the list (requirements 11.41, 11.42). */
+export type RegisterColumn = "date" | "account" | "description" | "category" | "amount";
+export type SortOrder = "asc" | "desc";
+
+/** The Register's search, category filter and sort (requirements 11.40 to 11.42). An empty
+ * search, no categories and newest first are the same as leaving them out. */
+export interface RegisterNarrow {
+  q?: string;
+  /** Only these categories' transactions; none listed means every category. */
+  categories?: readonly number[];
+  sort?: RegisterColumn;
+  order?: SortOrder;
+}
+
+/** The Register's search, categories and sort as the screen keeps them until the app locks
+ * (requirement 11.44). */
+export interface RegisterNarrowing {
+  q: string;
+  categories: readonly number[];
+  sort: RegisterColumn;
+  order: SortOrder;
+}
+
 export interface TransactionPage {
   /** The chosen account, or null when the page holds every account's transactions. */
   account: AccountName | null;
   /** Newest first. */
   transactions: Transaction[];
-  /** How many there are with this filter. */
+  /** How many there are with this filter, the search and the categories. */
   total: number;
+  /** How many the account, Show and vendor hold before the search and the categories
+   * (requirement 11.43). */
+  of: number;
   /** How many are "To sort", whatever the filter. */
   to_sort: number;
   show: Show;
@@ -306,17 +332,24 @@ export function setAccountKind(accountId: number, kind: AccountKind | null): Pro
 }
 
 /** One account's transactions, or with null every account's together, narrowed by `show` and,
- * given a vendor's key and direction, to the vendor's transactions that way (requirement 11.36). */
+ * given a vendor's key and direction, to the vendor's transactions that way (requirement 11.36),
+ * then searched, filtered by category and sorted (requirements 11.40 to 11.42). */
 export function listTransactions(
   accountId: number | null,
   page = 1,
   show: Show = "all",
   vendor: { key: string; direction: "in" | "out" } | null = null,
+  narrow: RegisterNarrow = {},
 ): Promise<TransactionPage> {
   const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
   const query = [`page=${page}`];
   if (show !== "all") query.push(`show=${show}`);
   if (vendor !== null) query.push(`vendor=${encodeURIComponent(vendor.key)}`, `direction=${vendor.direction}`);
+  const q = narrow.q?.trim();
+  if (q) query.push(`q=${encodeURIComponent(q)}`);
+  if (narrow.categories?.length) query.push(`categories=${narrow.categories.join(",")}`);
+  if (narrow.sort !== undefined && narrow.sort !== "date") query.push(`sort=${narrow.sort}`);
+  if (narrow.order !== undefined) query.push(`order=${narrow.order}`);
   return request<TransactionPage>(`${path}?${query.join("&")}`);
 }
 
@@ -511,6 +544,30 @@ export function getPerformance(period: InvestmentPeriod = "2Y", accounts = "all"
 }
 
 export type TermChoice = "any" | "long" | "short";
+/** Trades with a gain, with a loss or none, or any (requirement 12.56). */
+export type GainChoice = "any" | "gains" | "losses";
+/** The columns of Trades sold, each of which sorts the list in the screen (requirement 12.57). */
+export type TradesColumn =
+  | "symbol"
+  | "account"
+  | "bought"
+  | "sold"
+  | "held"
+  | "shares"
+  | "paid"
+  | "sold_for"
+  | "gain"
+  | "return"
+  | "term";
+
+/** The Trades search, gain choice and sort as the screen keeps them until the app locks
+ * (requirement 12.59). The engine narrows by `q` and `gain`; the screen sorts. */
+export interface TradesNarrowing {
+  q: string;
+  gain: GainChoice;
+  sort: TradesColumn;
+  order: SortOrder;
+}
 /** "last-2-years" or a year such as "2026". */
 export type SoldChoice = string;
 
@@ -589,6 +646,12 @@ export interface Trades {
     /** Trades left out of the gain because their cost is not known. */
     left_out: number;
   };
+  /** The search and gain choice the trades were narrowed by (requirements 12.55, 12.56). */
+  q: string;
+  gain: GainChoice;
+  /** How many trades the account, term and year choices hold before the search and the gain
+   * choice (requirement 12.58). */
+  of: number;
   /** Newest first. */
   trades: Trade[];
   total: { paid: Amount; sold_for: Amount; gain: Amount };
@@ -599,8 +662,17 @@ export interface Trades {
   rates: TaxRates;
 }
 
-export function getTrades(accounts: AccountChoice = "all", term: TermChoice = "any", sold: SoldChoice = "last-2-years"): Promise<Trades> {
-  return request<Trades>(`investments/trades?accounts=${accounts}&term=${term}&sold=${sold}`);
+export function getTrades(
+  accounts: AccountChoice = "all",
+  term: TermChoice = "any",
+  sold: SoldChoice = "last-2-years",
+  narrow: { q?: string; gain?: GainChoice } = {},
+): Promise<Trades> {
+  const query = [`accounts=${accounts}`, `term=${term}`, `sold=${sold}`];
+  const q = narrow.q?.trim();
+  if (q) query.push(`q=${encodeURIComponent(q)}`);
+  if (narrow.gain !== undefined && narrow.gain !== "any") query.push(`gain=${narrow.gain}`);
+  return request<Trades>(`investments/trades?${query.join("&")}`);
 }
 
 /** The owner's tax rates in percent, as exact decimal text. */

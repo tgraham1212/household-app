@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 
 import App, { STATUS_EVERY_MS } from "./App";
 import { VIEWS, type MenuView } from "./menu";
+import { REGISTER_UNNARROWED } from "./screens/TransactionsScreen";
 import * as client from "./api/client";
 import { Refusal, type ProfileList, type Status } from "./api/client";
 import {
@@ -499,7 +500,7 @@ test("investments has holdings, performance and trades", async () => {
 
   fireEvent.click(screen.getByRole("link", { name: "Trades" }));
   expect(await screen.findByRole("heading", { name: "Trades sold" })).toBeTruthy();
-  expect(engine.getTrades).toHaveBeenCalledWith("all", "any", "last-2-years");
+  expect(engine.getTrades).toHaveBeenCalledWith("all", "any", "last-2-years", { q: "", gain: "any" });
 });
 
 test("each view is reached from the header", async () => {
@@ -515,13 +516,13 @@ test("each view is reached from the header", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Register" }));
   expect(await screen.findByText(/History begins/)).toBeTruthy();
   // The Register opens on all accounts together, and the picker narrows it to one.
-  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null);
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, REGISTER_UNNARROWED);
   const picker = screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement;
   expect(picker.selectedOptions[0].textContent).toBe("All accounts");
   fireEvent.change(picker, { target: { value: String(accounts[2].id) } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1, "all", null));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(accounts[2].id, 1, "all", null, REGISTER_UNNARROWED));
   fireEvent.change(picker, { target: { value: "all" } });
-  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null));
+  await waitFor(() => expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, REGISTER_UNNARROWED));
 
   fireEvent.click(screen.getByRole("link", { name: "Investments" }));
   expect(await screen.findByRole("heading", { name: "Holdings" })).toBeTruthy();
