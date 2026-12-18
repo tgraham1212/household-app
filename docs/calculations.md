@@ -924,6 +924,10 @@ December's is 50,000.00, its change is 25.0%.
   every earlier day off by that amount.
 - An account held at its earliest balance, or a property held at today's value, is named
   with the day its figures are worked out from.
+- The line is drawn dashed up to the day every balance is known: the latest day worked out
+  from among the accounts and loans held. A part held throughout and a home with no index
+  do not move it. That day at or before the line's first month end leaves nothing dashed;
+  after its last, the whole line is dashed with no mark.
 - A property's first month counts in saved, with whatever paid for it; so does a loan's
   first month.
 - Interest and dividends left in a bank account count in saved; in an investment account,

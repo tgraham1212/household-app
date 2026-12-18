@@ -28,12 +28,12 @@ The plan pull request holds `test.todo` entries for the two tests the specs name
 
 ## 4. #34's notes on the owner's profile
 
-- [ ] 4.1 Write the counts-only script (design Decision 7) in the session scratch folder. Run it on the demo profile's copy in a temporary folder only, to check that it runs and prints no names or amounts.
+- [x] 4.1 Write the counts-only script (design Decision 7) in the session scratch folder. Run it on the demo profile's copy in a temporary folder only, to check that it runs and prints no names or amounts.
 - [ ] 4.2 Ask the owner to run it on their profile, and record the counts on #34 (by kind and months, never names). If an investment account with a history is still held, or the loan with a known payment, find the cause and fix it test first in `tests/test_net_worth_history.py`. If neither is still held, say so on #34.
 
 ## 5. Docs, checks and look
 
-- [ ] 5.1 Update the docs:
+- [x] 5.1 Update the docs:
   - the CashAhead and NetWorthLine rows and the NetWorthScreen row in `docs/style-guide.md`;
   - Calc 17 in `docs/calculations.md` (the day the held stretch ends);
   - `docs/screen-map.md`: the two charts marked as framed in round 9, and the boards not chosen set aside.
