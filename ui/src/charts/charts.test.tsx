@@ -417,3 +417,6 @@ test("draws the held stretch dashed up to the day every balance is known", () =>
   const none = draw();
   expect([none.dashed, none.solid]).toEqual([0, 1]);
 });
+
+// Planned by the history-gaps change (#82), written when it is built.
+test.todo("writes the latest figure without cents, with room for it");
