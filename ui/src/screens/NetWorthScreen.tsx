@@ -88,10 +88,10 @@ function HeldKey({ parts }: { parts: readonly HeldPart[] }) {
           if (event.key === "Escape") change({ pinned: false, dismissed: true });
         }}
       >
-        Some accounts held flat before their first known balance
+        Some accounts estimated before their first known figures
       </button>
       <div id={id} className={keyStyles.box} hidden={!open}>
-        <p className={keyStyles.boxTitle}>Held flat before the first known balance</p>
+        <p className={keyStyles.boxTitle}>Estimated before the first known figures</p>
         <ul className={keyStyles.list}>
           {parts.map((part) => (
             <li key={`${part.kind} ${part.name}`}>{heldEntry(part)}</li>

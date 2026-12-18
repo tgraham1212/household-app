@@ -137,7 +137,7 @@ export function NetWorthLine({
                 </div>
                 {names.length > 0 && (
                   <>
-                    <div style={{ ...tooltipStyle.labelStyle, marginTop: 6 }}>Held flat before the first known balance</div>
+                    <div style={{ ...tooltipStyle.labelStyle, marginTop: 6 }}>Estimated before the first known figures</div>
                     {names.map((name) => (
                       <div key={name} style={tooltipStyle.itemStyle}>
                         {name}
@@ -188,7 +188,7 @@ export function NetWorthLine({
             stroke={chartTheme.label}
             strokeWidth={1.5}
             label={{
-              value: `every balance known from ${formatDay(heldUntil)}`,
+              value: `every figure known from ${formatDay(heldUntil)}`,
               position: "top",
               offset: 10,
               fill: chartTheme.label,

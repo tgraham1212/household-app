@@ -18,6 +18,7 @@ Nothing here is stored: it is worked out again on each request.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
 
@@ -30,6 +31,8 @@ CURRENCY = "USD"
 
 class InvestmentHistory(Protocol):
     put_in: dict[str, int]
+    # Days valued at a holding's first known price, carried back (12.10).
+    estimated: set[str]
 
     def value_on(self, day: str) -> int | None: ...
 
@@ -45,6 +48,8 @@ class Account:
     transactions: list[tuple[str, int]] = field(default_factory=list)
     loan: loans.Loan | None = None
     history: InvestmentHistory | None = None
+    # An investment account with no recorded holdings and no activity holds nothing (13.31).
+    holds_anything: bool = True
 
 
 @dataclass
@@ -125,17 +130,29 @@ def loan_balance(account: Account, day: str) -> Part:
 
 
 def investment_value(account: Account, day: str) -> Part:
-    """An investment account's rebuilt value, or its earliest recorded balance on a day
-    with none (13.24)."""
+    """An investment account's rebuilt value, held on a day valued at an estimate, or its
+    earliest recorded balance on a day with none (13.24, 13.28); an empty account is 0
+    (13.31)."""
+    if _empty(account):
+        return Part(0)
     value = account.history.value_on(day) if account.history is not None else None
     if value is not None:
-        return Part(value)
+        return Part(value, held=day in getattr(account.history, "estimated", ()))
     if not account.balances:
         return Part(None)
     earliest = min(account.balances)
     if day >= earliest:
         return Part(account.balances[max(on for on in account.balances if on <= day)])
     return Part(account.balances[earliest], held=True)
+
+
+def _empty(account: Account) -> bool:
+    """No recorded holdings, no activity and only zero balances (13.31)."""
+    return (
+        not account.holds_anything
+        and bool(account.balances)
+        and all(minor == 0 for minor in account.balances.values())
+    )
 
 
 def part_of(account: Account, day: str) -> Part:
@@ -234,9 +251,13 @@ def held_parts(accounts: list[Account], properties: list[Property], days: list[s
             continue
         later = [day for day in days if day > held_days[-1]]
         kind = {"loan": "loan", "investment": "investment"}.get(account.kind, "account")
+        estimated = getattr(account.history, "estimated", None)
         if account.kind in BANK_KINDS | {"credit_card"} and account.transactions:
             # Worked out from its earliest transaction's day.
             worked_out = min(on for on, _ in account.transactions)
+        elif account.kind == "investment" and estimated and held_days[-1] <= max(estimated):
+            # Worked out from the day after its last estimate (13.28).
+            worked_out = (date.fromisoformat(max(estimated)) + timedelta(days=1)).isoformat()
         else:
             worked_out = later[0] if later else None
         found.append(Held(account.name, kind, worked_out))
@@ -301,6 +322,15 @@ def load(
     for account_id, history in histories.items():
         if account_id in accounts:
             accounts[account_id].history = history
+    holding = {
+        row[0]
+        for row in connection.execute(
+            "SELECT account_id FROM positions UNION SELECT account_id FROM investment_activity"
+        )
+    }
+    for account in accounts.values():
+        if account.kind == "investment" and account.id not in holding:
+            account.holds_anything = False
     properties = []
     for row in connection.execute(
         "SELECT id, name, zip, bought_in, value_source, own_value_minor, loan_account_id"

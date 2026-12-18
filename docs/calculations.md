@@ -914,8 +914,11 @@ put together in `engine/household/connections/views.py`)
   transactions after D and on or before the recorded day (money out is negative).
 - **Before its earliest transaction:** the account is held at its worked-back balance at the
   end of that transaction's day.
-- **An investment account:** its value in the rebuilt history (Calc 11); on a day with none,
-  its recorded balance on or before the day, or its earliest recorded balance before that.
+- **An investment account:** its value in the rebuilt history (Calc 11), held when that
+  value is an estimate at a first known price (Calc 10); on a day with none, its recorded
+  balance on or before the day, or its earliest recorded balance before that. An investment
+  account with no recorded holdings, no activity and only zero balances is 0 on every day,
+  never held.
 - **A loan:** worked back from its first balance recorded on or after D, one payment at a
   time (Calc 15); with its principal and interest not known, held at that balance.
 - **A property:** its value at the month end (Calc 16).
@@ -959,9 +962,10 @@ December's is 50,000.00, its change is 25.0%.
   until it posts.
 - A transaction the institution no longer reports, or one it changed after the fact, makes
   every earlier day off by that amount.
-- An account held at its earliest balance, or a property held at today's value, is named
-  with the day its figures are worked out from.
-- The line is drawn dashed up to the day every balance is known: the latest day worked out
+- An account held at its earliest balance or valued at an estimate, or a property held at
+  today's value, is named with the day its figures are worked out from. For an investment
+  account valued at an estimate, that is the day after its last estimated day.
+- The line is drawn dashed up to the day every figure is known: the latest day worked out
   from among the accounts and loans held. A part held throughout and a home with no index
   do not move it. That day at or before the line's first month end leaves nothing dashed;
   after its last, the whole line is dashed with no mark.

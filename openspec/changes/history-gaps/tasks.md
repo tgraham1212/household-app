@@ -29,11 +29,11 @@ Every engine test uses invented data only. The demo's figures must not move, exc
 
 ## 3. Net worth
 
-- [ ] 3.1 Test first, then count estimated days as held, worked out from the first known day, and count an empty investment account as 0, not held (Decisions 6 and 7; 13.28, 13.31). Verify:
+- [x] 3.1 Test first, then count estimated days as held, worked out from the first known day, and count an empty investment account as 0, not held (Decisions 6 and 7; 13.28, 13.31). Verify:
   - with `tests/test_net_worth_history.py::test_an_empty_investment_account_counts_as_0`;
   - with a new case in the existing held-parts test, where a fund valued at its first known price is named "before 15 Dec 2025".
-- [ ] 3.2 Change the key to "Some accounts estimated before their first known figures" and the mark to "every figure known from {day}" (13.28). Verify that `ui/src/screens/NetWorthScreen.test.tsx::draws the held stretch dashed and names it when pointed at` and the mark test in `ui/src/charts/charts.test.tsx` pass with the new words.
-- [ ] 3.3 Update the docs: Calc 17 (Net worth over time) in `docs/calculations.md`, for estimates and empty accounts; the Net worth row in `docs/assets.md`; and the Net worth row in `docs/screen-map.md`. Verify that the feature-docs and calculations-doc checks pass.
+- [x] 3.2 Change the key to "Some accounts estimated before their first known figures" and the mark to "every figure known from {day}" (13.28). Verify that `ui/src/screens/NetWorthScreen.test.tsx::draws the held stretch dashed and names it when pointed at` and the mark test in `ui/src/charts/charts.test.tsx` pass with the new words.
+- [x] 3.3 Update the docs: Calc 17 (Net worth over time) in `docs/calculations.md`, for estimates and empty accounts; the Net worth row in `docs/assets.md`; and the Net worth row in `docs/screen-map.md`. Verify that the feature-docs and calculations-doc checks pass.
 
 ## 4. The edge check and the end figure
 

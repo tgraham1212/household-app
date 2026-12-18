@@ -401,17 +401,17 @@ test("draws the held stretch dashed up to the day every balance is known", () =>
 
   const inside = draw("2025-07-31");
   expect([inside.dashed, inside.solid]).toEqual([1, 1]);
-  expect(inside.text).toContain("every balance known from 31 Jul 2025");
+  expect(inside.text).toContain("every figure known from 31 Jul 2025");
 
   // On or before the first month end: nothing is dashed and no mark is drawn.
   const before = draw("2025-05-31");
   expect([before.dashed, before.solid]).toEqual([0, 1]);
-  expect(before.text).not.toContain("every balance known");
+  expect(before.text).not.toContain("every figure known");
 
   // After today (the last day): the whole line is dashed, with no mark.
   const after = draw("2025-12-15");
   expect([after.dashed, after.solid]).toEqual([1, 0]);
-  expect(after.text).not.toContain("every balance known");
+  expect(after.text).not.toContain("every figure known");
 
   // None given, as on the Accounts balance chart: solid, no mark.
   const none = draw();
