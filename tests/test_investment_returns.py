@@ -485,3 +485,27 @@ def test_change_in_value():
     )
     assert split.gain == 3800000
     assert split.start + split.put_in + split.dividends + split.price_changes == split.end
+
+
+# Planned by the history-gaps change (#83); each is written when that change is built.
+PLANNED = "planned in openspec/changes/history-gaps, written when it is built"
+
+
+def test_returns_use_no_estimate():
+    pytest.skip(PLANNED)
+
+
+def test_items_with_no_holding_belong_to_the_only_holding():
+    pytest.skip(PLANNED)
+
+
+def test_shares_with_a_deposit_are_put_in():
+    pytest.skip(PLANNED)
+
+
+def test_past_shares_never_go_below_zero():
+    pytest.skip(PLANNED)
+
+
+def test_a_stock_is_not_held_before_it_is_listed():
+    pytest.skip(PLANNED)

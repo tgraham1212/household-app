@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+import pytest
 from household.calculations import net_worth_history as nw
 from protection_tools import PASSWORD
 
@@ -120,3 +121,7 @@ def test_what_moved_net_worth():
     assert ends[0].properties == {2: None}
     (month,) = nw.what_moved([], ends)
     assert month == nw.Moved("2026-11-30", 40000000, 40000000, 0, 0)
+
+
+def test_an_empty_investment_account_counts_as_0():
+    pytest.skip("planned in openspec/changes/history-gaps, written when it is built")

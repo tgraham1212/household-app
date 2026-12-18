@@ -229,3 +229,6 @@ test("no text overlaps other text", ({}, info) => {
   report(info, "Known overlaps", known);
   expect(failures, failures.join("\n")).toEqual([]);
 });
+
+// Planned by the history-gaps change (#82), written when it is built (rule 7.24).
+test.fixme("no text runs past the edge of its chart", () => {});
