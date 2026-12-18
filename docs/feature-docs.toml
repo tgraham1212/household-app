@@ -147,6 +147,7 @@ code = [
     "ui/src/components/KeyGrid.tsx",
     "ui/src/components/WordChoice.tsx",
     "ui/src/components/PeriodChoice.tsx",
+    "ui/src/components/CategoryPicker.tsx",
     "ui/src/screens/SignInScreen.tsx",
     "ui/src/screens/LockedScreen.tsx",
     "ui/src/screens/NewProfileScreen.tsx",

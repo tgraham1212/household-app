@@ -23,7 +23,7 @@ The plan pull request holds `test.todo` entries for the two tests the spec names
   - ticking the box shows the reach line for the active category ("No other transactions change", "1 other transaction changes too", "4 other transactions change too");
   - for a transaction to sort the button reads "Choose a category" and the list offers no "To sort";
   - with no groups yet, the button is plain text.
-- [ ] 2.2 Add `CategoryPicker.stories.tsx`: closed, closed and to sort, open with a long group, and open with the box ticked. Verify that the stories test passes and that the open stories show no text over text.
+- [x] 2.2 Add `CategoryPicker.stories.tsx`: closed, closed and to sort, open with a long group, and open with the box ticked. Verify that the stories test passes and that the open stories show no text over text.
 
 ## 3. The Overview
 
@@ -34,14 +34,14 @@ The plan pull request holds `test.todo` entries for the two tests the spec names
 
 ## 4. Docs, checks and look
 
-- [ ] 4.1 Update the docs:
+- [x] 4.1 Update the docs:
   - the OverviewScreen row and a new CategoryPicker row in `docs/style-guide.md`;
   - the Overview row in `docs/screen-map.md` (round 9, option B revised, 2026-12-17; option A set aside);
   - `/api/overview` in `docs/local-api.md`;
   - the new component in `docs/feature-docs.toml`.
 
   Verify that the feature-docs and requirements checks pass.
-- [ ] 4.2 Verify that `uv run pytest`, `ruff check`, `npm test`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap and no overlapping text.
-- [ ] 4.3 Screenshot the Overview in the demo at both sizes: closed, with a picker open, and with "Only to sort" ticked. Walk it by keyboard: open a picker, move, Escape; open, tick "every time", pick. Verify that it matches board B2 and that no text overlaps.
+- [x] 4.2 Verify that `uv run pytest`, `ruff check`, `npm test`, `npm run build` and `npm run test:fill` at both sizes all pass, with no known gap and no overlapping text.
+- [x] 4.3 Screenshot the Overview in the demo at both sizes: closed, with a picker open, and with "Only to sort" ticked. Walk it by keyboard: open a picker, move, Escape; open, tick "every time", pick. Verify that it matches board B2 and that no text overlaps.
 - [ ] 4.4 Run the CI checks on the build pull request (Checks, Window, Secret scan). Verify that all are green.
 - [ ] 4.5 Remind the owner of the in-person check at 3840×2160: sort one transaction from the Overview, once and every time for its vendor.
