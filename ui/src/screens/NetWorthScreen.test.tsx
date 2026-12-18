@@ -155,3 +155,6 @@ test("names Zillow as the source", () => {
   render(<NetWorthScreen netWorth={{ ...netWorthSample, zillow: false }} />);
   expect(screen.queryByText("Home values: Zillow")).toBeNull();
 });
+
+// chart-fixes (#34): written in the build; named by requirement 13.28.
+test.todo("draws the held stretch dashed and names it when pointed at");
