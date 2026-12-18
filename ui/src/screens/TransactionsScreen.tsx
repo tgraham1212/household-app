@@ -36,7 +36,7 @@ export interface TransactionsScreenProps {
   /** The chosen transaction's vendor and its history. With onShowVendor, the vendor panel is shown. */
   onVendor?: (transactionId: number) => Promise<VendorHistory>;
   /** List only the vendor's transactions, given its key. */
-  onShowVendor?: (key: string) => void;
+  onShowVendor?: (vendor: { key: string; direction: "in" | "out" }) => void;
 }
 
 const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];

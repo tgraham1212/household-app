@@ -306,17 +306,17 @@ export function setAccountKind(accountId: number, kind: AccountKind | null): Pro
 }
 
 /** One account's transactions, or with null every account's together, narrowed by `show` and,
- * given a vendor's key, to that vendor. */
+ * given a vendor's key and direction, to the vendor's transactions that way (requirement 11.36). */
 export function listTransactions(
   accountId: number | null,
   page = 1,
   show: Show = "all",
-  vendor: string | null = null,
+  vendor: { key: string; direction: "in" | "out" } | null = null,
 ): Promise<TransactionPage> {
   const path = accountId === null ? "transactions" : `accounts/${accountId}/transactions`;
   const query = [`page=${page}`];
   if (show !== "all") query.push(`show=${show}`);
-  if (vendor !== null) query.push(`vendor=${encodeURIComponent(vendor)}`);
+  if (vendor !== null) query.push(`vendor=${encodeURIComponent(vendor.key)}`, `direction=${vendor.direction}`);
   return request<TransactionPage>(`${path}?${query.join("&")}`);
 }
 

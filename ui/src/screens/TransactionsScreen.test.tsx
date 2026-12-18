@@ -308,7 +308,7 @@ test("lists one vendor's transactions on request", async () => {
   const onShowVendor = vi.fn();
   const { unmount } = render(withVendor(vendorHistory, onShowVendor));
   fireEvent.click(await screen.findByRole("button", { name: "Show all 76 in the list" }));
-  expect(onShowVendor).toHaveBeenCalledWith("saturday market");
+  expect(onShowVendor).toHaveBeenCalledWith({ key: "saturday market", direction: "out" });
   unmount();
 
   // The header names the vendor beside the filters, and clears it.

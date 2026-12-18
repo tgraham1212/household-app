@@ -188,12 +188,16 @@ def transactions(
     show: str,
     today: date,
     vendor: str | None = None,
+    direction: str | None = None,
 ) -> dict:
     """One page of transactions, newest first, with each one's category and whether it
     repeats, filtered by `show` (requirement 11.21) and, given a vendor's key, to that
-    vendor (requirement 11.36)."""
+    vendor (requirement 11.36). Given a direction too ("in" or "out"), only the vendor's
+    transactions that way are listed, the same ones its vendor panel counts (11.35)."""
     if show not in SHOW:
         raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
+    if direction not in (None, "in", "out"):
+        raise CashFlowProblem("invalid", "Direction is in or out.")
     held = _read(profile)
     account = None
     if account_id is not None:
@@ -203,8 +207,15 @@ def transactions(
     mine = [row for row in held.rows if account_id is None or row["account_id"] == account_id]
     named = None
     if vendor:
-        # Either direction: a refund at the shop is listed with its visits.
         mine = [row for row in mine if vendor_key(held.sorted_by_id[row["id"]].vendor) == vendor]
+        if direction is not None:
+            # Out is an amount below 0, as in `vendor_history`; in is the rest.
+            mine = [
+                row
+                for row in mine
+                if row["amount_minor"] is not None
+                and (row["amount_minor"] < 0) == (direction == "out")
+            ]
         named = mine[0] if mine else None
     repeats = _repeats(held, today)
     to_sort = [row for row in mine if held.sorted_by_id[row["id"]].category is None]

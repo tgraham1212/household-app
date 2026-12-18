@@ -156,7 +156,7 @@ export interface VendorPanelProps {
   category: string | null;
   onVendor: (transactionId: number) => Promise<VendorHistory>;
   /** Called with the vendor's key to list only its transactions. */
-  onShowVendor: (key: string) => void;
+  onShowVendor: (vendor: { key: string; direction: "in" | "out" }) => void;
 }
 
 /** "1 time", "76 times". */
@@ -233,7 +233,7 @@ export function VendorPanel({ transactionId, category, onVendor, onShowVendor }:
               { id: "amount", header: "Amount", align: "right", cell: (row) => <AmountOrNot amount={row.amount} /> },
             ]}
           />
-          <Button kind="link" onClick={() => onShowVendor(found.key)}>
+          <Button kind="link" onClick={() => onShowVendor({ key: found.key, direction: found.direction })}>
             Show all {found.count.toLocaleString("en-US")} in the list
           </Button>
         </>

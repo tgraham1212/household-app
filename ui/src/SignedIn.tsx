@@ -152,7 +152,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   // The Overview opens on the month to date (requirement 11.23).
   const [period, setPeriod] = useState<Period>("MTD");
   // The Register opens on all accounts together; a null id is all of them.
-  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number; show: Show; vendor: string | null }>({
+  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number; show: Show; vendor: { key: string; direction: "in" | "out" } | null }>({
     id: null,
     page: 1,
     show: "all",
@@ -573,7 +573,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         />
         {registerAt.vendor !== null && (
           <RegisterVendor
-            vendor={registerPage?.vendor ?? registerAt.vendor}
+            vendor={registerPage?.vendor ?? registerAt.vendor.key}
             onClear={() => setRegisterAt({ ...registerAt, vendor: null, page: 1 })}
           />
         )}

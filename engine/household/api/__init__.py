@@ -462,19 +462,28 @@ def create_app(
 
     @app.get("/api/accounts/{account_id}/transactions")
     def list_transactions(
-        account_id: int, page: int = 1, show: str = "all", vendor: str | None = None
+        account_id: int,
+        page: int = 1,
+        show: str = "all",
+        vendor: str | None = None,
+        direction: str | None = None,
     ) -> dict:
         profile = sign_in.opened()
         return cash_views.transactions(
-            profile, account_id, page, show, day_for(profile), vendor
+            profile, account_id, page, show, day_for(profile), vendor, direction
         )
 
     @app.get("/api/transactions")
     def list_all_transactions(
-        page: int = 1, show: str = "all", vendor: str | None = None
+        page: int = 1,
+        show: str = "all",
+        vendor: str | None = None,
+        direction: str | None = None,
     ) -> dict:
         profile = sign_in.opened()
-        return cash_views.transactions(profile, None, page, show, day_for(profile), vendor)
+        return cash_views.transactions(
+            profile, None, page, show, day_for(profile), vendor, direction
+        )
 
     @app.get("/api/transactions/{transaction_id}/vendor")
     def show_vendor(transaction_id: int) -> dict:

@@ -191,8 +191,8 @@ deposit, so a refund at a shop is not one of the shop's visits. From those trans
   positive figure (this month so far), and their total;
 - the 8 latest other transactions, newest first.
 
-The Register can also list every transaction of a vendor by its key, in either direction,
-across the account and filter chosen.
+The Register can also list a vendor's transactions by its key and direction, across the
+account and filter chosen: with every account and All, exactly the ones counted above.
 
 **Assumptions:**
 

@@ -121,3 +121,20 @@ def test_the_list_narrows_to_one_vendor(profile):
 
     nobody = views.transactions(profile, None, 1, "all", TODAY, "no such place")
     assert (nobody["total"], nobody["vendor"]) == (0, "no such place")
+
+
+def test_show_all_lists_the_visits_the_panel_counts(profile):
+    """With a direction, the list holds exactly the visits the vendor panel counts: a refund
+    at the shop is left out of its purchases (requirements 11.35 and 11.36)."""
+    bought = [_add(profile, "Lantern Books", date(2026, 11, d), -2500) for d in (3, 10, 17)]
+    _add(profile, "Lantern Books", date(2026, 11, 20), 1800)  # a refund
+    panel = views.vendor_history(profile, bought[0], TODAY)
+    listed = views.transactions(profile, None, 1, "all", TODAY, panel["key"], panel["direction"])
+    assert (panel["count"], listed["total"]) == (3, 3)
+    assert sorted(t["id"] for t in listed["transactions"]) == sorted(bought)
+
+    refunds = views.transactions(profile, None, 1, "all", TODAY, panel["key"], "in")
+    assert refunds["total"] == 1
+
+    with pytest.raises(CashFlowProblem):
+        views.transactions(profile, None, 1, "all", TODAY, panel["key"], "sideways")
