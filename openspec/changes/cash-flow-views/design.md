@@ -38,7 +38,7 @@ See proposal.md for why. The views are built today as follows:
   - `groups`: `[{group_id, spent}]`, the spending groups with any spending that day;
   - `to_sort`: spending not yet in a category;
   - `income`: the money that came in;
-  - `due`: the count of recurring items next due that day. It is set only on days after today in the current month, and is 0 otherwise.
+  - `due`: the count of recurring bills next due that day: the items that count as spending, the same ones `still_to_come` adds up, so a paycheck to come is not a bill. It is set only on days after today in the current month, and is 0 otherwise.
 - **For the month:**
   - `transactions`: every transaction in the month, in the Register's row shape, plus `counts_as` and `group_id`.
   - `groups`: the spending groups' names, positions and colours, in the owner's order.
@@ -99,7 +99,7 @@ The chart is a `ChartBox` with `grow="row"`, so it grows to the side column's he
 ### 7. The calendar's layout
 
 - Figures across the top.
-- A row with the month at about three fifths and the chosen day's list beside it. Under the month is the "Added up by day" chart.
+- A row with the month at about three fifths and the chosen day's list beside it. Under that row, across the full width, is the "Added up by day" chart. On the board it sat under the month alone, but a quiet day's short list then left the column beside it empty, which the screen-fill check measured at 26% of the screen.
 - Day cells are a fixed height, about 88 px: enough for the day, its spending, its group bar and one more line. The "Added up by day" chart is a `ChartBox` with `grow="window"`, from about 190 px, so it takes the height left (requirement 7.21). Growing the cells instead would leave the view with no growing chart.
 - Each day's thin bar is split by group, in the colours of requirement 11.18. To sort uses the To sort colour that the Year grid chart already uses.
 - Choosing a day is a button in the cell. The chosen day is marked with an outline, not a fill, so its bar stays readable.
