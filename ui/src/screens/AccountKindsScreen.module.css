@@ -1,0 +1,35 @@
+/* A fund's split by share: four whole-number boxes under its kind. */
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.box {
+  width: 52px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-rule-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
+.rule {
+  color: var(--color-text-quiet);
+}
+
+/* While the boxes do not add up to 100. */
+.rule[data-adds-up="false"] {
+  color: var(--color-loss);
+}

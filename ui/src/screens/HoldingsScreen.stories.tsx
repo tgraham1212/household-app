@@ -52,3 +52,9 @@ export const LossAndNoPrices: Story = {
 
 /** Cash held beside the holdings. */
 export const WithCash: Story = { name: "with cash", args: { holdings: investmentHoldings("all", "holding", 339900) } };
+
+/** What it is in with all three columns: All, Retirement and Brokerage. */
+export const WhatItIsInThreeColumns: Story = { name: "what it is in, three columns", args: { holdings: investmentHoldings("all", "holding", 339900) } };
+
+/** What it is in with a single column, as when Retirement is chosen. */
+export const WhatItIsInOneColumn: Story = { name: "what it is in, one column", args: { holdings: investmentHoldings("retirement") } };

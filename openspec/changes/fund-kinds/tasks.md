@@ -44,19 +44,19 @@ I join their work and run group 4. This plan merges on its own; the build goes i
 
 ## 3. The screens (12.49, 12.60, 12.62)
 
-- [ ] 3.1 Shared first:
+- [x] 3.1 Shared first:
   - in `ui/src/api/client.ts`, the new Holdings answer's types, the funds list's type, `getFunds()` and `setFundKind(id, choice)`;
   - the sample answers: a Holdings answer with three columns, one with one column, and a funds list with one fund not set and one split.
 
   Verify that `npx vitest run` still passes, with the screens unchanged except for where they read `figures.kinds`.
-- [ ] 3.2 Test first: rewrite `HoldingsScreen.test.tsx::shows what the money is in` for the columns: each column's heading, value and shares; an empty cell; the Total row; one column when one type is chosen; the bars named for screen readers. Add the stories (both window sizes). Verify that it fails before the build.
-- [ ] 3.3 Holdings (Decision 6):
+- [x] 3.2 Test first: rewrite `HoldingsScreen.test.tsx::shows what the money is in` for the columns: each column's heading, value and shares; an empty cell; the Total row; one column when one type is chosen; the bars named for screen readers. Add the stories (both window sizes). Verify that it fails before the build.
+- [x] 3.3 Holdings (Decision 6):
   - redraw "What it is in" as on `R11-Hold-C2`;
   - put "Gain by holding" and "What it is in" each at full width;
   - set the kind colours (Decision 7).
 
   Verify with 3.2, the whole `HoldingsScreen.test.tsx`, and `npm run test:fill`.
-- [ ] 3.4 Test first: `AccountKindsScreen.test.tsx::sets each fund's kind` and `::sends a split only when it adds up to 100`, replacing the plan's placeholders. They cover:
+- [x] 3.4 Test first: `AccountKindsScreen.test.tsx::sets each fund's kind` and `::sends a split only when it adds up to 100`, replacing the plan's placeholders. They cover:
   - the Funds table's columns and "N funds";
   - choosing a kind sends it;
   - "As reported: Funds" sends none;
@@ -65,11 +65,11 @@ I join their work and run group 4. This plan merges on its own; the build goes i
   - the rule is shown in the warning colour while they don't.
 
   Verify that they fail before the build.
-- [ ] 3.5 Account kinds (Decision 6): add the Funds panel as on `R11-Kinds-B`. In `SignedIn.tsx`, load the funds with the accounts, send the choices, and ask the open views again after a change. Verify with 3.4, `SignedIn.test.tsx` and `npm run test:fill`.
+- [x] 3.5 Account kinds (Decision 6): add the Funds panel as on `R11-Kinds-B`. In `SignedIn.tsx`, load the funds with the accounts, send the choices, and ask the open views again after a change. Verify with 3.4, `SignedIn.test.tsx` and `npm run test:fill`.
 
 ## 4. Join and check
 
-- [ ] 4.1 Verify that every check passes:
+- [x] 4.1 Verify that every check passes:
   - `uv run pytest`;
   - `uv run ruff check`;
   - `npx vitest run`;

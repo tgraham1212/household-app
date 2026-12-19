@@ -6,7 +6,7 @@
 
 import type { ReactNode } from "react";
 
-import type { AccountChoice, Holding, HoldingKind, HoldingRow, Holdings, HoldingsBy, InvestmentAccount, Lot } from "../api/client";
+import type { AccountChoice, Holding, HoldingKind, KindColumn, HoldingRow, Holdings, HoldingsBy, InvestmentAccount, Lot } from "../api/client";
 import tableStyles from "../components/DataTable.module.css";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
@@ -20,6 +20,7 @@ import type { ColorToken } from "../tokens/tokens";
 import { formatDay } from "../format/dates";
 import { formatDecimal, formatPrice } from "../format/money";
 import styles from "./investments.module.css";
+import whatStyles from "./HoldingsScreen.module.css";
 import {
   AccountName,
   AccountTypeChoice,
@@ -298,20 +299,28 @@ function ShareCell({ part, whole, most, kind }: { part: number | undefined; whol
 
 const KIND_NAMES: Record<HoldingKind, string> = {
   cash: "Cash",
-  funds: "Funds",
+  us_stocks: "US stocks",
+  international_stocks: "International stocks",
   single_stocks: "Single stocks",
   bonds: "Bonds",
+  funds: "Funds",
   other: "Other",
 };
 
-// Cash is quiet; the others take the categories' colours, in their fixed order.
+// Cash is quiet; the others take the categories' colours.
 const KIND_COLORS: Record<HoldingKind, ColorToken> = {
   cash: "mark-muted",
-  funds: "category-1",
+  us_stocks: "category-1",
+  international_stocks: "category-7",
   single_stocks: "category-3",
   bonds: "category-2",
+  funds: "category-6",
   other: "category-5",
 };
+
+const COLUMN_NAMES: Record<AccountChoice, string> = { all: "All", retirement: "Retirement", brokerage: "Brokerage" };
+
+const percent = (share: number | null) => (share === null ? "" : `${Math.round(share)}%`);
 
 /** Each holding's gain since it was bought, largest first, as bars. */
 function GainByHolding({ rows }: { rows: HoldingRow[] }) {
@@ -324,7 +333,7 @@ function GainByHolding({ rows }: { rows: HoldingRow[] }) {
       {bars.length === 0 ? (
         <p className={styles.quiet}>No gains to show.</p>
       ) : (
-        <ChartBox height={Math.max(120, bars.length * ROW_LEAST)} fallbackWidth={560} grow="row">
+        <ChartBox height={Math.max(120, bars.length * ROW_LEAST)} fallbackWidth={560} grow="window">
           {(size) => (
             <GainBars
               title="Gain by holding"
@@ -339,52 +348,100 @@ function GainByHolding({ rows }: { rows: HoldingRow[] }) {
   );
 }
 
-/** The value shown split by the bank's kind of each security, cash included. */
-function WhatItIsIn({ kinds }: { kinds: Holdings["figures"]["kinds"] }) {
-  const whole = kinds.reduce((sum, each) => sum + each.value.minor, 0);
+/** What the value is in, as one bar and one group of table columns for each account choice. */
+function WhatItIsIn({ columns }: { columns: KindColumn[] }) {
+  // Every column lists its kinds in the first column's order.
+  const order = columns[0]?.kinds.map((each) => each.kind) ?? [];
   return (
     <Panel title="What it is in" note="share of the value">
-      <div className={styles.kindBar} aria-hidden="true">
-        {kinds.map((each) => (
-          <span
-            key={each.kind}
-            data-kind={each.kind}
-            className={styles.kindSegment}
-            style={{ flexGrow: each.value.minor / (whole || 1), background: colorVar(KIND_COLORS[each.kind]) }}
-          />
-        ))}
+      <div className={whatStyles.bars}>
+        {columns.map((column) => {
+          const whole = column.kinds.reduce((sum, each) => sum + each.value.minor, 0);
+          const name = COLUMN_NAMES[column.type];
+          const label = `${name}: ${column.kinds
+            .filter((each) => each.value.minor > 0)
+            .map((each) => `${KIND_NAMES[each.kind]} ${percent(each.share)}`)
+            .join(", ")}`;
+          return (
+            <div key={column.type} className={whatStyles.barRow}>
+              <span className={whatStyles.barName}>{name}</span>
+              <div className={whatStyles.bar} role="img" aria-label={label}>
+                {column.kinds
+                  .filter((each) => each.value.minor > 0)
+                  .map((each) => (
+                    <span
+                      key={each.kind}
+                      data-kind={each.kind}
+                      className={whatStyles.segment}
+                      style={{ flexGrow: each.value.minor / (whole || 1), background: colorVar(KIND_COLORS[each.kind]) }}
+                    />
+                  ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
       <table className={tableStyles.table}>
         <caption className={tableStyles.caption}>What it is in</caption>
         <thead>
           <tr>
-            <th scope="col" className={tableStyles.heading} data-align="left">
+            <th scope="col" rowSpan={2} className={tableStyles.heading} data-align="left">
               Kind
             </th>
-            <th scope="col" className={tableStyles.heading} data-align="right">
-              Value
-            </th>
-            <th scope="col" className={tableStyles.heading} data-align="right">
-              Share
-            </th>
+            {columns.map((column) => (
+              <th key={column.type} scope="colgroup" colSpan={2} className={tableStyles.heading} data-align="right">
+                {COLUMN_NAMES[column.type]} {dollars(column.value.minor)}
+              </th>
+            ))}
+          </tr>
+          <tr>
+            {columns.flatMap((column) => [
+              <th key={`${column.type} value`} scope="col" className={tableStyles.heading} data-align="right">
+                Value
+              </th>,
+              <th key={`${column.type} share`} scope="col" className={tableStyles.heading} data-align="right">
+                Share
+              </th>,
+            ])}
           </tr>
         </thead>
         <tbody>
-          {kinds.map((each) => (
-            <tr key={each.kind} className={tableStyles.row}>
+          {order.map((kind) => (
+            <tr key={kind} className={tableStyles.row}>
               <th scope="row" className={tableStyles.cell} data-align="left">
-                <span className={styles.swatch} style={{ background: colorVar(KIND_COLORS[each.kind]) }} aria-hidden="true" />
-                {KIND_NAMES[each.kind]}
+                <span className={styles.swatch} style={{ background: colorVar(KIND_COLORS[kind]) }} aria-hidden="true" />
+                {KIND_NAMES[kind]}
               </th>
-              <td className={tableStyles.cell} data-align="right">
-                {dollars(each.value.minor)}
-              </td>
-              <td className={tableStyles.cell} data-align="right">
-                {each.share === null ? "" : `${Math.round(each.share)}%`}
-              </td>
+              {columns.flatMap((column) => {
+                const each = column.kinds.find((one) => one.kind === kind);
+                const here = each && each.value.minor > 0 ? each : null;
+                return [
+                  <td key={`${column.type} value`} className={tableStyles.cell} data-align="right">
+                    {here ? dollars(here.value.minor) : ""}
+                  </td>,
+                  <td key={`${column.type} share`} className={tableStyles.cell} data-align="right">
+                    {here ? percent(here.share) : ""}
+                  </td>,
+                ];
+              })}
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr data-total="true">
+            <th scope="row" className={tableStyles.cell} data-align="left">
+              Total
+            </th>
+            {columns.flatMap((column) => [
+              <td key={`${column.type} value`} className={tableStyles.cell} data-align="right">
+                {dollars(column.value.minor)}
+              </td>,
+              <td key={`${column.type} share`} className={tableStyles.cell} data-align="right">
+                100%
+              </td>,
+            ])}
+          </tr>
+        </tfoot>
       </table>
     </Panel>
   );
@@ -569,9 +626,9 @@ export function HoldingsScreen({ holdings, openedId = null, opened = null, onOpe
           </table>
         </div>
       </Panel>
-      <div className={styles.pair}>
+      <div className={whatStyles.stack}>
         <GainByHolding rows={holdings.rows} />
-        <WhatItIsIn kinds={figures.kinds} />
+        <WhatItIsIn columns={figures.what_it_is_in} />
       </div>
     </div>
   );
