@@ -14,7 +14,7 @@ trying things out.
   `engine/household/storage/migrations/005_real_estate.sql`,
   `engine/household/storage/migrations/006_loan_terms.sql`,
   `engine/household/storage/migrations/007_projections.sql` and
-  `engine/household/storage/migrations/008_statement_import.sql` (the database layout),
+  `engine/household/storage/migrations/009_last_refresh.sql` (the database layout),
   `engine/household/demo.py` (the demo data), `tools/seed_demo.py`
 - **Runs:** at sign-in, and from the `household profile` and `household demo` commands
 - **Tests:** `tests/test_profiles.py`, `tests/test_layout.py`, `tests/test_demo_profile.py`,
@@ -160,6 +160,7 @@ that needs new tables adds the next numbered file; existing files are never edit
 | 6 | `006_loan_terms.sql` | `loan_details` gains `original_minor` and `term_months`, each loan's original amount and term. |
 | 7 | `007_projections.sql` | `categories` gains `essential` and `everyday` (each 0 or 1), started from the written list of 38 Essential and 10 Everyday categories by name. `settings` gains the six projections' assumptions, at their defaults. |
 | 8 | `008_statement_import.sql` | Adds `imports` (each import of a bank's file into one account: the days it added, how many, when, and its balance check). `transactions` gains `import_id`, the import it came from, empty for a transaction from Plaid. |
+| 9 | `009_last_refresh.sql` | Adds `last_refresh` (one row: what the latest refresh said, so Settings › Connections can show it after the app is closed or locked). |
 
 Layout 2 rebuilds `accounts` and `transactions`, because SQLite cannot add an allowed kind
 to an existing table: a new table is made, every row is copied, the old table is dropped and
@@ -187,6 +188,9 @@ columns and rows hold is described in `docs/cash-flow.md` and `docs/projections.
 Layout 8 only adds a table and one empty column, so every row is kept as it was, and every
 transaction already stored reads as from Plaid. What they hold is described in
 `docs/statement-import.md`.
+
+Layout 9 only adds a table, so every row is kept as it was. What it holds is described
+in `docs/connected-accounts.md`.
 
 ## How amounts are stored
 

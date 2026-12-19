@@ -168,6 +168,14 @@ Everything read is held in memory until then. Then:
 - If Plaid could not be reached for any connection, or the profile was locked during the
   refresh, nothing at all is written, and no prices or home values are asked for.
 
+**The result is kept.** When a refresh ends, what it said is kept in the profile, in place of
+the one before: when it ran, the overall line, the prices and home-values lines, and one line
+for each connection (requirement 10.29). Settings › Connections › Last refresh shows it, also
+after the app is closed or locked and opened again. This is a small save of its own, with no
+safety copy. Every result is kept, including "There are no connections to refresh.", Plaid
+not being reached and an unexpected error. A refresh stopped by the profile locking is not
+kept, since a locked profile cannot be written, so the result before it stays.
+
 Step 4 or 5 may be refused on its own: the institution does not offer it, or Plaid is still
 collecting it. That part is then noted in the result and the rest of the connection is
 stored.
@@ -191,6 +199,7 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |
 | `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate; for a loan, also its maturity date, original amount and term | The latest only |
+| `last_refresh` | What the latest refresh said: when it ran, its lines, and each connection's line, as JSON | One row; each finished refresh replaces it |
 
 ## From a terminal
 

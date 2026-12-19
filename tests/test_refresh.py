@@ -569,8 +569,78 @@ def test_plaid_is_contacted_only_on_request(started, store, double):
 PLANNED = "planned in openspec/changes/refresh-on-sign-in, written when it is built"
 
 
-def test_last_result_is_kept():
-    pytest.skip(PLANNED)
+# -- requirement 10.29 -----------------------------------------------------------
+
+
+def _kept_rows(profile) -> int:
+    return count(profile, "last_refresh")
+
+
+def test_last_result_is_kept(store, double):
+    from household.connections.refresh import kept_result
+
+    profile, _ = store.create("home", PASSWORD)
+    _, second = connected(
+        profile, double, bank("First Example Bank", "b1"), bank("Second Example Bank", "b2")
+    )
+    second.error = "INSTITUTION_DOWN"
+    times = iter([NOW, LATER, "2027-01-10T21:00:00Z", "2027-01-10T22:00:00Z"])
+    refresher = Refresher(
+        store, today=lambda: DAY, now=lambda: next(times), run=lambda work: work()
+    )
+
+    refresher.start(profile)
+    first = refresher.state()["result"]
+    assert first["message"] == "1 of 2 connections were read." and first["at"] == NOW
+    assert [one["ok"] for one in first["connections"]] == [True, False]
+
+    # Locked and signed in to again: the same result comes back from the profile.
+    profile.close()
+    profile = store.open("home", PASSWORD)
+    assert kept_result(profile) == first
+
+    # Only the latest is kept.
+    second.error = None
+    refresher.start(profile)
+    latest = refresher.state()["result"]
+    assert latest["at"] == LATER and latest["message"] == "All connections were read."
+    assert kept_result(profile) == latest and _kept_rows(profile) == 1
+
+    # Plaid cannot be reached: kept too, as it is worth reading later.
+    double.offline = True
+    refresher.start(profile)
+    offline = refresher.state()["result"]
+    assert offline["message"] == UNREACHABLE and kept_result(profile) == offline
+    double.offline = False
+
+    # A refresh stopped by locking leaves the result before it.
+    real_set = refresher._set
+
+    def lock_midway(**state):
+        real_set(**state)
+        if state.get("institution") == "Second Example Bank":
+            profile.close()
+
+    refresher._set = lock_midway
+    refresher.start(profile)
+    assert refresher.state()["result"]["message"] == LOCKED
+    profile = store.open("home", PASSWORD)
+    assert kept_result(profile) == offline
+    profile.close()
+
+
+def test_a_profile_with_no_connections_keeps_its_result(store):
+    from household.connections.refresh import kept_result
+
+    profile, _ = store.create("empty", PASSWORD)
+    assert kept_result(profile) is None
+    refresher = Refresher(store, today=lambda: DAY, now=lambda: NOW, run=lambda work: work())
+    refresher.start(profile)
+    assert kept_result(profile) == {
+        "at": NOW, "stored": False, "connections": [],
+        "message": "There are no connections to refresh.",
+    }
+    profile.close()
 
 
 def test_refresh_starts_at_sign_in():

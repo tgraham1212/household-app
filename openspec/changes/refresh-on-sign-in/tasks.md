@@ -4,17 +4,17 @@ I build this alone, in order, without helpers: it is small and every group touch
 
 ## 1. Keep the last refresh's result (10.29)
 
-- [ ] 1.1 Test first: write `tests/test_refresh.py::test_last_result_is_kept` (replacing the plan's placeholder) with the fake Plaid already in that file. It covers:
+- [x] 1.1 Test first: write `tests/test_refresh.py::test_last_result_is_kept` (replacing the plan's placeholder) with the fake Plaid already in that file. It covers:
   - a refresh with one connection refused and RentCast refusing, then lock and sign in again: the same lines and time come back from `GET /api/connections`;
   - two refreshes: only the second is kept;
   - a lock during a refresh: the earlier result stays;
   - "There are no connections to refresh." and Plaid unreachable are kept too.
 
   Verify that it fails before the build.
-- [ ] 1.2 Add `engine/household/storage/migrations/009_last_refresh.sql` (layout 9) with the one-row `last_refresh` table (design Decision 3), and raise the layout the app brings a profile up to. Verify with the storage tests and `tests/test_migrations*` if present: a layout 8 profile opens and gains the table.
-- [ ] 1.3 In `Refresher._work`, save each finished result in its own write unless the profile has closed (Decision 4). In `connections_now()`, answer the stored result when memory has none for the open profile (Decision 5). Verify with 1.1 and the whole `tests/test_refresh.py`.
-- [ ] 1.4 Screen: add a sample answer with a stored result, and a `ConnectionsScreen.test.tsx` case showing Last refresh from it on opening. Verify with `npx vitest run src/screens/ConnectionsScreen.test.tsx`.
-- [ ] 1.5 Docs: in `docs/connected-accounts.md`, say that the last result is kept and where, and list the `last_refresh` table wherever the profile's tables are listed. Verify that the feature-docs check passes.
+- [x] 1.2 Add `engine/household/storage/migrations/009_last_refresh.sql` (layout 9) with the one-row `last_refresh` table (design Decision 3), and raise the layout the app brings a profile up to. Verify with the storage tests and `tests/test_migrations*` if present: a layout 8 profile opens and gains the table.
+- [x] 1.3 In `Refresher._work`, save each finished result in its own write unless the profile has closed (Decision 4). In `connections_now()`, answer the stored result when memory has none for the open profile (Decision 5). Verify with 1.1 and the whole `tests/test_refresh.py`.
+- [x] 1.4 Screen: add a sample answer with a stored result, and a `ConnectionsScreen.test.tsx` case showing Last refresh from it on opening. Verify with `npx vitest run src/screens/ConnectionsScreen.test.tsx`.
+- [x] 1.5 Docs: in `docs/connected-accounts.md`, say that the last result is kept and where, and list the `last_refresh` table wherever the profile's tables are listed. Verify that the feature-docs check passes.
 
 ## 2. Refresh at sign-in and unlock (10.30, 10.5, 12.3, 13.8)
 

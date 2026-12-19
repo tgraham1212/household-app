@@ -29,7 +29,7 @@ from household.cashflow.records import CashFlowProblem
 from household.connections import store as connection_store
 from household.connections import views
 from household.connections.linking import Linking
-from household.connections.refresh import Refresher
+from household.connections.refresh import Refresher, kept_result
 from household.connections.store import ConnectionProblem
 from household.imports import ImportProblem, file_bytes
 from household.imports import history as import_history
@@ -704,6 +704,14 @@ def create_app(
 
     # -- connections --------------------------------------------------------------
 
+    def refresh_now(profile) -> dict:
+        """This profile's refresh: the one under way or just ended, else the one kept in
+        the profile from before (requirement 10.29), else none."""
+        if working_for["refresh"] is profile:
+            return refresher.state()
+        kept = kept_result(profile)
+        return {"state": "finished", "result": kept} if kept is not None else {"state": "idle"}
+
     def connections_now() -> dict:
         profile = sign_in.opened()
         idle = {"state": "idle"}
@@ -727,7 +735,7 @@ def create_app(
             "logins_used": 0 if is_demo else len(connection_store.held_logins()),
             "login_limit": connection_store.LOGIN_LIMIT,
             "can_connect": not is_demo,
-            "refresh": refresher.state() if working_for["refresh"] is profile else idle,
+            "refresh": refresh_now(profile),
             "linking": (
                 linking.state()
                 if linking is not None and working_for["linking"] is profile
