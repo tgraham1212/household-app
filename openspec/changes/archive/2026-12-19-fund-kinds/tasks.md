@@ -78,7 +78,7 @@ I join their work and run group 4. This plan merges on its own; the build goes i
 
   Check that no placeholder is left in the named tests. Run the palette check of Decision 7 on the colours as built.
 - [x] 4.2 On the demo profile, take screenshots of Investments › Holdings and Settings › Account kinds. Then open the pull request, with "Closes #77." in its body.
-- [ ] 4.3 Remind the owner of the in-person check on their own profile:
+- [x] 4.3 Remind the owner of the in-person check on their own profile:
   - in Settings › Account kinds, set each fund's kind, and split any target-date fund;
   - on Holdings, see the money split against All, Retirement and Brokerage;
   - after a refresh, the choices are still there.
