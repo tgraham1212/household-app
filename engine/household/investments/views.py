@@ -9,7 +9,7 @@ units with a currency; returns as percentages to 0.1; quantities and prices as e
 from __future__ import annotations
 
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
@@ -78,6 +78,8 @@ class _Held:
     histories: dict[int, hh.History]
     matched: dict[int, lots_calc.Matched]
     rates: taxes.Rates
+    # The owner's kind for each fund set, as {kind: share}, the shares adding up to 100 (12.60).
+    fund_kinds: dict[int, dict[str, int]] = field(default_factory=dict)
 
     def chosen(self, choice: str, single: bool = False) -> list[int]:
         """The ids of the accounts a choice covers, in the order of the by-account table."""
@@ -118,6 +120,9 @@ def _read(profile: OpenProfile, today: date) -> _Held:
             )
         }
         rates = _rates(connection)
+        fund_kinds: dict[int, dict[str, int]] = {}
+        for row in connection.execute("SELECT security_id, kind, share FROM fund_kinds"):
+            fund_kinds.setdefault(row["security_id"], {})[row["kind"]] = row["share"]
     accounts = {}
     for row in found:
         accounts[row["id"]] = {
@@ -150,7 +155,7 @@ def _read(profile: OpenProfile, today: date) -> _Held:
         histories[account_id] = history
         taxed = accounts[account_id]["type"] == investment_accounts.BROKERAGE
         matched[account_id] = lots_calc.match(account_rows, history, book, taxed=taxed)
-    return _Held(today, accounts, securities, book, rows, histories, matched, rates)
+    return _Held(today, accounts, securities, book, rows, histories, matched, rates, fund_kinds)
 
 
 def histories(profile: OpenProfile, today: date) -> dict[int, hh.History]:
@@ -236,8 +241,13 @@ def _weekly(closes: list[tuple[str, Decimal]]) -> list[dict]:
     return [{"on": on, "close": format(close, "f")} for on, close in last.values()]
 
 
-# What the bank connection's kind of a security is shown as (requirement 12.49).
-KINDS = ("cash", "funds", "single_stocks", "bonds", "other")
+# What the money is in (requirement 12.49): the bank connection's kind of a security, or for a
+# fund the kind the owner set (12.60). Kinds with the same value are listed in this order.
+KINDS = ("cash", "us_stocks", "international_stocks", "single_stocks", "bonds", "funds", "other")
+# The kinds the owner can set a fund to, and those a split holds (12.60, 12.61). A split's
+# cents left over go in this order on a tie.
+FUND_KINDS = ("us_stocks", "international_stocks", "bonds", "cash", "other")
+SPLIT_KINDS = ("us_stocks", "international_stocks", "bonds", "cash")
 _KIND_OF = {
     "mutual fund": "funds",
     "etf": "funds",
@@ -248,9 +258,29 @@ _KIND_OF = {
 
 
 def _kind_of(security: dict) -> str:
+    """The kind the bank connection gives a security."""
     if security["cash_like"]:
         return "cash"
     return _KIND_OF.get((security["kind"] or "").strip().lower(), "other")
+
+
+def is_fund(security: dict) -> bool:
+    """The bank calls it a mutual fund or an ETF, and it is not cash (design Decision 2)."""
+    return _kind_of(security) == "funds"
+
+
+def parts(minor: int, shares: dict[str, int]) -> dict[str, int]:
+    """A value split by whole-number shares that add up to 100, in cents that add up to it
+    exactly: each part rounded down to the cent, then the cents left over one at a time to
+    the parts with the largest remainders, ties in the order of FUND_KINDS (Calc 13)."""
+    sign, whole = (-1 if minor < 0 else 1), abs(minor)
+    order = [kind for kind in FUND_KINDS if shares.get(kind)]
+    split = {kind: whole * shares[kind] // 100 for kind in order}
+    remainder = {kind: whole * shares[kind] % 100 for kind in order}
+    left = whole - sum(split.values())
+    for kind in sorted(order, key=lambda kind: (-remainder[kind], order.index(kind)))[:left]:
+        split[kind] += 1
+    return {kind: sign * minor_part for kind, minor_part in split.items()}
 
 
 def _holding_row(held: _Held, security_id: int, account_ids: list[int]) -> dict | None:
@@ -303,7 +333,7 @@ def _holding_row(held: _Held, security_id: int, account_ids: list[int]) -> dict 
         "accounts": [_account(held, a) for a in holders],
         # Weekly closes over the last 2 years, oldest first (requirement 12.47).
         "line": _weekly(_chart_closes(held, security_id)),
-        # cash, funds, single_stocks, bonds or other, from the bank's kind (12.49).
+        # cash, funds, single_stocks, bonds or other: the bank's kind (12.49).
         "kind": _kind_of(held.securities[security_id]),
     }
 
@@ -353,24 +383,74 @@ def _figures(rows: list[dict], cash: int) -> dict:
         if largest and largest["value"]
         else None,
         "cash": _money(cash),
-        # Each kind's value and share, cash included (requirement 12.49).
-        "kinds": _kinds(rows, cash, value),
     }
 
 
-def _kinds(rows: list[dict], cash: int, whole: int) -> list[dict]:
-    """The value shown split by kind, cash held in the accounts counted under cash; a kind
-    with nothing in it is left out."""
+def _kinds_in(held: _Held, account_id: int) -> dict[str, int]:
+    """One account's value by kind, its cash included: each holding rounded to the cent as in
+    its row (12.10), and a fund the owner split divided by its shares (12.61)."""
+    day = held.today.isoformat()
+    history = held.histories[account_id]
     totals = dict.fromkeys(KINDS, 0)
-    totals["cash"] += cash
-    for row in rows:
-        if row["value"]:
-            totals[row["kind"]] += row["value"]["minor"]
-    return [
-        {"kind": kind, "value": _money(minor), "share": _share(minor, whole)}
-        for kind, minor in totals.items()
-        if minor
+    totals["cash"] += _cash(held, [account_id])
+    for security_id in history.quantities[-1] if history.quantities else {}:
+        quantity = history.quantity_on(security_id, day)
+        price = held.book.close(security_id, held.symbol(security_id), day)
+        if not quantity or price is None:
+            continue
+        value = hh.worth(quantity, price)
+        security = held.securities[security_id]
+        chosen = held.fund_kinds.get(security_id)
+        if chosen and not security["cash_like"]:
+            for kind, minor in parts(value, chosen).items():
+                totals[kind] += minor
+        else:
+            totals[_kind_of(security)] += value
+    return totals
+
+
+def _what_it_is_in(held: _Held, choice: str, chosen: list[int]) -> list[dict]:
+    """The value shown by kind, cash included, for each column: All, Retirement and Brokerage
+    when All is chosen and the accounts are of both types, else the one column (requirement
+    12.49, design Decision 4). Every column lists the kinds in the first column's order,
+    largest first, and leaves out a kind with nothing in it."""
+    each = {account_id: _kinds_in(held, account_id) for account_id in chosen}
+    columns = [(choice, chosen)]
+    if choice == "all" and len({held.type_of(a) for a in chosen}) > 1:
+        columns += [
+            (account_type, [a for a in chosen if held.type_of(a) == account_type])
+            for account_type in (investment_accounts.RETIREMENT, investment_accounts.BROKERAGE)
+        ]
+    totals = [
+        (name, {kind: sum(each[a][kind] for a in ids) for kind in KINDS}) for name, ids in columns
     ]
+    first = totals[0][1]
+    order = sorted((k for k in KINDS if first[k]), key=lambda k: (-first[k], KINDS.index(k)))
+    answer = []
+    for name, kinds in totals:
+        value = sum(kinds.values())
+        answer.append(
+            {
+                "type": name,
+                "value": _money(value),
+                "kinds": [
+                    {
+                        "kind": kind,
+                        "value": _money(kinds[kind]),
+                        "share": _share(kinds[kind], value),
+                    }
+                    for kind in order
+                    if kinds[kind]
+                ],
+            }
+        )
+    return answer
+
+
+def every_holding(profile: OpenProfile, today: date) -> tuple[_Held, list[dict]]:
+    """What was read, and every holding of every investment account, largest first."""
+    held = _read(profile, today)
+    return held, _rows_for(held, list(held.accounts))
 
 
 def holdings(profile: OpenProfile, today: date, accounts: str = "all", by: str = "holding"):
@@ -385,7 +465,8 @@ def holdings(profile: OpenProfile, today: date, accounts: str = "all", by: str =
         "as_of": today.isoformat(),
         "accounts": accounts,
         "by": by,
-        "figures": _figures(rows, _cash(held, chosen)),
+        "figures": _figures(rows, _cash(held, chosen))
+        | {"what_it_is_in": _what_it_is_in(held, accounts, chosen)},
         "rows": rows,
         "groups": [],
     }

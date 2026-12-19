@@ -1,4 +1,5 @@
-"""The database layout: layout 9 (the last refresh), and the steps up from layouts 1 to 8."""
+"""The database layout: layout 10 (the owner's kind for each fund), and the steps up from
+layouts 1 to 9."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -31,9 +32,10 @@ LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index
 # (docs/assets.md), and each category's two flags and the assumptions (docs/projections.md).
 # Layout 8 adds the imports of a bank's file, and each transaction's import
 # (docs/statement-import.md). Layout 9 adds the last refresh's result
-# (docs/connected-accounts.md).
-LATEST_TABLES = LAYOUT_5_TABLES | {"imports", "last_refresh"}
-LATEST = 9
+# (docs/connected-accounts.md). Layout 10 adds the owner's kind for each fund
+# (docs/investments.md).
+LATEST_TABLES = LAYOUT_5_TABLES | {"imports", "last_refresh", "fund_kinds"}
+LATEST = 10
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -506,6 +508,26 @@ def test_a_layout_8_profile_gains_the_last_refresh(store):
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(last_refresh)")}
         assert columns == {"id", "at", "result"}
         assert connection.execute("SELECT COUNT(*) FROM last_refresh").fetchone()[0] == 0
+        rows = connection.execute(
+            "SELECT id, account_id, posted_on, description, amount_minor, currency"
+            " FROM transactions ORDER BY id"
+        ).fetchall()
+        assert [tuple(row) for row in rows] == TRANSACTIONS[:2]
+    profile.close()
+
+
+def test_a_layout_9_profile_gains_the_fund_kinds(store):
+    _layout_7_file(store, "older", layout=9)
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LATEST_TABLES
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(fund_kinds)")}
+        assert columns == {"security_id", "kind", "share"}
+        assert connection.execute("SELECT COUNT(*) FROM fund_kinds").fetchone()[0] == 0
         rows = connection.execute(
             "SELECT id, account_id, posted_on, description, amount_minor, currency"
             " FROM transactions ORDER BY id"

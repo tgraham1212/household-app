@@ -362,3 +362,27 @@ def test_demo_has_a_crowded_august(store):
         assert {"Northfield Tuition Payment", "Lakeview Cabin Rentals"} <= names
     finally:
         profile.close()
+
+
+def test_demo_funds_have_their_kinds(store):
+    """Design Decision 8 of fund-kinds: the demo's four funds are set, so Holdings shows the
+    finer kinds, by account type."""
+    from household.investments import fund_kinds, views
+
+    demo.build(store)
+    profile = store.open(demo.DEMO_NAME, demo.DEMO_PASSWORD)
+    try:
+        listed = {fund["symbol"]: fund["kind"] for fund in fund_kinds.funds(profile, demo.LAST_DAY)}
+        columns = views.holdings(profile, demo.LAST_DAY)["figures"]["what_it_is_in"]
+    finally:
+        profile.close()
+    assert listed == {
+        "NFTSX": "us_stocks",
+        "NFINX": "international_stocks",
+        "NFBND": "bonds",
+        "NFSCV": "us_stocks",
+    }
+    assert [column["type"] for column in columns] == ["all", "retirement", "brokerage"]
+    kinds = {kind["kind"] for kind in columns[0]["kinds"]}
+    assert {"cash", "us_stocks", "international_stocks", "bonds", "single_stocks"} <= kinds
+    assert "funds" not in kinds

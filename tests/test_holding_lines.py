@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from household.investments import views
+from household.investments import fund_kinds, views
 from protection_tools import PASSWORD
 
 TODAY = date(2026, 12, 13)  # a Sunday: the latest close is Friday 11 December
@@ -73,6 +73,14 @@ def _priced(db, ticker, closes) -> None:
 def _rows(profile, **choice):
     answer = views.holdings(profile, TODAY, **choice)
     return {row["symbol"]: row for row in answer["rows"]}, answer
+
+
+def _columns(answer) -> list[dict]:
+    return answer["figures"]["what_it_is_in"]
+
+
+def _kinds(column) -> list[tuple[str, int, float]]:
+    return [(k["kind"], k["value"]["minor"], k["share"]) for k in column["kinds"]]
 
 
 def test_a_line_is_the_last_close_of_each_week_over_two_years(home):
@@ -145,14 +153,15 @@ def test_a_fund_and_an_etf_are_both_funds_and_cash_is_cash(home):
     _a_mix(home)
     rows, answer = _rows(home)
     assert rows["FUND"]["kind"] == rows["ETFX"]["kind"] == "funds"
-    kinds = {k["kind"]: k for k in answer["figures"]["kinds"]}
-    assert [k["kind"] for k in answer["figures"]["kinds"]] == ["cash", "funds"]
+    (column,) = _columns(answer)
+    kinds = {k["kind"]: k for k in column["kinds"]}
+    assert [k["kind"] for k in column["kinds"]] == ["cash", "funds"]
     assert kinds["funds"]["value"] == {"minor": 3541400, "currency": "USD"}
     assert kinds["cash"]["value"] == {"minor": 5496100, "currency": "USD"}
     assert kinds["funds"]["share"] == 39.2 and kinds["cash"]["share"] == 60.8
 
 
-def test_every_bank_kind_has_its_kind_and_the_order_is_fixed(home):
+def test_every_bank_kind_has_its_kind_and_the_largest_comes_first(home):
     with home.change() as db:
         account = _account(db)
         for ticker, kind, cash_like in (
@@ -170,8 +179,10 @@ def test_every_bank_kind_has_its_kind_and_the_order_is_fixed(home):
     assert rows["BOND"]["kind"] == "bonds"
     assert rows["CRYP"]["kind"] == rows["DRVT"]["kind"] == "other"
     assert rows["MMKT"]["kind"] == "cash"
-    kinds = [k["kind"] for k in answer["figures"]["kinds"]]
-    assert kinds == ["cash", "single_stocks", "bonds", "other"]
+    # Cash 6,200.00 (the money market fund and the cash-like holding included), Other 200.00,
+    # then Single stocks and Bonds at 100.00 each, in the fixed order on a tie.
+    (column,) = _columns(answer)
+    assert [k["kind"] for k in column["kinds"]] == ["cash", "other", "single_stocks", "bonds"]
 
 
 def test_a_cash_like_security_is_counted_once(home):
@@ -181,7 +192,7 @@ def test_a_cash_like_security_is_counted_once(home):
         _hold(db, account, _security(db, "FUND", "mutual fund"), "10", "100.00")
     rows, answer = _rows(home)
     value = answer["figures"]["value"]["minor"]
-    kinds = {k["kind"]: k for k in answer["figures"]["kinds"]}
+    kinds = {k["kind"]: k for k in _columns(answer)[0]["kinds"]}
     assert sum(k["value"]["minor"] for k in kinds.values()) == value == 200000
     assert "MMLK" not in rows or rows["MMLK"]["kind"] == "cash"
     assert kinds["cash"]["value"]["minor"] == 100000 and kinds["funds"]["value"]["minor"] == 100000
@@ -200,8 +211,9 @@ def test_shares_add_up_to_a_hundred_within_rounding(home):
         _cash(db, account, 123457)
     for choice in ({"accounts": "all"}, {"accounts": "brokerage"}, {"by": "account"}):
         _, answer = _rows(home, **choice)
-        total = sum(k["share"] for k in answer["figures"]["kinds"])
-        assert abs(total - 100) <= 0.1 * len(answer["figures"]["kinds"])
+        for column in _columns(answer):
+            total = sum(k["share"] for k in column["kinds"])
+            assert abs(total - 100) <= 0.1 * len(column["kinds"])
 
 
 def test_the_kinds_cover_only_the_accounts_chosen(home):
@@ -211,10 +223,61 @@ def test_the_kinds_cover_only_the_accounts_chosen(home):
         _hold(db, retirement, _security(db, "FUND", "mutual fund"), "10", "100.00")
         _hold(db, brokerage, _security(db, "EQTY", "equity"), "10", "50.00")
     _, answer = _rows(home, accounts="brokerage")
-    assert [k["kind"] for k in answer["figures"]["kinds"]] == ["single_stocks"]
-    assert answer["figures"]["kinds"][0]["share"] == 100.0
+    (column,) = _columns(answer)
+    assert column["type"] == "brokerage"
+    assert _kinds(column) == [("single_stocks", 50000, 100.0)]
 
 
-def test_what_it_is_in_by_account_type():
-    # Planned by the fund-kinds change (#77); written when it is built.
-    pytest.skip("planned in openspec/changes/fund-kinds, written when it is built")
+def test_what_it_is_in_by_account_type(home):
+    with home.change() as db:
+        retirement = _account(db, "Retire", "401k")
+        brokerage = _account(db, "Broker", "brokerage")
+        bonds = _security(db, "NFBND", "mutual fund")
+        _hold(db, retirement, bonds, "100", "115.61")
+        _cash(db, retirement, 296000)
+        _cash(db, brokerage, 5200100)
+    fund_kinds.set_kind(home, bonds, "bonds")
+
+    # All chosen, accounts of both types: All, Retirement, Brokerage, each kind in All's order.
+    _, answer = _rows(home)
+    columns = _columns(answer)
+    assert [(c["type"], c["value"]["minor"]) for c in columns] == [
+        ("all", 6652200),
+        ("retirement", 1452100),
+        ("brokerage", 5200100),
+    ]
+    assert _kinds(columns[0]) == [("cash", 5496100, 82.6), ("bonds", 1156100, 17.4)]
+    assert _kinds(columns[1]) == [("cash", 296000, 20.4), ("bonds", 1156100, 79.6)]
+    # Nothing in Brokerage's Bonds: the kind is left out of that column only.
+    assert _kinds(columns[2]) == [("cash", 5200100, 100.0)]
+    assert columns[0]["value"] == answer["figures"]["value"]
+
+    # One type chosen: that column alone, its kinds in its own order.
+    _, answer = _rows(home, accounts="retirement")
+    (column,) = _columns(answer)
+    assert column["type"] == "retirement"
+    assert _kinds(column) == [("bonds", 1156100, 79.6), ("cash", 296000, 20.4)]
+
+    # The by-account view has the same columns.
+    _, answer = _rows(home, by="account")
+    assert [c["type"] for c in _columns(answer)] == ["all", "retirement", "brokerage"]
+
+
+def test_funds_of_two_kinds_in_accounts_of_one_type(home):
+    with home.change() as db:
+        account = _account(db, "Broker", "brokerage")
+        stocks = _security(db, "NFTSX", "mutual fund")
+        _hold(db, account, stocks, "100", "312.29")
+        _hold(db, account, _security(db, "NFSCV", "etf"), "10", "418.50")
+        _cash(db, account, 5496100)
+    fund_kinds.set_kind(home, stocks, "us_stocks")
+
+    # Every account is Brokerage: All alone. Bonds and the rest, empty, are left out.
+    _, answer = _rows(home)
+    (column,) = _columns(answer)
+    assert column["type"] == "all"
+    assert _kinds(column) == [
+        ("cash", 5496100, 60.8),
+        ("us_stocks", 3122900, 34.6),
+        ("funds", 418500, 4.6),
+    ]

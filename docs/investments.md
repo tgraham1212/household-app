@@ -141,6 +141,36 @@ You can set an account to Retirement or Brokerage yourself in Settings › Accou
 choice is kept by every later refresh, and choosing "As reported" goes back to the list
 above.
 
+## What each fund is in
+
+The bank connection gives each security a kind: "mutual fund", "etf", "equity", "fixed
+income", "cash" and others. Holdings shows it as Cash, Funds, Single stocks, Bonds or
+Other, and a cash-like security always as Cash. "Funds" says nothing about what a fund
+holds, so you set that yourself (requirements 12.60 to 12.62).
+
+Settings › Account kinds has a second table, Funds. It lists each fund held today, largest
+first: each security the bank calls a mutual fund or an ETF, and any whose kind you have
+set even if the bank later calls it something else. A cash-like fund is not listed; it is
+cash already. For each fund you choose one of these:
+
+- **As reported: Funds**, the starting choice: it counts as Funds.
+- **US stocks**, **International stocks**, **Bonds**, **Cash** or **Other**: it counts as that.
+- **Split by share**: whole percentages of US stocks, International stocks, Bonds and
+  Cash that add up to 100, for a target-date or balanced fund. A split that does not add
+  up to 100 is refused, and the fund keeps its earlier kind. A split with one share of 100
+  is that kind.
+
+Your choices are kept in the profile's `fund_kinds` table (layout 10). No refresh writes
+it, and a fund keeps its row in `securities` across refreshes, so every later refresh keeps
+your choice. Nothing is looked up outside the PC to learn what a fund holds. A split fund
+is counted under each of its kinds by its share, in whole cents (Calc 13 in
+`docs/calculations.md`). The demo profile's four funds are set: its total stock index and
+small cap value funds to US stocks, its international index to International stocks, and
+its bond index to Bonds.
+
+The kinds count only in Holdings' "What it is in". Performance, Trades and Projections do
+not use them.
+
 ## What each kind of activity does
 
 Plaid names each item's type and subtype. The type decides which way shares move, not the
@@ -264,11 +294,11 @@ refresh ends or a setting changes.
 
 | View | Filters | What it shows |
 |---|---|---|
-| Investments › Holdings | All, Retirement or Brokerage; By holding or By account | The value, the gain on what was paid, today's change and the largest holding. Each holding rolled up across accounts, or grouped under each account, with its value, gain, a small line of its price over 2 years (`no prices` when the security has none) and its share as a percentage and a bar, then cash and a total. Below: "Gain by holding" charts each holding's gain since it was bought, largest first, a loss drawn the other way; "What it is in" splits the value, cash included, into Cash, Funds, Single stocks, Bonds and Other by the bank's kind of each security. A click anywhere in a row opens it: the shares and price, the average paid, the gain by term, 24 months of its price with each buy and the average paid, and its lots by account |
+| Investments › Holdings | All, Retirement or Brokerage; By holding or By account | The value, the gain on what was paid, today's change and the largest holding. Each holding rolled up across accounts, or grouped under each account, with its value, gain, a small line of its price over 2 years (`no prices` when the security has none) and its share as a percentage and a bar, then cash and a total. Below: "Gain by holding" charts each holding's gain since it was bought, largest first, a loss drawn the other way; "What it is in", at full width below it, splits the value, cash included, into Cash, US stocks, International stocks, Single stocks, Bonds, Funds and Other (each fund by the kind you set, every other security by the bank's kind), with a bar and a value and share for All, Retirement and Brokerage, or for the one type chosen, and a Total row. A click anywhere in a row opens it: the shares and price, the average paid, the gain by term, 24 months of its price with each buy and the average paid, and its lots by account |
 | Investments › Performance | 3M, 6M, YTD, 1Y or 2Y; all accounts, one type or one account | The value, gain, return, the S&P 500's return and dividends for the period. Each account's return against the S&P 500, or its value; the change in value split on one line; the check above, when it names an account; each account's return over 1 and 2 years against the S&P 500 |
 | Investments › Trades | All, Retirement or Brokerage; any term, long or short; the last 2 years or one year; a search box for symbols, names and accounts | The gain from trades, how many had a gain, the average gain and loss, the average time held and the taxable gain. Each trade as a dot of days held against return, sized by what was paid. Beside it, the tax estimate by year, Long term soon, and the trades by term and by type. Below, each trade sold. Every heading of that list sorts it (a second choice turns the order around; newest sold first to begin with), and the Gain heading opens a menu to show Gains, Losses or Any and to sort by largest gain or largest loss, with a Clear button. While a search, a gain choice or a sort is set, the title shows how many trades match (such as 2 of 10) and Clear all. The search and the Gain choice narrow the figures, the dots, the trades by term and type and the list; the tax estimate and Long term soon stay whole |
 | Settings › Assumptions | | The three tax rates, each from 0% to 60% to 2 decimal places, with Save and Put back the defaults |
-| Settings › Account kinds | | Each investment account's type, Retirement or Brokerage, beside its kind |
+| Settings › Account kinds | | Each investment account's type, Retirement or Brokerage, beside its kind; below, each fund's kind or its split by shares (see "What each fund is in") |
 
 The tax estimate always covers Brokerage trades alone, whatever the filters.
 

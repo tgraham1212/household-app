@@ -8,7 +8,7 @@ I join their work and run group 4. This plan merges on its own; the build goes i
 
 ## 1. The owner's choice for each fund (12.60, 12.62)
 
-- [ ] 1.1 Test first: write `tests/test_fund_kinds.py::test_the_owner_sets_a_funds_kind` and `::test_a_split_must_add_up_to_100`, replacing the plan's placeholders. Use the fake Plaid that `tests/test_refresh.py` uses. They cover:
+- [x] 1.1 Test first: write `tests/test_fund_kinds.py::test_the_owner_sets_a_funds_kind` and `::test_a_split_must_add_up_to_100`, replacing the plan's placeholders. Use the fake Plaid that `tests/test_refresh.py` uses. They cover:
   - what is listed (design Decision 2): a mutual fund and an ETF are listed; a single stock, a cash-like fund and a fund no longer held are not; a fund the owner set stays listed after the bank calls it something else;
   - setting a kind, then back to the bank's kind (`{ "kind": null }`);
   - a refresh that reports the fund again keeps the choice;
@@ -17,9 +17,9 @@ I join their work and run group 4. This plan merges on its own; the build goes i
   - an unknown security id is refused.
 
   Verify that they fail before the build.
-- [ ] 1.2 Add `engine/household/storage/migrations/010_fund_kinds.sql` (layout 10) with the `fund_kinds` table (Decision 1), and raise the layout the app brings a profile up to. In `tests/test_layout.py`, raise `LATEST` and `LATEST_TABLES`, and add a test that a layout 9 profile gains the table. Verify with the layout, open-profile and profiles tests.
-- [ ] 1.3 Add `engine/household/investments/fund_kinds.py` (the list and the setting, Decisions 2 and 5), and the routes `GET /api/funds` and `PUT /api/funds/{security_id}/kind` in `create_app`. Verify with 1.1, `tests/test_read_only.py` and `tests/test_privacy.py`.
-- [ ] 1.4 Docs:
+- [x] 1.2 Add `engine/household/storage/migrations/010_fund_kinds.sql` (layout 10) with the `fund_kinds` table (Decision 1), and raise the layout the app brings a profile up to. In `tests/test_layout.py`, raise `LATEST` and `LATEST_TABLES`, and add a test that a layout 9 profile gains the table. Verify with the layout, open-profile and profiles tests.
+- [x] 1.3 Add `engine/household/investments/fund_kinds.py` (the list and the setting, Decisions 2 and 5), and the routes `GET /api/funds` and `PUT /api/funds/{security_id}/kind` in `create_app`. Verify with 1.1, `tests/test_read_only.py` and `tests/test_privacy.py`.
+- [x] 1.4 Docs:
   - `docs/local-api.md`: rows for the two routes;
   - `docs/profiles.md`: layout 10 and migration 010;
   - `docs/investments.md`: Settings › Account kinds now also sets each fund's kind; its row in "Where it shows on the screen".
@@ -28,19 +28,19 @@ I join their work and run group 4. This plan merges on its own; the build goes i
 
 ## 2. What it is in, by kind and account type (12.49, 12.61)
 
-- [ ] 2.1 Test first: write `tests/test_fund_kinds.py::test_a_split_fund_counts_by_its_shares` and `tests/test_holding_lines.py::test_what_it_is_in_by_account_type`, replacing the placeholders.
+- [x] 2.1 Test first: write `tests/test_fund_kinds.py::test_a_split_fund_counts_by_its_shares` and `tests/test_holding_lines.py::test_what_it_is_in_by_account_type`, replacing the placeholders.
   - The split: the spec's two scenarios, and a fund split and held in two accounts. Each column adds up exactly, and All is the sum of Retirement and Brokerage.
   - The columns (Decision 4): All with both types; All with one type only; Retirement chosen; the kind order; a kind left out of one column; a fund not yet set under Funds.
 
   Move `test_every_bank_kind_has_its_kind_and_the_order_is_fixed` and `test_the_kinds_cover_only_the_accounts_chosen` to the new answer. Verify that the new cases fail before the build.
-- [ ] 2.2 In `engine/household/investments/views.py`:
+- [x] 2.2 In `engine/household/investments/views.py`:
   - read `fund_kinds` with the securities;
   - divide split funds per holding, by largest remainder (Decision 3);
   - replace `figures.kinds` with `figures.what_it_is_in` (Decision 4).
 
   Verify with 2.1 and the whole `tests/test_holding_lines.py`.
-- [ ] 2.3 Demo: set its four funds' kinds (Decision 8). Verify with the demo tests, and that the demo's Holdings answer shows US stocks, International stocks and Bonds.
-- [ ] 2.4 Docs: `docs/calculations.md`, Calc 13: the kinds, the owner's choice, the split and its cents, the columns; with a worked example. `docs/investments.md`: the Holdings row. Verify that the feature-docs check passes.
+- [x] 2.3 Demo: set its four funds' kinds (Decision 8). Verify with the demo tests, and that the demo's Holdings answer shows US stocks, International stocks and Bonds.
+- [x] 2.4 Docs: `docs/calculations.md`, Calc 13: the kinds, the owner's choice, the split and its cents, the columns; with a worked example. `docs/investments.md`: the Holdings row. Verify that the feature-docs check passes.
 
 ## 3. The screens (12.49, 12.60, 12.62)
 
