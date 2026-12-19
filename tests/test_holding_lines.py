@@ -213,3 +213,8 @@ def test_the_kinds_cover_only_the_accounts_chosen(home):
     _, answer = _rows(home, accounts="brokerage")
     assert [k["kind"] for k in answer["figures"]["kinds"]] == ["single_stocks"]
     assert answer["figures"]["kinds"][0]["share"] == 100.0
+
+
+def test_what_it_is_in_by_account_type():
+    # Planned by the fund-kinds change (#77); written when it is built.
+    pytest.skip("planned in openspec/changes/fund-kinds, written when it is built")
