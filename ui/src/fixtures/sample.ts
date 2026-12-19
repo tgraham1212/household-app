@@ -3,10 +3,15 @@
 // Nothing here comes from a real person or account. Amounts are whole minor
 // units (US cents), as the engine sends them.
 
+import { HOLDING_KINDS } from "../api/client";
 import type {
   Account,
   AccountMonths,
+  BankKind,
+  Fund,
+  FundKind,
   HoldingKind,
+  KindColumn,
   VendorHistory,
   AccountChoice,
   AccountName,
@@ -1226,7 +1231,7 @@ interface Invented {
   /** Paid and today's change, in cents, across every account. */
   paid: number;
   change: number;
-  kind: HoldingKind;
+  kind: BankKind;
 }
 
 // Six holdings worth $262,140.00, $141,472.80 of it NFTSX, on $214,600.00 paid (requirement 12.30).
@@ -1286,10 +1291,51 @@ function holdingRows(among: InvestmentAccount[]): HoldingRow[] {
     .sort((a, b) => b.value!.minor - a.value!.minor);
 }
 
-const HOLDING_KIND_ORDER: HoldingKind[] = ["cash", "funds", "single_stocks", "bonds", "other"];
+/** What the owner set the sample's funds to; NFBND is not set, so it shows as Funds (12.60). */
+const SAMPLE_FUND_KINDS: Record<string, FundKind> = { NFTSX: "us_stocks", NFINX: "international_stocks" };
+
+/** The accounts' value by kind, their cash included (requirement 12.49). */
+function kindTotals(accounts: InvestmentAccount[], cashIn: Map<number, number>): Record<HoldingKind, number> {
+  const totals = Object.fromEntries(HOLDING_KINDS.map((kind) => [kind, 0])) as Record<HoldingKind, number>;
+  for (const account of accounts) {
+    totals.cash += cashIn.get(account.id) ?? 0;
+    for (const invented of INVENTED) {
+      for (const [holder, count] of invented.shares) {
+        if (holder === account) totals[SAMPLE_FUND_KINDS[invented.symbol] ?? invented.kind] += cents(invented.price, count);
+      }
+    }
+  }
+  return totals;
+}
+
+/** What the money is in, by column, as the engine works it out (design Decision 4 of
+ * fund-kinds). The cash is held in the first Brokerage account chosen, or else the first. */
+function whatItIsIn(choice: AccountChoice, among: InvestmentAccount[], cash: number): KindColumn[] {
+  const holder = among.find((account) => account.type === "brokerage") ?? among[0];
+  const cashIn = new Map(holder ? [[holder.id, cash]] : []);
+  const columns: [AccountChoice, InvestmentAccount[]][] = [[choice, among]];
+  if (choice === "all" && new Set(among.map((account) => account.type)).size > 1) {
+    for (const type of ["retirement", "brokerage"] as const) columns.push([type, among.filter((account) => account.type === type)]);
+  }
+  const totals = columns.map(([type, accounts]) => [type, kindTotals(accounts, cashIn)] as const);
+  const first = totals[0][1];
+  const order = HOLDING_KINDS.filter((kind) => first[kind] !== 0).sort(
+    (a, b) => first[b] - first[a] || HOLDING_KINDS.indexOf(a) - HOLDING_KINDS.indexOf(b),
+  );
+  return totals.map(([type, kinds]) => {
+    const value = HOLDING_KINDS.reduce((sum, kind) => sum + kinds[kind], 0);
+    return {
+      type,
+      value: usd(value),
+      kinds: order
+        .filter((kind) => kinds[kind] !== 0)
+        .map((kind) => ({ kind, value: usd(kinds[kind]), share: value ? tenth((kinds[kind] * 100) / value) : null })),
+    };
+  });
+}
 
 /** The figures across the top, worked out from the rows as the engine does. */
-function holdingFigures(rows: HoldingRow[], cash: number): Holdings["figures"] {
+function holdingFigures(rows: HoldingRow[], cash: number, choice: AccountChoice, among: InvestmentAccount[]): Holdings["figures"] {
   const value = rows.reduce((sum, row) => sum + row.value!.minor, 0) + cash;
   const paid = rows.reduce((sum, row) => sum + row.paid!.minor, 0);
   const gain = rows.reduce((sum, row) => sum + row.gain!.minor, 0);
@@ -1303,10 +1349,7 @@ function holdingFigures(rows: HoldingRow[], cash: number): Holdings["figures"] {
     change: usd(rows.reduce((sum, row) => sum + row.change!.minor, 0)),
     largest: largest ? { symbol: largest.symbol, name: largest.name, share: tenth((largest.value!.minor * 100) / value) } : null,
     cash: usd(cash),
-    kinds: HOLDING_KIND_ORDER.map((kind) => {
-      const minor = kind === "cash" ? cash : rows.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.value!.minor, 0);
-      return { kind, value: usd(minor), share: value ? tenth((minor * 100) / value) : null };
-    }).filter((each) => each.value.minor !== 0),
+    what_it_is_in: whatItIsIn(choice, among, cash),
   };
 }
 
@@ -1318,7 +1361,7 @@ export function investmentHoldings(choice: AccountChoice = "all", by: HoldingsBy
     as_of: TODAY,
     accounts: choice,
     by,
-    figures: holdingFigures(rows, cash),
+    figures: holdingFigures(rows, cash, choice, among),
     rows,
     groups:
       by === "account"
@@ -1332,6 +1375,48 @@ export function investmentHoldings(choice: AccountChoice = "all", by: HoldingsBy
 }
 
 export const holdingsView: Holdings = investmentHoldings();
+
+/** A fund held today as Settings › Account kinds lists it, from the invented holdings. */
+function fundOf(symbol: string, kind: FundKind | null): Fund {
+  const invented = INVENTED.find((each) => each.symbol === symbol)!;
+  return {
+    security_id: invented.id,
+    symbol,
+    name: invented.name,
+    accounts: invented.shares.map(([account]) => account.name),
+    value: usd(invented.shares.reduce((sum, [, count]) => sum + cents(invented.price, count), 0)),
+    reported: "mutual fund",
+    kind,
+    split: null,
+  };
+}
+
+/** The funds held today, largest first (requirement 12.60): two set, one split, two not set. */
+export const funds: Fund[] = [
+  fundOf("NFTSX", "us_stocks"),
+  fundOf("NFBND", null),
+  fundOf("NFINX", "international_stocks"),
+  {
+    security_id: 7,
+    symbol: "NFTDF",
+    name: "Northfield Target Date 2050",
+    accounts: [rollover.name],
+    value: usd(1424000),
+    reported: "mutual fund",
+    kind: null,
+    split: { us_stocks: 54, international_stocks: 36, bonds: 10, cash: 0 },
+  },
+  {
+    security_id: 8,
+    symbol: "NFSCV",
+    name: "Northfield Small Cap Value ETF",
+    accounts: [brokerage.name],
+    value: usd(418500),
+    reported: "etf",
+    kind: null,
+    split: null,
+  },
+];
 
 /** Weekdays from `first` to `last`, as YYYY-MM-DD. */
 function weekdays(first: string, last: string): string[] {

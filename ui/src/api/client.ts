@@ -379,6 +379,35 @@ export function setInvestmentType(accountId: number, type: InvestmentType | null
   return send<void>("PUT", `accounts/${accountId}/investment-type`, { type });
 }
 
+/** A fund held today, for Settings › Account kinds (requirement 12.60). */
+export interface Fund {
+  security_id: number;
+  symbol: string | null;
+  name: string;
+  /** The names of the accounts that hold it. */
+  accounts: string[];
+  value: Amount | null;
+  /** The bank's own word for it, such as "mutual fund" or "etf". */
+  reported: string | null;
+  /** The kind the owner set, or with neither this nor a split, the bank's kind. */
+  kind: FundKind | null;
+  split: Split | null;
+}
+
+/** What the owner chooses for a fund: one kind, or null for the bank's kind, or a split. */
+export type FundChoice = { kind: FundKind | null } | { split: Split };
+
+/** Each fund held today, largest first. */
+export function listFunds(): Promise<Fund[]> {
+  return request<{ funds: Fund[] }>("funds").then((body) => body.funds);
+}
+
+/** Set a fund's kind or split it; refused with "Shares add up to 100%." unless a split's
+ * shares add up to 100 (requirement 12.62). */
+export function setFundKind(securityId: number, choice: FundChoice): Promise<void> {
+  return send<void>("PUT", `funds/${securityId}/kind`, choice);
+}
+
 /** An investment account as the investment views name it. */
 export interface InvestmentAccount {
   id: number;
@@ -410,12 +439,34 @@ export interface HoldingRow {
   accounts: InvestmentAccount[];
   /** Weekly closes over the last 2 years, oldest first; empty with no prices (requirement 12.47). */
   line: { on: string; close: string }[];
-  kind: HoldingKind;
+  /** What the bank's kind for its security makes it (requirement 12.49). */
+  kind: BankKind;
 }
 
-/** What a holding is, from the bank's kind for its security (requirement 12.49). */
-export const HOLDING_KINDS = ["cash", "funds", "single_stocks", "bonds", "other"] as const;
+/** What a holding is by the bank's kind for its security (requirement 12.49). */
+export type BankKind = "cash" | "funds" | "single_stocks" | "bonds" | "other";
+
+/** What the money is in: the bank's kind, or for a fund the kind the owner set (12.49, 12.60).
+ * Kinds of the same value are listed in this order. */
+export const HOLDING_KINDS = ["cash", "us_stocks", "international_stocks", "single_stocks", "bonds", "funds", "other"] as const;
 export type HoldingKind = (typeof HOLDING_KINDS)[number];
+
+/** The kinds the owner can set a fund to (requirement 12.60). */
+export const FUND_KINDS = ["us_stocks", "international_stocks", "bonds", "cash", "other"] as const;
+export type FundKind = (typeof FUND_KINDS)[number];
+
+/** The kinds a split holds, each a whole-number share; the shares add up to 100 (12.61, 12.62). */
+export const SPLIT_KINDS = ["us_stocks", "international_stocks", "bonds", "cash"] as const;
+export type SplitKind = (typeof SPLIT_KINDS)[number];
+export type Split = Record<SplitKind, number>;
+
+/** One column of what the money is in: All, Retirement or Brokerage (requirement 12.49). */
+export interface KindColumn {
+  type: AccountChoice;
+  value: Amount;
+  /** In the first column's order, largest first; a kind with nothing in this column is left out. */
+  kinds: { kind: HoldingKind; value: Amount; share: number | null }[];
+}
 
 export interface Holdings {
   as_of: string;
@@ -431,8 +482,9 @@ export interface Holdings {
     /** The largest holding and its share of the value, in percent. */
     largest: { symbol: string | null; name: string; share: number | null } | null;
     cash: Amount;
-    /** Each kind with something in it, cash included; share in percent (requirement 12.49). */
-    kinds: { kind: HoldingKind; value: Amount; share: number | null }[];
+    /** What the money is in, cash included: All, Retirement and Brokerage when All is chosen
+     * and there are accounts of both types, else the one column (requirement 12.49). */
+    what_it_is_in: KindColumn[];
   };
   /** Largest first. */
   rows: HoldingRow[];

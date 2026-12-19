@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { accounts } from "../fixtures/sample";
+import { accounts, funds } from "../fixtures/sample";
 import { AccountKindsScreen } from "./AccountKindsScreen";
 
 const meta = {
@@ -15,7 +15,9 @@ const meta = {
           : account,
     ),
     onSetKind: () => {},
+    funds,
     onSetType: () => {},
+    onSetFundKind: () => {},
   },
 } satisfies Meta<typeof AccountKindsScreen>;
 
