@@ -21,9 +21,13 @@ put any of them back.
 |---|---|---|
 | Where | `%APPDATA%\HouseholdApp\safety-copies\<profile>\` | `<backup folder>\<profile>\` |
 | Made | Before a password reset, a new recovery key, a restore, or an upgrade of the database layout | At each sign-in, if the profile has changed since the newest copy |
-| Kept | The 10 newest | The 30 newest |
+| Kept | The 10 newest | The newest of each day, for the 30 newest days |
 | If one cannot be made | The operation is refused and nothing is changed | Sign-in goes ahead, and the screen says the backup was missed and why |
 | Protects against | A reset, restore or upgrade that goes wrong | A damaged or deleted profile, or a failed C: drive |
+
+A backup copy made on a day that already has one replaces it. A refresh starts at every
+sign-in and unlock, so nearly every sign-in finds the profile changed; one copy a day keeps a
+month of backups however often you sign in (requirement 9.7). The day is the PC's own date.
 
 Every copy is the profile's file exactly as it was: encrypted, and useless without its
 password or recovery key. A copy is named after the profile and the moment it was made, for

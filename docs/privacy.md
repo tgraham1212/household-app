@@ -43,7 +43,7 @@ independent safeguards each block a leak on their own, so one mistake is not eno
 |---|---|
 | Profiles (one encrypted file each, `<name>.household`) | `%APPDATA%\HouseholdApp\profiles\` |
 | Safety copies of profiles (encrypted, the 10 newest of each) | `%APPDATA%\HouseholdApp\safety-copies\` |
-| Backup copies of profiles (encrypted, the 30 newest of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
+| Backup copies of profiles (encrypted, one a day for the 30 newest days of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
 | Which profile was used last, where the backup folder is, and how many requests were sent to RentCast this month | `%APPDATA%\HouseholdApp\settings.json` |
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | The app's keys at Plaid (`plaid-client-id`, `plaid-secret`), a random label Plaid requires (`plaid-user-id`), the list of logins held on this PC (`plaid-items`) and one access token per login (`plaid-access:<login id>`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/connected-accounts.md`. |

@@ -31,9 +31,9 @@ I build this alone, in order, without helpers: it is small and every group touch
 
 ## 3. Backup copies one a day for 30 days (9.7)
 
-- [ ] 3.1 Test first: write `tests/test_backup.py::test_one_backup_copy_a_day_is_kept` (replacing the placeholder) with the test clock. Cover a second copy on the same day replacing the first, a 31st day dropping the oldest day, and a folder with several copies on old days being pruned to one a day. Remove `test_thirty_backup_copies_are_kept`. Verify that the new test fails before the build.
-- [ ] 3.2 In `engine/household/backup.py`, prune backup copies by local day after each copy (Decision 6), and leave safety copies at the 10 newest. Verify with the whole `tests/test_backup.py`.
-- [ ] 3.3 Docs: `docs/backups.md` ("Kept" row and text) and `docs/privacy.md` (backup row). Verify that the feature-docs check passes.
+- [x] 3.1 Test first: write `tests/test_backup.py::test_one_backup_copy_a_day_is_kept` (replacing the placeholder) with the test clock. Cover a second copy on the same day replacing the first, a 31st day dropping the oldest day, and a folder with several copies on old days being pruned to one a day. Remove `test_thirty_backup_copies_are_kept`. Verify that the new test fails before the build.
+- [x] 3.2 In `engine/household/backup.py`, prune backup copies by local day after each copy (Decision 6), and leave safety copies at the 10 newest. Verify with the whole `tests/test_backup.py`.
+- [x] 3.3 Docs: `docs/backups.md` ("Kept" row and text) and `docs/privacy.md` (backup row). Verify that the feature-docs check passes.
 
 ## 4. Join and check
 

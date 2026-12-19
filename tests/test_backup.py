@@ -393,10 +393,11 @@ def test_backup_copy_at_sign_in(app, client, store, clock, backups):
     assert sign_in(client, "home").status_code == 200
     assert _backups(store) == [first]
 
-    # Changed, then signed in again: one more copy, identical to the file.
+    # Changed, then signed in again the next day: one more copy, identical to the file. (On
+    # the same day it would replace the first: one a day is kept, requirement 9.7.)
     add_account(app.state.sign_in.opened(), "Checking")
     client.delete("/api/profiles/open")
-    clock.advance(3600)
+    clock.advance(86_400)
     assert sign_in(client, "home").status_code == 200
     assert len(_backups(store)) == 2
     newest = _backups(store)[-1]
@@ -409,15 +410,26 @@ def test_backup_copy_at_sign_in(app, client, store, clock, backups):
 # -- requirement 9.7 --
 
 
-def test_thirty_backup_copies_are_kept(store, clock, backups):
+def test_one_backup_copy_a_day_is_kept(store, clock, backups):
     make_profile(store, "home")
-    made = []
-    for number in range(30):
+    # Two copies on one day, hours apart: the later replaces the earlier.
+    clock.advance(3_600)
+    _change(store, "home", "Morning")
+    morning = backup.backup_copy(store, "home").path
+    clock.advance(4 * 3_600)
+    _change(store, "home", "Afternoon")
+    afternoon = backup.backup_copy(store, "home").path
+    assert _backups(store) == [afternoon] and not morning.exists()
+
+    # 29 more days, one copy each: 30 days, 30 copies.
+    made = [afternoon]
+    for number in range(29):
         clock.advance(86_400)
         _change(store, "home", f"Account {number}")
         made.append(backup.backup_copy(store, "home").path)
     assert _backups(store) == made
 
+    # A thirty-first day: the oldest day's copy goes.
     clock.advance(86_400)
     _change(store, "home", "One more")
     newest = backup.backup_copy(store, "home").path
@@ -426,6 +438,34 @@ def test_thirty_backup_copies_are_kept(store, clock, backups):
     # Asked again with nothing changed, the newest copy stands and none is dropped.
     assert backup.backup_copy(store, "home").path == newest
     assert len(_backups(store)) == 30
+
+
+def test_a_folder_of_many_copies_a_day_keeps_one_a_day(store, clock, backups):
+    # A backup folder from before: three copies on each of 2 days.
+    make_profile(store, "home")
+    days = []
+    for day in range(2):
+        clock.advance(86_400)
+        for hour in range(3):
+            clock.advance(3_600)
+            _change(store, "home", f"Day {day} hour {hour}")
+            path = backup.backup_folder(store) / "home" / f"home-{_stamp(clock())}.household"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(store.path("home").read_bytes())
+        days.append(path)
+    assert len(_backups(store)) == 6
+
+    # The next copy keeps the newest of each earlier day, and itself.
+    clock.advance(86_400)
+    _change(store, "home", "Today")
+    today = backup.backup_copy(store, "home").path
+    assert _backups(store) == [*days, today]
+
+
+def _stamp(now: float) -> str:
+    from datetime import UTC, datetime
+
+    return datetime.fromtimestamp(now, UTC).strftime("%Y%m%d-%H%M%S")
 
 
 # -- requirement 9.8 --
@@ -529,7 +569,3 @@ def test_restore_from_a_copy(store, clock, backups):
     with pytest.raises(ProfileError):
         backup.restore(store, "not a name!", copy, password=PASSWORD)
 
-
-def test_one_backup_copy_a_day_is_kept():
-    # Planned by the refresh-on-sign-in change (#35); written when it is built.
-    pytest.skip("planned in openspec/changes/refresh-on-sign-in, written when it is built")
