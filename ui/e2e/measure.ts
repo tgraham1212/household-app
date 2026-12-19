@@ -225,8 +225,8 @@ export async function open(page: Page, place: string): Promise<void> {
   }
 }
 
-/** The views-row choices the check covers (requirement 7.22): the period. Filters, such as
- * the register's or a choice of accounts, are not covered. */
+/** The views-row choices the check covers (requirement 7.22): the period. Other filters, such as
+ * a choice of accounts, are not covered; the searches are, below (CHECKED_NARROWING). */
 export const CHECKED_CHOICES = ["Period"];
 
 /** Drop-down choices the check also covers, by view: By category with Income chosen has a
@@ -234,6 +234,29 @@ export const CHECKED_CHOICES = ["Period"];
 export const CHECKED_DROP_DOWNS: Record<string, { label: string; option: string }[]> = {
   "cash-flow/by-category": [{ label: "Group or category", option: "Income" }],
 };
+
+/** A search and a heading menu's choice the check also covers, by view (requirements 11.40 to
+ * 11.43 and 12.55 to 12.58). The menu is closed before measuring: open, it sits over the rows
+ * on purpose. */
+export const CHECKED_NARROWING: Record<string, { search: string; heading: string; role: "checkbox" | "radio"; option: string }> = {
+  "cash-flow/register": { search: "market", heading: "Category", role: "checkbox", option: "Food" },
+  "investments/trades": { search: "brokerage", heading: "Gain", role: "radio", option: "Losses" },
+};
+
+/** Types the view's covered search and makes its heading menu's choice; false when the view has none. */
+export async function narrow(page: Page, view: string): Promise<boolean> {
+  const state = CHECKED_NARROWING[view];
+  if (!state) return false;
+  await page.getByRole("searchbox").first().fill(state.search);
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.getByRole("button", { name: new RegExp(`^${state.heading}($|,)`) }).click();
+  const menu = page.getByRole("dialog", { name: state.heading });
+  await menu.getByRole(state.role, { name: state.option, exact: true }).click();
+  if (await menu.isVisible()) await page.keyboard.press("Escape");
+  await settle(page);
+  return true;
+}
 
 /** The other options of the covered choices, as (group, option) pairs. The option shown
  * first is the view's own, measured as the view opens. */

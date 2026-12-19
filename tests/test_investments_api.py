@@ -287,6 +287,18 @@ def test_trades(shown):
         assert shown.get("/api/investments/trades", params=params).status_code == 400
 
 
+def test_trades_search_parameters(shown):
+    # The search and gain choice are taken and checked (requirements 12.55, 12.56); the
+    # answer says what it was narrowed by, and `of` counts before them.
+    every = shown.get("/api/investments/trades").json()
+    assert (every["q"], every["gain"], every["of"]) == ("", "any", every["figures"]["count"])
+    answer = shown.get("/api/investments/trades", params={"q": "intc", "gain": "losses"})
+    assert answer.status_code == 200
+    assert (answer.json()["q"], answer.json()["gain"]) == ("intc", "losses")
+    for params in ({"q": "x" * 101}, {"gain": "wins"}):
+        assert shown.get("/api/investments/trades", params=params).status_code == 400, params
+
+
 def test_tax_rates(shown):
     assert shown.get("/api/settings/tax-rates").json() == {
         "income": "22",

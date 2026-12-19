@@ -12,9 +12,11 @@ import {
   calendarMonth,
   categoryChoices,
   connections,
+  holdingsView,
   income,
   overviewMtd,
   recurring,
+  tradesSample,
   transactionPage,
   yearGrid,
 } from "./fixtures/sample";
@@ -32,6 +34,8 @@ vi.mock("./api/client", async (original) => ({
   getYearGrid: vi.fn(),
   getCalendar: vi.fn(),
   getByCategory: vi.fn(),
+  getInvestmentHoldings: vi.fn(),
+  getTrades: vi.fn(),
   setTransactionCategory: vi.fn(),
   ruleReach: vi.fn(),
 }));
@@ -59,6 +63,8 @@ beforeEach(() => {
   engine.getYearGrid.mockResolvedValue(yearGrid);
   engine.getCalendar.mockResolvedValue(calendarMonth);
   engine.getByCategory.mockResolvedValue(byGroup);
+  engine.getInvestmentHoldings.mockResolvedValue(holdingsView);
+  engine.getTrades.mockResolvedValue(tradesSample);
   engine.setTransactionCategory.mockResolvedValue(undefined);
   engine.ruleReach.mockResolvedValue(0);
 });
@@ -241,6 +247,57 @@ test("a category picked on the Overview is saved once, then the Overview is aske
   await waitFor(() => expect(engine.getOverview.mock.calls.length).toBeGreaterThan(asked));
 });
 
-// Planned by the search-and-filters change (#52), written when it is built.
-test.todo("keeps the register's search until the app locks");
-test.todo("keeps the trades search until the app locks");
+function visitView(name: string) {
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Views" })).getByRole("link", { name }));
+}
+
+test("keeps the register's search until the app locks", { timeout: 30000 }, async () => {
+  await openApp();
+  visitTab("Cash flow");
+  visitView("Register");
+  const box = await screen.findByRole("searchbox", { name: "Search transactions" });
+  fireEvent.change(box, { target: { value: "market" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() =>
+    expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, expect.objectContaining({ q: "market" })),
+  );
+
+  // Away and back: the search is still set.
+  visitTab("Investments");
+  visitTab("Cash flow");
+  visitView("Register");
+  expect(((await screen.findByRole("searchbox", { name: "Search transactions" })) as HTMLInputElement).value).toBe("market");
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, expect.objectContaining({ q: "market" }));
+
+  // A lock drops the screen; signing in again starts with no search.
+  cleanup();
+  await openApp();
+  visitTab("Cash flow");
+  visitView("Register");
+  expect(((await screen.findByRole("searchbox", { name: "Search transactions" })) as HTMLInputElement).value).toBe("");
+  expect(engine.listTransactions).toHaveBeenLastCalledWith(null, 1, "all", null, expect.objectContaining({ q: "" }));
+});
+
+test("keeps the trades search until the app locks", { timeout: 30000 }, async () => {
+  await openApp();
+  visitTab("Investments");
+  visitView("Trades");
+  fireEvent.click(await screen.findByRole("button", { name: "Gain" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Gain" })).getByRole("radio", { name: "Losses" }));
+  await waitFor(() =>
+    expect(engine.getTrades).toHaveBeenLastCalledWith("all", "any", "last-2-years", expect.objectContaining({ gain: "losses" })),
+  );
+
+  // Away and back: Losses is still chosen.
+  visitView("Holdings");
+  visitView("Trades");
+  expect(await screen.findByRole("button", { name: "Gain, filtered" })).toBeTruthy();
+
+  // A lock drops the screen; signing in again starts with any gain.
+  cleanup();
+  await openApp();
+  visitTab("Investments");
+  visitView("Trades");
+  expect(await screen.findByRole("button", { name: "Gain" })).toBeTruthy();
+  expect(engine.getTrades).toHaveBeenLastCalledWith("all", "any", "last-2-years", expect.objectContaining({ gain: "any" }));
+});

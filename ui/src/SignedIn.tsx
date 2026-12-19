@@ -83,6 +83,7 @@ import {
   type Properties,
   type Overview,
   type Recurring,
+  type RegisterNarrowing,
   type Show,
   type SoldChoice,
   type Status,
@@ -90,6 +91,7 @@ import {
   type TaxRates,
   type TermChoice,
   type Trades,
+  type TradesNarrowing,
   type TransactionPage,
   type YearGrid,
 } from "./api/client";
@@ -119,9 +121,15 @@ import { AccountsScreen, type AccountDetail } from "./screens/AccountsScreen";
 import { ConnectionsScreen } from "./screens/ConnectionsScreen";
 import { HoldingsChoice, HoldingsScreen } from "./screens/HoldingsScreen";
 import { PerformanceChoice, PerformanceScreen } from "./screens/PerformanceScreen";
-import { TradesChoice, TradesScreen } from "./screens/TradesScreen";
+import { TRADES_UNNARROWED, TradesChoice, TradesScreen } from "./screens/TradesScreen";
 import { StatusScreen } from "./screens/StatusScreen";
-import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./screens/TransactionsScreen";
+import {
+  AccountPicker,
+  REGISTER_UNNARROWED,
+  RegisterFilters,
+  RegisterVendor,
+  TransactionsScreen,
+} from "./screens/TransactionsScreen";
 import { FIRST_PLACE, firstView, isBuilt, knownPlace, SECTIONS, SETTINGS } from "./menu";
 import { usePlaceHistory } from "./placeHistory";
 
@@ -154,12 +162,20 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const [changes, setChanges] = useState(0);
   // The Overview opens on the month to date (requirement 11.23).
   const [period, setPeriod] = useState<Period>("MTD");
-  // The Register opens on all accounts together; a null id is all of them.
-  const [registerAt, setRegisterAt] = useState<{ id: number | null; page: number; show: Show; vendor: { key: string; direction: "in" | "out" } | null }>({
+  // The Register opens on all accounts together; a null id is all of them. Its search,
+  // categories and sort stay set until the app locks, when this screen is dropped (11.44).
+  const [registerAt, setRegisterAt] = useState<{
+    id: number | null;
+    page: number;
+    show: Show;
+    vendor: { key: string; direction: "in" | "out" } | null;
+    narrow: RegisterNarrowing;
+  }>({
     id: null,
     page: 1,
     show: "all",
     vendor: null,
+    narrow: REGISTER_UNNARROWED,
   });
   const [registerRow, setRegisterRow] = useState<number | null>(null);
   // Cash flow's own choices: the calendar's month (none is this month), and By category's
@@ -181,11 +197,14 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   });
   // Assets › Net worth opens on 2 years (requirement 13.26).
   const [netWorthPeriod, setNetWorthPeriod] = useState<NetWorthPeriod>("2Y");
-  const [tradesAt, setTradesAt] = useState<{ accounts: AccountChoice; term: TermChoice; sold: SoldChoice }>({
+  // Its search, gain choice and sort stay set until the app locks (12.59).
+  const [tradesAt, setTradesAt] = useState<{ accounts: AccountChoice; term: TermChoice; sold: SoldChoice; narrow: TradesNarrowing }>({
     accounts: "all",
     term: "any",
     sold: "last-2-years",
+    narrow: TRADES_UNNARROWED,
   });
+  const narrowTrades = (narrow: TradesNarrowing) => setTradesAt({ ...tradesAt, narrow });
 
   // A refusal is shown in the engine's own words; anything else means the engine did not answer.
   const failed = useCallback((error: unknown) => {
@@ -235,8 +254,10 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   const shown = `${place.section}/${place.view}`;
   const asked = refreshed + changes;
   const registerPage = useEngine<TransactionPage>(
-    shown === "cash-flow/register" ? () => listTransactions(registerAt.id, registerAt.page, registerAt.show, registerAt.vendor) : null,
-    [registerAt.id, registerAt.page, registerAt.show, registerAt.vendor, asked],
+    shown === "cash-flow/register"
+      ? () => listTransactions(registerAt.id, registerAt.page, registerAt.show, registerAt.vendor, registerAt.narrow)
+      : null,
+    [registerAt.id, registerAt.page, registerAt.show, registerAt.vendor, registerAt.narrow, asked],
     failed,
   );
   const holdings = useEngine<Holdings>(
@@ -256,8 +277,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     failed,
   );
   const trades = useEngine<Trades>(
-    shown === "investments/trades" ? () => getTrades(tradesAt.accounts, tradesAt.term, tradesAt.sold) : null,
-    [tradesAt.accounts, tradesAt.term, tradesAt.sold, asked],
+    shown === "investments/trades"
+      ? () => getTrades(tradesAt.accounts, tradesAt.term, tradesAt.sold, { q: tradesAt.narrow.q, gain: tradesAt.narrow.gain })
+      : null,
+    // The sort is the screen's own: a new sort asks the engine nothing.
+    [tradesAt.accounts, tradesAt.term, tradesAt.sold, tradesAt.narrow.q, tradesAt.narrow.gain, asked],
     failed,
   );
   const netWorth = useEngine<NetWorth>(
@@ -371,7 +395,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         months={accountMonths}
         onChoose={setChosenId}
         onOpenRegister={(id) => {
-          setRegisterAt({ id, page: 1, show: "all", vendor: null });
+          setRegisterAt({ ...registerAt, id, page: 1, show: "all", vendor: null });
           go("cash-flow", "register");
         }}
         onOpenHoldings={() => go("investments", "holdings")}
@@ -422,7 +446,9 @@ export function SignedIn({ status, onLock }: SignedInProps) {
           setTransactionCategory(id, categoryId, everyTime).then(changed, failed);
         }}
         onVendor={getVendorHistory}
-        onShowVendor={(vendor) => setRegisterAt({ id: null, page: 1, show: "all", vendor })}
+        onShowVendor={(vendor) => setRegisterAt({ ...registerAt, id: null, page: 1, show: "all", vendor })}
+        narrow={registerAt.narrow}
+        onNarrow={(narrow) => setRegisterAt({ ...registerAt, narrow, page: 1 })}
       />
     );
   } else if (shown === "cash-flow/recurring" && recurring) {
@@ -461,7 +487,7 @@ export function SignedIn({ status, onLock }: SignedInProps) {
   } else if (shown === "investments/performance" && performance) {
     view = <PerformanceScreen performance={performance} />;
   } else if (shown === "investments/trades" && trades) {
-    view = <TradesScreen trades={trades} />;
+    view = <TradesScreen trades={trades} narrow={tradesAt.narrow} onNarrow={narrowTrades} />;
   } else if (shown === "settings/connections" && connections) {
     view = (
       <ConnectionsScreen
@@ -576,6 +602,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
         onAccounts={(accounts) => setTradesAt({ ...tradesAt, accounts })}
         onTerm={(term) => setTradesAt({ ...tradesAt, term })}
         onSold={(sold) => setTradesAt({ ...tradesAt, sold })}
+        narrow={tradesAt.narrow}
+        onNarrow={narrowTrades}
       />
     );
   } else if (shown === "cash-flow/register" && accounts && accounts.length > 0) {

@@ -509,3 +509,27 @@ test("a refused property carries the engine's own words", async () => {
 
   expect(refusal).toMatchObject({ code: 400, message: "A ZIP code is 5 digits." });
 });
+
+test("the Register's search, categories and sort, and the Trades search and gain choice, go in the address", async () => {
+  answers.push(
+    { status: 200, body: transactionPage },
+    { status: 200, body: transactionPage },
+    { status: 200, body: transactionPage },
+    { status: 200, body: tradesSample },
+    { status: 200, body: tradesSample },
+  );
+
+  await listTransactions(null, 1, "all", null, { q: "  farmers & market ", categories: [3, 15], sort: "category", order: "asc" });
+  await listTransactions(7, 2, "to_sort", null, { q: "", categories: [], sort: "date", order: "desc" });
+  await listTransactions(null, 1, "all", { key: "oakwood", direction: "out" }, { sort: "amount" });
+  await getTrades("all", "any", "last-2-years", { q: "intc", gain: "losses" });
+  await getTrades("all", "any", "last-2-years", { q: " ", gain: "any" });
+
+  expect(sent.map(({ path }) => path)).toEqual([
+    "/api/transactions?page=1&q=farmers%20%26%20market&categories=3,15&sort=category&order=asc",
+    "/api/accounts/7/transactions?page=2&show=to_sort&order=desc",
+    "/api/transactions?page=1&vendor=oakwood&direction=out&sort=amount",
+    "/api/investments/trades?accounts=all&term=any&sold=last-2-years&q=intc&gain=losses",
+    "/api/investments/trades?accounts=all&term=any&sold=last-2-years",
+  ]);
+});

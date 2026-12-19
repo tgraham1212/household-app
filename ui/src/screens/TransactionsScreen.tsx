@@ -5,17 +5,22 @@
 // a panel beside the list, where its category is changed.
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import type { Account, CategoryGroup, Show, TransactionPage, VendorHistory } from "../api/client";
+import type { Account, CategoryGroup, RegisterColumn, RegisterNarrowing, Show, TransactionPage, VendorHistory } from "../api/client";
 import { Button } from "../components/Button";
+import { MenuCheck } from "../components/ColumnHeading";
 import { Panel } from "../components/Panel";
+import { SearchBox } from "../components/SearchBox";
 import { Switch } from "../components/Switch";
 import { formatDay } from "../format/dates";
 import { TransactionPanel, VendorPanel } from "./TransactionPanel";
 import layout from "./TransactionsScreen.module.css";
 import styles from "./views.module.css";
-import { accountTitle, TransactionsTable } from "./views";
+import { accountTitle, TransactionsTable, type TransactionSorting } from "./views";
 
 export const PAGE_SIZE = 100;
+
+/** The Register with no search, no category filter, newest first (requirement 11.43). */
+export const REGISTER_UNNARROWED: RegisterNarrowing = { q: "", categories: [], sort: "date", order: "desc" };
 
 export interface TransactionsScreenProps {
   /** The accounts to choose from. */
@@ -38,6 +43,10 @@ export interface TransactionsScreenProps {
   onVendor?: (transactionId: number) => Promise<VendorHistory>;
   /** List only the vendor's transactions, given its key. */
   onShowVendor?: (vendor: { key: string; direction: "in" | "out" }) => void;
+  /** The search, category filter and sort now (requirements 11.40 to 11.43). */
+  narrow?: RegisterNarrowing;
+  /** Search, filter or sort the list; the list goes back to its first page. */
+  onNarrow?: (narrow: RegisterNarrowing) => void;
 }
 
 const FILTERS: Show[] = ["all", "to_sort", "recurring", "one_time"];
@@ -72,6 +81,84 @@ const NONE: Record<Show, string> = {
 };
 
 const ALL = "all";
+
+/** A heading sorts by its column, or turns its order around when it is the one in use. */
+function sortedBy(narrow: RegisterNarrowing, column: RegisterColumn): RegisterNarrowing {
+  if (narrow.sort === column) return { ...narrow, order: narrow.order === "asc" ? "desc" : "asc" };
+  return { ...narrow, sort: column, order: column === "date" ? "desc" : "asc" };
+}
+
+/** The Category heading's menu: sort by group, then a checklist of groups and their categories. */
+function CategoryMenu({
+  groups,
+  narrow,
+  onNarrow,
+}: {
+  groups: readonly CategoryGroup[];
+  narrow: RegisterNarrowing;
+  onNarrow: (narrow: RegisterNarrowing) => void;
+}) {
+  const ticked = new Set(narrow.categories);
+  const offered = groups.filter((group) => group.counts_as !== "not_counted" && group.categories.length > 0);
+  const byGroup = narrow.sort === "category";
+  const setCategories = (ids: Set<number>) => onNarrow({ ...narrow, categories: Array.from(ids) });
+  return (
+    <>
+      <MenuCheck
+        label="Sort by group, then category"
+        checked={byGroup}
+        onChange={(checked) =>
+          onNarrow(checked ? { ...narrow, sort: "category", order: "asc" } : { ...narrow, sort: "date", order: "desc" })
+        }
+      />
+      <div className={layout.choices}>
+        {offered.map((group) => {
+          const count = group.categories.filter((category) => ticked.has(category.id)).length;
+          const all = count === group.categories.length;
+          return (
+            <div key={group.id} className={layout.group}>
+              <MenuCheck
+                label={group.name}
+                checked={all}
+                mixed={count > 0 && !all}
+                onChange={(checked) => {
+                  const next = new Set(ticked);
+                  for (const category of group.categories) {
+                    if (checked) next.add(category.id);
+                    else next.delete(category.id);
+                  }
+                  setCategories(next);
+                }}
+              />
+              {group.categories.map((category) => (
+                <MenuCheck
+                  key={category.id}
+                  label={category.name}
+                  indent
+                  checked={ticked.has(category.id)}
+                  onChange={(checked) => {
+                    const next = new Set(ticked);
+                    if (checked) next.add(category.id);
+                    else next.delete(category.id);
+                    setCategories(next);
+                  }}
+                />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      <div className={layout.menuFoot}>
+        <span className={styles.quiet}>
+          {ticked.size === 0 ? "Every category" : `${ticked.size} ${ticked.size === 1 ? "category" : "categories"}`}
+        </span>
+        <Button compact onClick={() => onNarrow({ ...narrow, categories: [] })}>
+          Clear
+        </Button>
+      </div>
+    </>
+  );
+}
 
 /** The vendor the list is narrowed to, for the views row, with a way to clear it (requirement 11.36). */
 export function RegisterVendor({ vendor, onClear }: { vendor: string; onClear: () => void }) {
@@ -129,6 +216,8 @@ export function TransactionsScreen({
   onSave,
   onVendor,
   onShowVendor,
+  narrow = REGISTER_UNNARROWED,
+  onNarrow,
 }: TransactionsScreenProps) {
   const panes = useRef<HTMLDivElement>(null);
   const sideBySide = accounts.length > 0 && page !== null && groups !== undefined && onReach !== undefined && onSave !== undefined;
@@ -152,10 +241,50 @@ export function TransactionsScreen({
     ? (transactions.find((transaction) => transaction.id === chosenId) ?? transactions[0] ?? null)
     : null;
   const named = new Map(accounts.map((entry) => [entry.id, entry.name]));
+  const isSet = narrow.q !== "" || narrow.categories.length > 0 || narrow.sort !== "date" || narrow.order !== "desc";
+  const sorting: TransactionSorting | undefined = onNarrow && {
+    column: narrow.sort,
+    order: narrow.order,
+    onSort: (column) => onNarrow(sortedBy(narrow, column)),
+    categoryMenu: groups && (() => <CategoryMenu groups={groups} narrow={narrow} onNarrow={onNarrow} />),
+    categoryFiltered: narrow.categories.length > 0,
+  };
   const list = (
-    <Panel title={account ? accountTitle(account) : "All accounts"} note={note}>
+    <Panel
+      title={account ? accountTitle(account) : "All accounts"}
+      beside={
+        isSet &&
+        onNarrow && (
+          <>
+            <span className={styles.quiet}>
+              {total.toLocaleString("en-US")} of {page.of.toLocaleString("en-US")}
+            </span>
+            <Button kind="link" compact onClick={() => onNarrow(REGISTER_UNNARROWED)}>
+              Clear all
+            </Button>
+          </>
+        )
+      }
+      note={
+        onNarrow ? (
+          <span className={layout.tools}>
+            {note}
+            <span className={layout.search}>
+              <SearchBox
+                label="Search transactions"
+                placeholder="Search descriptions and amounts"
+                value={narrow.q}
+                onSearch={(q) => onNarrow({ ...narrow, q })}
+              />
+            </span>
+          </span>
+        ) : (
+          note
+        )
+      }
+    >
       {total === 0 ? (
-        <p>{NONE[page.show]}</p>
+        <p>{isSet ? "No transactions match." : NONE[page.show]}</p>
       ) : (
         <>
           <TransactionsTable
@@ -164,6 +293,7 @@ export function TransactionsScreen({
             accounts={account ? undefined : accounts}
             repeats
             markToSort
+            sorting={sorting}
             chosenId={chosen?.id}
             onChoose={withPanel ? onChooseRow : undefined}
           />

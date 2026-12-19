@@ -148,6 +148,8 @@ code = [
     "ui/src/components/WordChoice.tsx",
     "ui/src/components/PeriodChoice.tsx",
     "ui/src/components/CategoryPicker.tsx",
+    "ui/src/components/SearchBox.tsx",
+    "ui/src/components/ColumnHeading.tsx",
     "ui/src/screens/SignInScreen.tsx",
     "ui/src/screens/LockedScreen.tsx",
     "ui/src/screens/NewProfileScreen.tsx",

@@ -136,3 +136,21 @@ test("can leave its headings undrawn while screen readers still have them", () =
   const heading = screen.getByRole("columnheader", { name: "Account" });
   expect(heading.closest("thead")?.className).not.toBe("");
 });
+
+test("a column sorted by its heading says so to screen readers", () => {
+  render(
+    <DataTable
+      caption="Sorted"
+      columns={[
+        { id: "name", header: "Name", cell: (row: { name: string; n: number }) => row.name },
+        { id: "n", header: "N", sort: "descending", cell: (row: { name: string; n: number }) => row.n },
+      ]}
+      rows={[{ name: "a", n: 1 }]}
+      rowKey={(row) => row.name}
+    />,
+  );
+
+  const [name, n] = screen.getAllByRole("columnheader");
+  expect(name.getAttribute("aria-sort")).toBeNull();
+  expect(n.getAttribute("aria-sort")).toBe("descending");
+});

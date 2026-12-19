@@ -274,6 +274,32 @@ def test_register_filters(shown):
     assert shown.get("/api/accounts/999/transactions").status_code == 404
 
 
+def test_register_search_parameters(shown):
+    # The search, categories and sort are taken and checked (requirements 11.40 to 11.43);
+    # `of` counts before the search and the categories.
+    every = shown.get("/api/transactions").json()
+    assert every["of"] == every["total"]
+    for params in (
+        {"q": "market", "categories": "1,2", "sort": "category", "order": "asc"},
+        {"sort": "amount", "order": "desc"},
+        {"sort": "date"},
+    ):
+        answer = shown.get("/api/transactions", params=params)
+        assert answer.status_code == 200, params
+        assert {"of", "total"} <= set(answer.json())
+    for params in (
+        {"q": "x" * 101},
+        {"categories": "food"},
+        {"categories": "1,,2"},
+        {"sort": "vendor"},
+        {"order": "up"},
+    ):
+        refused = shown.get("/api/transactions", params=params)
+        assert refused.status_code == 400, params
+    card = f"/api/accounts/{demo.CARD}/transactions"
+    assert shown.get(card, params={"sort": "x"}).status_code == 400
+
+
 def test_categories_answer(shown):
     found = shown.get("/api/categories").json()
     assert len(found["groups"]) == 16

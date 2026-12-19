@@ -4,9 +4,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Transaction, TransactionPage, VendorHistory } from "../api/client";
-import { accounts, allAccountsPage, categoryRef, startingGroups, transactionPage, vendorHistory, vendorSeenOnce } from "../fixtures/sample";
-import { AccountPicker, RegisterFilters, RegisterVendor, TransactionsScreen } from "./TransactionsScreen";
+import type { RegisterNarrowing, Transaction, TransactionPage, VendorHistory } from "../api/client";
+import { accounts, allAccountsPage, categoryRef, marketPage, startingGroups, transactionPage, vendorHistory, vendorSeenOnce } from "../fixtures/sample";
+import { AccountPicker, RegisterFilters, RegisterVendor, REGISTER_UNNARROWED, TransactionsScreen } from "./TransactionsScreen";
 
 afterEach(cleanup);
 
@@ -334,8 +334,134 @@ test("names only accounts with transactions", () => {
   expect(picker.value).toBe(String(empty[0].id));
 });
 
-// Planned by the search-and-filters change (#25, #52), written when it is built.
-test.todo("searches descriptions, vendors and amounts");
-test.todo("sorts by group and filters by category");
-test.todo("sorts by any heading");
-test.todo("shows how many match and clears them");
+// The search, category filter and sort (requirements 11.40 to 11.43, search-and-filters).
+
+function narrowed(narrow: Partial<RegisterNarrowing>, page: TransactionPage = marketPage, onNarrow = vi.fn()) {
+  render(
+    <TransactionsScreen
+      accounts={accounts}
+      page={page}
+      onChoose={() => {}}
+      onPage={() => {}}
+      groups={startingGroups}
+      onReach={async () => 0}
+      onSave={() => {}}
+      narrow={{ ...REGISTER_UNNARROWED, ...narrow }}
+      onNarrow={onNarrow}
+    />,
+  );
+  return onNarrow;
+}
+
+test("searches descriptions, vendors and amounts", () => {
+  const onNarrow = narrowed({ q: "market" });
+  const box = screen.getByRole("searchbox", { name: "Search transactions" }) as HTMLInputElement;
+  expect(box.placeholder).toBe("Search descriptions and amounts");
+  expect(box.value).toBe("market");
+  expect(screen.getAllByRole("row").slice(1)).toHaveLength(marketPage.transactions.length);
+
+  fireEvent.change(box, { target: { value: "48.33" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, q: "48.33" });
+  cleanup();
+
+  // Nothing matches: the list says so, and the count reads 0 of the total.
+  narrowed({ q: "zzz" }, { ...marketPage, transactions: [], total: 0 });
+  expect(screen.getByText("No transactions match.")).toBeTruthy();
+  expect(screen.getByText("0 of 3,862")).toBeTruthy();
+});
+
+test("sorts by group and filters by category", () => {
+  const onNarrow = narrowed({ sort: "category", order: "asc", categories: [] });
+  // Sorted by category: a small row names each group above its first row.
+  const names = ["Housing", "Food", "Transportation"];
+  for (const name of names) expect(screen.getAllByText(name)).toHaveLength(1);
+  expect(screen.getAllByRole("row").slice(1).length).toBe(marketPage.transactions.length + names.length);
+
+  fireEvent.click(screen.getByRole("button", { name: "Category, sorted ascending" }));
+  const menu = within(screen.getByRole("dialog", { name: "Category" }));
+  const sortBox = menu.getByRole("checkbox", { name: "Sort by group, then category" }) as HTMLInputElement;
+  expect(sortBox.checked).toBe(true);
+  fireEvent.click(sortBox);
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "date", order: "desc" });
+
+  // Only spending and income groups are offered, in the owner's order.
+  const offered = startingGroups.filter((group) => group.counts_as !== "not_counted");
+  expect(menu.getAllByRole("checkbox").length).toBe(
+    1 + offered.length + offered.reduce((sum, group) => sum + group.categories.length, 0),
+  );
+  expect(menu.getByText("Every category")).toBeTruthy();
+
+  // Ticking a group ticks all its categories.
+  const food = startingGroups.find((group) => group.name === "Food")!;
+  fireEvent.click(menu.getByRole("checkbox", { name: "Food" }));
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "category", order: "asc", categories: food.categories.map((category) => category.id) });
+  cleanup();
+
+  // Three ticked: the heading shows a filter, the menu counts them, and a half-ticked group is mixed.
+  const ticked = food.categories.map((category) => category.id);
+  const again = narrowed({ categories: ticked.slice(0, 2) });
+  fireEvent.click(screen.getByRole("button", { name: "Category, filtered" }));
+  const open = within(screen.getByRole("dialog", { name: "Category" }));
+  expect(open.getByText("2 categories")).toBeTruthy();
+  const group = open.getByRole("checkbox", { name: "Food" }) as HTMLInputElement;
+  expect(group.checked).toBe(false);
+  expect(group.indeterminate).toBe(true);
+  expect((open.getByRole("checkbox", { name: "Groceries" }) as HTMLInputElement).checked).toBe(true);
+  // Unticking a ticked category leaves the others; Clear clears the categories only.
+  fireEvent.click(open.getByRole("checkbox", { name: "Groceries" }));
+  expect(again).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, categories: [ticked[1]] });
+  fireEvent.click(open.getByRole("button", { name: "Clear" }));
+  expect(again).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, categories: [] });
+});
+
+test("sorts by any heading", () => {
+  const onNarrow = narrowed({});
+  expect(screen.getByRole("columnheader", { name: /Date/ }).getAttribute("aria-sort")).toBe("descending");
+  expect(screen.getByRole("columnheader", { name: /Amount/ }).getAttribute("aria-sort")).toBeNull();
+  // A new column starts at its own first order: Amount, largest out first.
+  fireEvent.click(screen.getByRole("button", { name: "Amount" }));
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "amount", order: "asc" });
+  fireEvent.click(screen.getByRole("button", { name: "Description" }));
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "description", order: "asc" });
+  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  expect(onNarrow).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "account", order: "asc" });
+  // The heading in use turns its order around; Date starts newest first.
+  cleanup();
+  const first = narrowed({});
+  fireEvent.click(screen.getByRole("button", { name: "Date, sorted descending" }));
+  expect(first).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, order: "asc" });
+  cleanup();
+
+  const second = narrowed({ sort: "amount", order: "asc" });
+  expect(screen.getByRole("columnheader", { name: /Amount/ }).getAttribute("aria-sort")).toBe("ascending");
+  expect(screen.getByRole("columnheader", { name: /Date/ }).getAttribute("aria-sort")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Amount, sorted ascending" }));
+  expect(second).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "amount", order: "desc" });
+  fireEvent.click(screen.getByRole("button", { name: "Date" }));
+  expect(second).toHaveBeenLastCalledWith({ ...REGISTER_UNNARROWED, sort: "date", order: "desc" });
+  // Repeats is not a heading that sorts.
+  expect(screen.queryByRole("button", { name: "Repeats" })).toBeNull();
+});
+
+test("shows how many match and clears them", () => {
+  // Nothing set: no count and no Clear all.
+  narrowed({}, allAccountsPage);
+  expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  expect(screen.queryByText("3,862 of 3,862")).toBeNull();
+  cleanup();
+
+  const onNarrow = narrowed({ q: "market" }, { ...marketPage, total: 26, of: 649 });
+  expect(screen.getByText("26 of 649")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+  expect(onNarrow).toHaveBeenLastCalledWith(REGISTER_UNNARROWED);
+  cleanup();
+
+  // A sort alone, or a category alone, is also something set.
+  narrowed({ sort: "amount", order: "asc" }, allAccountsPage);
+  expect(screen.getByText("3,862 of 3,862")).toBeTruthy();
+  cleanup();
+  narrowed({ categories: [1] }, { ...allAccountsPage, total: 230 });
+  expect(screen.getByText("230 of 3,862")).toBeTruthy();
+  expect(screen.getByText("1 to 6 of 230")).toBeTruthy();
+});

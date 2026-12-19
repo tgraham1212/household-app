@@ -168,6 +168,8 @@ Each component is four files side by side in `ui/src/components/`: the component
 | `ui/src/components/FigureRow.tsx` | Figures across the top of a screen, separated by hairlines: a quiet label, the figure in the heading face, an optional small chart beside it and a quiet note beneath. With `noWrap`, each figure stays on one line and the figures sit side by side; below about 1,100px they fall onto two lines of three instead of wrapping inside a figure. | 11.27, 12.37 |
 | `ui/src/components/CategorySelect.tsx` | One drop-down of the owner's categories: each group a heading with its categories beneath; optionally "All of" each group, and "To sort". It shares its styles with `TextField`. | 11.9 |
 | `ui/src/components/CategoryPicker.tsx` | A transaction's category changed in place, small enough for a table cell: the category's name and a small arrow, or "Choose a category" in the accent colour while it is to sort. Chosen, a compact list of the owner's categories by group opens under it (above it near the window's foot), with "Every time for {vendor}" beneath and, ticked, how many other transactions change too. The arrow keys move, a letter jumps, Enter or a click picks and saves at once, Escape or a click elsewhere closes with nothing changed. A list, not a native drop-down, so that moving through it saves nothing. | 11.38 |
+| `ui/src/components/SearchBox.tsx` | A search box with a magnifier, the height of the views row's controls. It tells the search 300 ms after the last key, or at once on Enter; Escape empties it. The browser's own clear cross is hidden, because Clear all does that job, and the browser is asked not to remember what is typed. Used in the Register's list title and the Trades views row. | 11.40, 12.55 |
+| `ui/src/components/ColumnHeading.tsx` | A table heading that sorts, and may filter, like a spreadsheet: the column's name as a quiet button, an arrow while the list is sorted by it (the cell says so with `aria-sort`), and on a heading that filters a faint funnel. With its filter on, the heading takes the text colour, semibold and underlined, and the funnel the accent. A heading with a menu opens a small panel under it, kept inside the window; Escape or a click elsewhere closes it, and the arrow keys move between its choices. `MenuGroup` and `MenuChoice` make a set of choices with one chosen; `MenuCheck` a tick box, set in under a group's name. | 11.41, 11.42, 12.56, 12.57 |
 
 `Change` colours a rise as a gain and a fall as a loss. That suits net worth and income. For
 spending, where a rise is the bad direction, `riseIsLoss` turns the colours the other way
@@ -342,6 +344,7 @@ These are requirements 7.20 to 7.24. Settings and the screens before sign-in are
 **The check.** `npm --prefix ui run test:fill` builds the screen and starts the engine on a fresh demo profile, in a new folder under the system's temporary folder. It never touches the owner's data folder.
 - It opens every view of the five tabs in Edge at two sizes: 1280 × 800 (the window's first size) and 2560 × 1440 (the owner's screen, close to maximized).
 - Each view is opened in each period and each Table or Charts choice.
+- The Register and Trades are also measured with a search typed and a heading menu's choice made (Food ticked; Losses), the menu closed again.
 - It runs on every push, in the Checks job.
 
 The code is in `ui/e2e/`:

@@ -7,6 +7,7 @@ whole minor units with a currency, or as nothing when there is no figure.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -33,6 +34,11 @@ CURRENCY = "USD"
 GRID_MONTHS = 12
 LATEST = 10  # transactions on the Overview
 SHOW = ("all", "to_sort", "recurring", "one_time")
+# The Register's columns, each of which sorts the list (requirements 11.41, 11.42), and
+# the longest search taken (design Decision 1).
+SORTS = ("date", "account", "description", "category", "amount")
+ORDERS = ("asc", "desc")
+LONGEST_SEARCH = 100
 PAGE = 100
 LATEST_OTHER = 8  # a vendor's other visits beside the Register
 _FROM = {
@@ -189,15 +195,22 @@ def transactions(
     today: date,
     vendor: str | None = None,
     direction: str | None = None,
+    q: str | None = None,
+    categories: str | None = None,
+    sort: str = "date",
+    order: str | None = None,
 ) -> dict:
     """One page of transactions, newest first, with each one's category and whether it
     repeats, filtered by `show` (requirement 11.21) and, given a vendor's key, to that
     vendor (requirement 11.36). Given a direction too ("in" or "out"), only the vendor's
-    transactions that way are listed, the same ones its vendor panel counts (11.35)."""
+    transactions that way are listed, the same ones its vendor panel counts (11.35).
+    Then searched by `q`, narrowed to `categories` (ids, comma separated) and sorted by
+    `sort` and `order` (requirements 11.40 to 11.42, design Decisions 1 to 3)."""
     if show not in SHOW:
         raise CashFlowProblem("invalid", f"Show is one of {', '.join(SHOW)}.")
     if direction not in (None, "in", "out"):
         raise CashFlowProblem("invalid", "Direction is in or out.")
+    _check_narrowing(q, categories, sort, order)
     held = _read(profile)
     account = None
     if account_id is not None:
@@ -225,13 +238,18 @@ def transactions(
         "recurring": [row for row in mine if row["id"] in repeats],
         "one_time": [row for row in mine if row["id"] not in repeats],
     }[show]
-    pages = max(1, -(-len(chosen) // PAGE))
+    held_before = len(chosen)
+    matched = _narrow(held, chosen, q, categories)
+    matched = _ordered(held, matched, sort, order)
+    pages = max(1, -(-len(matched) // PAGE))
     page = min(max(1, page), pages)
-    listed = chosen[(page - 1) * PAGE : page * PAGE]
+    listed = matched[(page - 1) * PAGE : page * PAGE]
     return {
         "account": account,
         "transactions": [_transaction(held, row, repeats) for row in listed],
-        "total": len(chosen),
+        "total": len(matched),
+        # How many the account, Show and vendor hold before the search and categories (11.43).
+        "of": held_before,
         "to_sort": len(to_sort),
         "page": page,
         "pages": pages,
@@ -240,6 +258,105 @@ def transactions(
         # The vendor the list is narrowed to, by its name (its key when none match), or None.
         "vendor": (held.sorted_by_id[named["id"]].vendor if named else vendor) if vendor else None,
     }
+
+
+def _check_narrowing(q: str | None, categories: str | None, sort: str, order: str | None) -> None:
+    """Refuse a search, categories, sort or order the Register does not take."""
+    if q is not None and len(q) > LONGEST_SEARCH:
+        raise CashFlowProblem("invalid", f"A search is at most {LONGEST_SEARCH} characters.")
+    if categories is not None and not all(part.isdigit() for part in categories.split(",")):
+        raise CashFlowProblem("invalid", "Categories are category ids, separated by commas.")
+    if sort not in SORTS:
+        raise CashFlowProblem("invalid", f"Sort is one of {', '.join(SORTS)}.")
+    if order not in (None, *ORDERS):
+        raise CashFlowProblem("invalid", "Order is asc or desc.")
+
+
+def _typed_amount(word: str) -> tuple[int, int] | None:
+    """The lowest and highest amount, in whole minor units and with the sign ignored, that a
+    typed word as a number names: `48.33` only 4833, `48` from 4800 to 4899. None when the
+    word is not a number (design Decision 2)."""
+    text = word.lstrip("+-").lstrip("$").lstrip("+-")
+    if not re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d{1,2})?|\d+(\.\d{1,2})?", text):
+        return None
+    whole, _, cents = text.replace(",", "").partition(".")
+    if cents:
+        exact = int(whole) * 100 + int(cents.ljust(2, "0"))
+        return exact, exact
+    return int(whole) * 100, int(whole) * 100 + 99
+
+
+def _narrow(held: _Profile, rows: list, q: str | None, categories: str | None) -> list:
+    """The rows whose text holds every typed word, or whose amount is a typed number
+    (requirement 11.40), then only those in the chosen categories (11.41)."""
+    words = (q or "").casefold().split()
+    if words:
+        found = []
+        for row in rows:
+            text = " ".join(
+                (
+                    row["description"] or "",
+                    row["merchant"] or "",
+                    held.sorted_by_id[row["id"]].vendor,
+                )
+            ).casefold()
+            amount = None if row["amount_minor"] is None else abs(row["amount_minor"])
+            for word in words:
+                named = _typed_amount(word)
+                if word in text or (
+                    named is not None and amount is not None and named[0] <= amount <= named[1]
+                ):
+                    continue
+                break
+            else:
+                found.append(row)
+        rows = found
+    if categories:
+        wanted = {int(part) for part in categories.split(",")}
+        unknown = wanted - set(held.choices.categories)
+        if unknown:
+            raise CashFlowProblem("invalid", "That is not one of the categories.")
+        rows = [
+            row
+            for row in rows
+            if (category := held.sorted_by_id[row["id"]].category) is not None
+            and category.id in wanted
+        ]
+    return rows
+
+
+def _ordered(held: _Profile, rows: list, sort: str, order: str | None) -> list:
+    """The rows by one column (requirements 11.41, 11.42). `rows` come newest first, and
+    the sort keeps equal values that way whichever way the column runs. A row with no
+    amount, or no category, is listed last."""
+    backwards = (order or ("desc" if sort == "date" else "asc")) == "desc"
+    if sort == "date":
+        # The posted day, then the id, so that ties keep a fixed order.
+        return sorted(rows, key=lambda row: (row["posted_on"], row["id"]), reverse=backwards)
+    if sort in ("amount", "category"):
+        if sort == "amount":
+
+            def key(row):
+                return row["amount_minor"]
+
+            blank = [row for row in rows if row["amount_minor"] is None]
+        else:
+
+            def key(row):
+                category = held.sorted_by_id[row["id"]].category
+                return (category.group_position, category.position, category.id)
+
+            blank = [row for row in rows if held.sorted_by_id[row["id"]].category is None]
+        blank_ids = {row["id"] for row in blank}
+        rest = [row for row in rows if row["id"] not in blank_ids]
+        return sorted(rest, key=key, reverse=backwards) + blank
+
+    def by_name(row):
+        if sort == "account":
+            return (held.accounts.get(row["account_id"], {}).get("name") or "").casefold()
+        return held.sorted_by_id[row["id"]].vendor.casefold()
+
+    return sorted(rows, key=by_name, reverse=backwards)
 
 
 def vendor_history(profile: OpenProfile, transaction_id: int, today: date) -> dict:

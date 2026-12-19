@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { type Box, LIMITS, largestEmpty, overlaps, pastEdge, percent, usedSquares, widthShare } from "./fill-math";
-import { CHECKED_VIEWS, type Chart, type Measure, choices, choose, measure, open } from "./measure";
+import { CHECKED_VIEWS, type Chart, type Measure, choices, choose, measure, narrow, open } from "./measure";
 import { runDir } from "./run";
 
 /** A page allowed, for now, to break a rule: 7.22 ("empty"), 7.23 ("overlap") or 7.24
@@ -73,6 +73,7 @@ test.beforeAll(async ({ browser }, info) => {
       await choose(page, group, option);
       pages.push({ view, choice: `${group} ${option}`, measure: await measure(page) });
     }
+    if (await narrow(page, view)) pages.push({ view, choice: "searched and filtered", measure: await measure(page) });
   }
   await context.close();
   writeFileSync(kept, JSON.stringify(pages));

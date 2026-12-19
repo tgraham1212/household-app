@@ -239,6 +239,24 @@ sales, dividends, the tax brackets and the net investment income tax are left ou
 next 90 days, with that day, its gain at the latest price, and the tax on the gain if sold
 today and if sold on that day.
 
+## Searching trades
+
+The search on the Trades view keeps the trades that match every word you type. Each word is
+looked for, whatever its case, in the trade's symbol, the name of its security and the name
+of its account. Spaces around the words are ignored, and an empty search keeps every trade.
+
+The Gain choice keeps trades by their result. Gains keeps the trades with a gain above 0.
+Losses keeps the trades with a gain of 0 or below, so a trade that broke even counts as a
+loss. A trade with no known cost has no gain to judge, so it shows only under Any.
+
+The figures, the groups, the list and its total all follow the search and the Gain choice,
+along with the account, term and year choices. The view also says how many trades those
+last three choices hold, before the search and the Gain choice, so you can see how many the
+search left out.
+
+The tax estimate and Long term soon do not follow the search or the Gain choice. They always
+cover every Brokerage trade and lot, because tax is owed on a whole year's sales.
+
 ## Where it shows on the screen
 
 The filters of each view sit at the right of the views row, and every view asks again when a
@@ -248,7 +266,7 @@ refresh ends or a setting changes.
 |---|---|---|
 | Investments › Holdings | All, Retirement or Brokerage; By holding or By account | The value, the gain on what was paid, today's change and the largest holding. Each holding rolled up across accounts, or grouped under each account, with its value, gain, a small line of its price over 2 years (`no prices` when the security has none) and its share as a percentage and a bar, then cash and a total. Below: "Gain by holding" charts each holding's gain since it was bought, largest first, a loss drawn the other way; "What it is in" splits the value, cash included, into Cash, Funds, Single stocks, Bonds and Other by the bank's kind of each security. A click anywhere in a row opens it: the shares and price, the average paid, the gain by term, 24 months of its price with each buy and the average paid, and its lots by account |
 | Investments › Performance | 3M, 6M, YTD, 1Y or 2Y; all accounts, one type or one account | The value, gain, return, the S&P 500's return and dividends for the period. Each account's return against the S&P 500, or its value; the change in value split on one line; the check above, when it names an account; each account's return over 1 and 2 years against the S&P 500 |
-| Investments › Trades | All, Retirement or Brokerage; any term, long or short; the last 2 years or one year | The gain from trades, how many had a gain, the average gain and loss, the average time held and the taxable gain. Each trade as a dot of days held against return, sized by what was paid. Beside it, the tax estimate by year, Long term soon, and the trades by term and by type. Below, each trade sold |
+| Investments › Trades | All, Retirement or Brokerage; any term, long or short; the last 2 years or one year; a search box for symbols, names and accounts | The gain from trades, how many had a gain, the average gain and loss, the average time held and the taxable gain. Each trade as a dot of days held against return, sized by what was paid. Beside it, the tax estimate by year, Long term soon, and the trades by term and by type. Below, each trade sold. Every heading of that list sorts it (a second choice turns the order around; newest sold first to begin with), and the Gain heading opens a menu to show Gains, Losses or Any and to sort by largest gain or largest loss, with a Clear button. While a search, a gain choice or a sort is set, the title shows how many trades match (such as 2 of 10) and Clear all. The search and the Gain choice narrow the figures, the dots, the trades by term and type and the list; the tax estimate and Long term soon stay whole |
 | Settings › Assumptions | | The three tax rates, each from 0% to 60% to 2 decimal places, with Save and Put back the defaults |
 | Settings › Account kinds | | Each investment account's type, Retirement or Brokerage, beside its kind |
 

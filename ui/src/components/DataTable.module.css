@@ -75,3 +75,12 @@
   border-bottom: 3px double var(--color-text);
   font-weight: 600;
 }
+
+/* A small row naming the group of the rows below it. */
+.group th {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: left;
+}

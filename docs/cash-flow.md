@@ -124,6 +124,47 @@ and loans counted as owed, plus each home's value today. The rules are Calcs 7 t
 `docs/calculations.md`. Its line, and the figure its change is from, are the month ends of
 Assets › Net worth (Calc 17, `docs/assets.md`), so the two views agree.
 
+## Searching and sorting the Register
+
+The Register can be searched, narrowed to some categories and sorted by any column. The
+engine does this over every transaction, not only the page on the screen, and then hands
+over 100 at a time.
+
+**The order of the work.** The account, then the vendor, then Show, then the search, then
+the categories, then the sort, then the page.
+
+**The search.** The typed text is cut into words at the spaces. A transaction is found when
+every word appears, in any order and with capital letters ignored, in its description, in
+its merchant as the bank gave it, or in its vendor's name. "farmers market" finds "Saturday
+Farmers Market".
+
+A word that reads as a number, such as `48.33`, `$48.33`, `-48.33`, `1,204` or `48`, also
+finds transactions by amount, whether the money went in or out. With cents it finds that
+exact amount. Without cents it finds the whole dollar, so `48` finds everything from 48.00
+to 48.99. The word is still looked for as text too, so `7702` finds a card number in a
+description. A transaction with no amount can only be found by its words. An empty search,
+or one of only spaces, is no search. A search can be up to 100 characters.
+
+**Categories.** The Register can be narrowed to the categories listed, by their ids. A
+transaction is kept when its category is one of them. A transaction still to sort is kept
+only when no categories are listed. A category that is not one of the profile's is refused.
+
+**Sorting.** Each column sorts the list, and turning the order around reverses it.
+- Date: the day it posted, newest first. Transactions on the same day keep a fixed order.
+- Account: by the account's name.
+- Description: by the vendor's name, capital letters ignored.
+- Category: the owner's order of groups, then the owner's order of categories inside each
+  group, as set in Settings › Categories. A transaction still to sort comes last.
+- Amount: the largest amount out comes first, and turned around the largest amount in. A
+  transaction with no amount comes last.
+
+Whatever the column, transactions with equal values stay newest first.
+
+**The counts.** `total` is how many transactions match, and the pages are made from those.
+`of` is how many the account, vendor and Show hold before the search and the categories,
+so a screen can say "26 of 649". The count shown beside To sort stays the count before the
+search.
+
 ## Where each figure shows
 
 Each view's screen is in `ui/src/screens/`, named in the last column.
@@ -136,7 +177,7 @@ Each view's screen is in `ui/src/screens/`, named in the last column.
 | Cash flow › By category | `GET /api/cash-flow/by-category` | One group's or category's 12 months as a chart, a group's categories' shares, each month against its usual month, and its transactions | `ByCategoryScreen.tsx` |
 | Cash flow › By category, Income chosen | `GET /api/cash-flow/income` | Income from each source in each of 12 months as a chart, each source's 12 months and share, each month against a usual month of income, and the deposits of the 12 months | `ByCategoryIncome.tsx` |
 | Cash flow › Recurring | `GET /api/cash-flow/recurring` | Recurring items by rhythm with their due days over 12 months, money in and out a month, bills due in the next 30 days, bills by month, and vendors to sort (Calc 6) | `RecurringScreen.tsx` |
-| Cash flow › Register | `GET /api/transactions`, `GET /api/transactions/{id}/vendor` | Each transaction's category, where it came from, its vendor and bank label, and how often it repeats; filters All, To sort, Recurring and One-time; the account list, which names only accounts with at least one transaction (the chosen one stays, even with none); under the chosen transaction, its vendor: how many times seen and since when, the usual visit and rhythm, the last 12 months' total with a bar for each month, and the 8 latest other times (Calc 4); "Show all N in the list" lists only that vendor's transactions across all accounts, with the vendor named beside the filters until it is cleared | `TransactionsScreen.tsx`, `TransactionPanel.tsx` |
+| Cash flow › Register | `GET /api/transactions`, `GET /api/transactions/{id}/vendor` | Each transaction's category, where it came from, its vendor and bank label, and how often it repeats; filters All, To sort, Recurring and One-time; the account list, which names only accounts with at least one transaction (the chosen one stays, even with none); under the chosen transaction, its vendor: how many times seen and since when, the usual visit and rhythm, the last 12 months' total with a bar for each month, and the 8 latest other times (Calc 4); "Show all N in the list" lists only that vendor's transactions across all accounts, with the vendor named beside the filters until it is cleared; a search box in the list's title line (descriptions, vendors and amounts); every heading but Repeats sorts the list, a second choice turning its order around, with an arrow on the heading in use; the Category heading opens a menu that sorts by group, then category, and ticks groups and categories to list only theirs (Clear empties the ticks); while anything is set the title shows how many match out of how many the account and filters hold, with Clear all | `TransactionsScreen.tsx`, `TransactionPanel.tsx`, `views.tsx` |
 | Settings › Categories | `GET /api/categories` | Groups and categories, vendor rules, and the bank labels seen in the last 12 months | `CategoriesScreen.tsx` |
 
 Your changes are made through the requests that change local records, listed in

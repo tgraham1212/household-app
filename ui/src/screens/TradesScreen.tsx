@@ -5,8 +5,22 @@
 
 import type { ReactNode } from "react";
 
-import type { AccountChoice, Amount, SoldChoice, TermChoice, Trade, Trades, YearTax } from "../api/client";
+import type {
+  AccountChoice,
+  Amount,
+  SoldChoice,
+  SortOrder,
+  TermChoice,
+  Trade,
+  Trades,
+  TradesColumn,
+  TradesNarrowing,
+  YearTax,
+} from "../api/client";
+import { Button } from "../components/Button";
+import { ColumnHeading, MenuChoice, MenuGroup, ariaSort } from "../components/ColumnHeading";
 import tableStyles from "../components/DataTable.module.css";
+import { SearchBox } from "../components/SearchBox";
 import { FigureRow } from "../components/FigureRow";
 import { Panel } from "../components/Panel";
 import { WordChoice } from "../components/WordChoice";
@@ -28,8 +42,15 @@ import {
 } from "./investmentParts";
 import viewStyles from "./views.module.css";
 
+/** Trades with no search, any gain, newest sold first (requirement 12.58). */
+export const TRADES_UNNARROWED: TradesNarrowing = { q: "", gain: "any", sort: "sold", order: "desc" };
+
 export interface TradesScreenProps {
   trades: Trades;
+  /** The search, gain choice and sort now (requirements 12.55 to 12.58). */
+  narrow?: TradesNarrowing;
+  /** Search, filter or sort; the engine is asked again for a new search or gain choice. */
+  onNarrow?: (narrow: TradesNarrowing) => void;
 }
 
 const TERM_OPTIONS = [
@@ -47,6 +68,8 @@ export function TradesChoice({
   onAccounts,
   onTerm,
   onSold,
+  narrow = TRADES_UNNARROWED,
+  onNarrow,
 }: {
   trades: Pick<Trades, "years"> | null;
   accounts: AccountChoice;
@@ -55,6 +78,9 @@ export function TradesChoice({
   onAccounts: (accounts: AccountChoice) => void;
   onTerm: (term: TermChoice) => void;
   onSold: (sold: SoldChoice) => void;
+  /** The search now, and a way to change it; the search box sits after Sold (12.55). */
+  narrow?: TradesNarrowing;
+  onNarrow?: (narrow: TradesNarrowing) => void;
 }) {
   return (
     <span className={styles.controls}>
@@ -73,6 +99,12 @@ export function TradesChoice({
           </option>
         ))}
       </select>
+      <SearchBox
+        label="Search trades"
+        placeholder="Search symbols, names and accounts"
+        value={narrow.q}
+        onSearch={(q) => onNarrow?.({ ...narrow, q })}
+      />
     </span>
   );
 }
@@ -132,7 +164,7 @@ const DOT_COLORS: Record<keyof typeof TYPE_NAMES, ColorToken> = { brokerage: "ca
 
 const tradeName = (trade: Pick<Trade, "symbol" | "name">) => trade.symbol ?? trade.name;
 
-function EachTrade({ trades }: { trades: Trades }) {
+function EachTrade({ trades, narrow }: { trades: Trades; narrow: TradesNarrowing }) {
   const drawn = trades.trades.filter((trade) => trade.return !== null && trade.paid !== null && trade.gain !== null);
   const dots = drawn.map((trade) => ({
     label: tradeName(trade),
@@ -166,7 +198,9 @@ function EachTrade({ trades }: { trades: Trades }) {
             )}
           </ChartBox>
         ) : (
-          <p className={styles.quiet}>No trades sold with these choices.</p>
+          <p className={styles.quiet}>
+            {narrow.q !== "" || narrow.gain !== "any" ? "No trades match." : "No trades sold with these choices."}
+          </p>
         )}
       </Panel>
     </div>
@@ -377,40 +411,195 @@ function ByGroup({ trades }: { trades: Trades }) {
   );
 }
 
-const SOLD_COLUMNS: [string, "left" | "right"][] = [
-  ["Account", "left"],
-  ["Bought", "left"],
-  ["Sold", "left"],
-  ["Held", "right"],
-  ["Shares", "right"],
-  ["Paid", "right"],
-  ["Sold for", "right"],
-  ["Gain", "right"],
-  ["Gain %", "right"],
-  ["Term", "left"],
+/** The columns of Trades sold, in order: what sorts them, their name and their side. */
+const SOLD_COLUMNS: [TradesColumn, string, "left" | "right"][] = [
+  ["symbol", "Symbol", "left"],
+  ["account", "Account", "left"],
+  ["bought", "Bought", "left"],
+  ["sold", "Sold", "left"],
+  ["held", "Held", "right"],
+  ["shares", "Shares", "right"],
+  ["paid", "Paid", "right"],
+  ["sold_for", "Sold for", "right"],
+  ["gain", "Gain", "right"],
+  ["return", "Gain %", "right"],
+  ["term", "Term", "left"],
 ];
 
-function TradesSold({ trades }: { trades: Trades }) {
+/** Words sort A to Z first; dates, time held and every number start with the newest or largest. */
+const FIRST_ORDER: Record<TradesColumn, SortOrder> = {
+  symbol: "asc",
+  account: "asc",
+  bought: "desc",
+  sold: "desc",
+  held: "desc",
+  shares: "desc",
+  paid: "desc",
+  sold_for: "desc",
+  gain: "desc",
+  return: "desc",
+  term: "asc",
+};
+
+/** What a trade is sorted by in a column; null when it has no value, which sorts last either way. */
+function sortKey(trade: Trade, column: TradesColumn): string | number | null {
+  switch (column) {
+    case "symbol":
+      return tradeName(trade).toLowerCase();
+    case "account":
+      return trade.account.name.toLowerCase();
+    case "bought":
+      return trade.bought;
+    case "sold":
+      return trade.sold;
+    case "held":
+      return trade.days_held;
+    case "shares":
+      return Number(trade.shares);
+    case "paid":
+      return trade.paid?.minor ?? null;
+    case "sold_for":
+      return trade.sold_for.minor;
+    case "gain":
+      return trade.gain?.minor ?? null;
+    case "return":
+      return trade.return;
+    case "term":
+      return termWords(trade.term);
+  }
+}
+
+/** The trades in the order chosen (requirement 12.57); equal values stay newest sold first. */
+function sortedTrades(list: Trade[], column: TradesColumn, order: SortOrder): Trade[] {
+  const way = order === "asc" ? 1 : -1;
+  return [...list].sort((one, other) => {
+    const a = sortKey(one, column);
+    const b = sortKey(other, column);
+    if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+    if (a !== b) return (a < b ? -1 : 1) * way;
+    return one.sold < other.sold ? 1 : one.sold > other.sold ? -1 : 0;
+  });
+}
+
+/** A search, a gain choice or a sort is set (requirement 12.58). */
+const isNarrowed = (narrow: TradesNarrowing) =>
+  narrow.q !== "" ||
+  narrow.gain !== "any" ||
+  narrow.sort !== TRADES_UNNARROWED.sort ||
+  narrow.order !== TRADES_UNNARROWED.order;
+
+/** The Gain heading's menu: what to show, how to sort, and a Clear that undoes the gain choice. */
+function gainMenu(narrow: TradesNarrowing, onNarrow: (narrow: TradesNarrowing) => void, close: () => void) {
+  // Each choice closes the menu, so the list is seen at once.
+  const show = (gain: TradesNarrowing["gain"]) => {
+    onNarrow({ ...narrow, gain });
+    close();
+  };
+  const sort = (order: SortOrder) => {
+    onNarrow({ ...narrow, sort: "gain", order });
+    close();
+  };
+  const clear = () => {
+    const byGain = narrow.sort === "gain";
+    onNarrow({
+      ...narrow,
+      gain: "any",
+      sort: byGain ? TRADES_UNNARROWED.sort : narrow.sort,
+      order: byGain ? TRADES_UNNARROWED.order : narrow.order,
+    });
+    close();
+  };
   return (
-    <Panel title="Trades sold" note="gains matched first in, first out">
-      {trades.trades.length === 0 ? (
-        <p className={styles.quiet}>No trades sold with these choices.</p>
+    <>
+      <MenuGroup label="Show">
+        <MenuChoice checked={narrow.gain === "gains"} onChoose={() => show("gains")}>
+          Gains
+        </MenuChoice>
+        <MenuChoice checked={narrow.gain === "losses"} onChoose={() => show("losses")}>
+          Losses
+        </MenuChoice>
+        <MenuChoice checked={narrow.gain === "any"} onChoose={() => show("any")}>
+          Any
+        </MenuChoice>
+      </MenuGroup>
+      <MenuGroup label="Sort">
+        <MenuChoice checked={narrow.sort === "gain" && narrow.order === "desc"} onChoose={() => sort("desc")}>
+          Largest gain first
+        </MenuChoice>
+        <MenuChoice checked={narrow.sort === "gain" && narrow.order === "asc"} onChoose={() => sort("asc")}>
+          Largest loss first
+        </MenuChoice>
+      </MenuGroup>
+      <div className={styles.menuEnd}>
+        <Button compact onClick={clear}>
+          Clear
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function TradesSold({
+  trades,
+  narrow,
+  onNarrow,
+}: {
+  trades: Trades;
+  narrow: TradesNarrowing;
+  onNarrow: (narrow: TradesNarrowing) => void;
+}) {
+  const list = sortedTrades(trades.trades, narrow.sort, narrow.order);
+  const sortedBy = (column: TradesColumn) => (narrow.sort === column ? narrow.order : null);
+  const choose = (column: TradesColumn) =>
+    onNarrow({
+      ...narrow,
+      sort: column,
+      order: narrow.sort === column ? (narrow.order === "asc" ? "desc" : "asc") : FIRST_ORDER[column],
+    });
+  const beside = isNarrowed(narrow) && (
+    <span className={styles.count}>
+      <span>
+        <strong>{trades.figures.count}</strong> of {trades.of}
+      </span>
+      <Button kind="link" onClick={() => onNarrow(TRADES_UNNARROWED)}>
+        Clear all
+      </Button>
+    </span>
+  );
+  return (
+    <Panel title="Trades sold" note="gains matched first in, first out" beside={beside}>
+      {list.length === 0 ? (
+        <p className={styles.quiet}>{narrow.q !== "" || narrow.gain !== "any" ? "No trades match." : "No trades sold with these choices."}</p>
       ) : (
-        <div className={styles.scroll}>
+        <div className={`${styles.scroll} ${styles.soldScroll}`}>
           <table className={tableStyles.table}>
             <caption className={tableStyles.caption}>Each trade sold, newest first</caption>
             <thead>
               <tr>
-                <Heading align="left">Symbol</Heading>
-                {SOLD_COLUMNS.map(([name, align]) => (
-                  <Heading key={name} align={align}>
-                    {name}
-                  </Heading>
+                {SOLD_COLUMNS.map(([column, name, align]) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className={tableStyles.heading}
+                    data-align={align}
+                    aria-sort={ariaSort(sortedBy(column))}
+                  >
+                    {column === "gain" ? (
+                      <ColumnHeading
+                        label={name}
+                        sorted={sortedBy(column)}
+                        filtered={narrow.gain !== "any"}
+                        menu={(close) => gainMenu(narrow, onNarrow, close)}
+                      />
+                    ) : (
+                      <ColumnHeading label={name} sorted={sortedBy(column)} onSort={() => choose(column)} />
+                    )}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {trades.trades.map((trade) => (
+              {list.map((trade) => (
                 <tr key={`${trade.account.id} ${tradeName(trade)} ${trade.bought} ${trade.sold}`}>
                   <th scope="row" className={tableStyles.cell} data-align="left" title={trade.name}>
                     {tradeName(trade)}
@@ -456,19 +645,19 @@ function TradesSold({ trades }: { trades: Trades }) {
   );
 }
 
-export function TradesScreen({ trades }: TradesScreenProps) {
+export function TradesScreen({ trades, narrow = TRADES_UNNARROWED, onNarrow = () => {} }: TradesScreenProps) {
   return (
     <div className={styles.stack}>
       <Figures trades={trades} />
       <div className={styles.chartAndStack}>
-        <EachTrade trades={trades} />
+        <EachTrade trades={trades} narrow={narrow} />
         <div className={styles.stack}>
           <Taxes trades={trades} />
           <Soon trades={trades} />
           <ByGroup trades={trades} />
         </div>
       </div>
-      <TradesSold trades={trades} />
+      <TradesSold trades={trades} narrow={narrow} onNarrow={onNarrow} />
     </div>
   );
 }
