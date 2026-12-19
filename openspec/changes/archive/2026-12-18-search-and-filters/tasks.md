@@ -102,7 +102,7 @@ This plan merges on its own. The build goes in a new branch and pull request onc
 
   Verify that the feature-docs and requirements checks pass.
 - [x] 6.4 Take screenshots of both screens on the demo profile with a search and a filter on, for the pull request.
-- [ ] 6.5 Remind the owner of the in-person check, on the demo profile and then their own:
+- [x] 6.5 Remind the owner of the in-person check, on the demo profile and then their own:
   - search a vendor and an amount;
   - tick a group;
   - sort by each heading;
