@@ -46,7 +46,7 @@ I build this alone, in order, without helpers: it is small and every group touch
 
   Check that no placeholder is left in the named tests.
 - [x] 4.2 On the demo profile, take a screenshot of Settings › Connections, which shows nothing new because the demo has no connections. Then open the pull request, with "Closes #35." in its body.
-- [ ] 4.3 Remind the owner of the in-person check on their own profile:
+- [x] 4.3 Remind the owner of the in-person check on their own profile:
   - sign in, and see "Refreshing…" in the header, then fresh data;
   - lock and unlock, and see a refresh start again;
   - close the app and reopen it, and read Last refresh in Settings › Connections;
