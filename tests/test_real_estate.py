@@ -356,6 +356,14 @@ def test_rentcast_and_zillow_are_contacted_only_on_request(engine, store, double
     assert result["home_values"] == "1 home value was read."
     assert (len(rentcast.requests), len(zillow.requests)) == (1, 1)
 
+    # Signing in again starts a refresh (requirement 10.30): the estimate is not due again
+    # this month and the index was read today, so nothing more is asked; nor by views after.
+    assert client.delete("/api/profiles/open").status_code == 200
+    assert sign_in(client, "home").status_code == 200
+    assert client.get("/api/connections").json()["refresh"]["state"] == "finished"
+    assert client.get("/api/properties").status_code == 200
+    assert (len(rentcast.requests), len(zillow.requests)) == (1, 1)
+
     # The demo profile holds no connection: its refresh sends nothing, and its estimates and
     # index stay as they are.
     rentcast.requests.clear()

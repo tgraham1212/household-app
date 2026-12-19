@@ -273,9 +273,17 @@ def create_app(
     session = session_key.Session(start_key)
     app.state.session = session
     profiles = store if store is not None else ProfileStore(data_dir)
-    sign_in = SignIn(profiles, copy_to_clipboard, confirm_windows)
-    app.state.sign_in = sign_in
     refresher = refresher if refresher is not None else Refresher(profiles, today=today)
+
+    def refresh_on_open(profile) -> None:
+        """A refresh of each profile opened, if it has a connection (requirement 10.30)."""
+        if not connection_store.has_connections(profile):
+            return
+        working_for["refresh"] = profile
+        refresher.start_after(profile)
+
+    sign_in = SignIn(profiles, copy_to_clipboard, confirm_windows, on_open=refresh_on_open)
+    app.state.sign_in = sign_in
     if linking is None and open_browser is not None:
         linking = Linking(open_browser=open_browser)
     # A refresh or a linking page belongs to the profile it was started for. This is that

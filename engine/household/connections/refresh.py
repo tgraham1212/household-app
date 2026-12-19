@@ -557,6 +557,8 @@ class Refresher:
         self._today, self._now, self._run = today, now, run
         self._lock = threading.Lock()
         self._state: dict = {"state": "idle"}
+        # The profile whose refresh starts when the running one ends (requirement 10.30).
+        self._waiting: OpenProfile | None = None
         # Tiingo requests sent in the last hour, across this app's refreshes (12.5).
         self._budget = market.Budget()
 
@@ -581,6 +583,25 @@ class Refresher:
                 raise ConnectionProblem("busy", "A refresh is already running.")
             self._state = {"state": "running", "institution": None}
         self._run(lambda: self._work(profile))
+
+    def start_after(self, profile: OpenProfile) -> None:
+        """Start a refresh of `profile`, or, while one is running, as soon as it ends.
+
+        For the refresh at sign-in and unlock (requirement 10.30): a refresh of a profile
+        that has just locked may still be ending. Only one waits; a newer one replaces it.
+        """
+        with self._lock:
+            if self._state.get("state") == "running":
+                self._waiting = profile
+                return
+        self.start(profile)
+
+    def _next(self) -> None:
+        """Start the refresh that was waiting, if its profile is still open."""
+        with self._lock:
+            waiting, self._waiting = self._waiting, None
+        if waiting is not None and not waiting.closed:
+            self.start(waiting)
 
     def _work(self, profile: OpenProfile) -> None:
         at = self._now()
@@ -609,3 +630,4 @@ class Refresher:
             result.setdefault("at", at)
             _keep(profile, result)
         self._set(state="finished", result=result)
+        self._next()

@@ -67,8 +67,8 @@ Each figure is in `docs/calculations.md`:
 
 ## In a refresh
 
-Home values are read only during a refresh you start, of a profile with at least one
-connection, after the accounts and market prices (`docs/connected-accounts.md`). Opening a
+Home values are read only during a refresh, which you start or which starts when you sign
+in or unlock, of a profile with at least one connection, after the accounts and market prices (`docs/connected-accounts.md`). Opening a
 view or saving a property sends nothing.
 
 - **RentCast** is asked for a property valued by RentCast that holds no estimate for its

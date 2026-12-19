@@ -2,8 +2,9 @@
 
 The app reads your accounts from the institutions that hold them: balances, transactions,
 investment positions and activity, and card and loan details. It reads them through Plaid, a
-service that holds the connection to each bank and broker. It reads only when you ask, and
-it has no way to change anything at an institution (`docs/read-only.md`).
+service that holds the connection to each bank and broker. It reads when you ask, and when
+you sign in or unlock, and it has no way to change anything at an institution
+(`docs/read-only.md`).
 
 - **Code:** `engine/household/sources/plaid.py` (reads one login at Plaid),
   `engine/household/connections/convert.py` (turns Plaid's answers into the app's records),
@@ -141,6 +142,11 @@ logins. Until the 10 are no longer a limit, refresh on the PC that holds the tok
 reinstall of Windows loses the tokens too: Credential Manager is not backed up by the app.
 
 ## The refresh
+
+A refresh starts when you choose Refresh, and by itself each time you sign in, unlock or set
+a new password, if the profile has at least one connection (requirement 10.30). A profile
+with none, such as the demo, starts none. If the app was locked during a refresh and is
+unlocked straight away, the new refresh waits for that one to stop, then starts.
 
 One refresh runs at a time, in the background. For each connection in turn:
 

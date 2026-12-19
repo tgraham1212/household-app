@@ -71,8 +71,9 @@ safety copy. See `docs/statement-import.md`.
 ## What leaves your PC
 
 Four outside parties are contacted: Plaid, when you choose Take over, Connect, Renew or
-Refresh, and Tiingo, RentCast and Zillow, during a Refresh. Starting the app, signing in,
-opening a view or importing a bank's file sends nothing: `test_import_stays_local` fails if
+Refresh, and Tiingo, RentCast and Zillow, during a refresh. A refresh also starts by itself
+when you sign in or unlock a profile with at least one connection. Starting the app, signing
+in to a profile with no connections, opening a view or importing a bank's file sends nothing: `test_import_stays_local` fails if
 an import tries to contact anything.
 
 | Sent to Plaid | Why |

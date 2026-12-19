@@ -18,15 +18,16 @@ I build this alone, in order, without helpers: it is small and every group touch
 
 ## 2. Refresh at sign-in and unlock (10.30, 10.5, 12.3, 13.8)
 
-- [ ] 2.1 Test first: write `tests/test_refresh.py::test_refresh_starts_at_sign_in` (replacing the placeholder). It covers:
+- [x] 2.1 Test first: write `tests/test_refresh.py::test_refresh_starts_at_sign_in` (replacing the placeholder). It covers:
   - sign-in, unlock and password reset each start a refresh of a profile with connections;
   - a profile with 0 connections starts none;
   - an unlock while the locked profile's refresh is still ending starts the new one after it.
 
   Widen `test_plaid_is_contacted_only_on_request`, `tests/test_market_prices.py::test_tiingo_is_contacted_only_on_request` and `tests/test_real_estate.py::test_rentcast_and_zillow_are_contacted_only_on_request` to the new scenarios: 0 requests at sign-in with 0 connections; requests only until the sign-in's refresh ends. Verify that the new cases fail before the build.
-- [ ] 2.2 Give `SignIn` an "on open" hook called at the end of `_hold`, and `Refresher` a `start_after` that waits for a running refresh (Decisions 1 and 2). Connect them in `create_app`, setting `working_for["refresh"]`. Verify with 2.1, `tests/test_read_only.py`, `tests/test_privacy.py` and the whole `uv run pytest`.
-- [ ] 2.3 Screen: a `SignedIn.test.tsx` case. After sign-in, the connections answer says a refresh is running; the header shows "Refreshing…", and the open view asks again when it ends. The existing polling should already do this, so the test only proves it. Verify with `npx vitest run src/SignedIn.test.tsx`.
-- [ ] 2.4 Docs: `docs/connected-accounts.md` and `docs/read-only.md` (or wherever "sends nothing" is written, such as `docs/investments.md` and `docs/assets.md`) say that a refresh starts at sign-in and unlock. Add a row to `docs/local-api.md` if an answer changed. Verify that the feature-docs check passes.
+- [x] 2.2 Give `SignIn` an "on open" hook called at the end of `_hold`, and `Refresher` a `start_after` that waits for a running refresh (Decisions 1 and 2). Connect them in `create_app`, setting `working_for["refresh"]`. Verify with 2.1, `tests/test_read_only.py`, `tests/test_privacy.py` and the whole `uv run pytest`.
+- [x] 2.3 Screen: a `SignedIn.test.tsx` case. After sign-in, the connections answer says a refresh is running; the header shows "Refreshing…", and the open view asks again when it ends. The existing polling should already do this, so the test only proves it. Verify with `npx vitest run src/SignedIn.test.tsx`.
+  - Note: the test went into `ui/src/App.test.tsx`, beside the header's Refresh test, which already has the stand-in engine this needs.
+- [x] 2.4 Docs: `docs/connected-accounts.md` and `docs/read-only.md` (or wherever "sends nothing" is written, such as `docs/investments.md` and `docs/assets.md`) say that a refresh starts at sign-in and unlock. Add a row to `docs/local-api.md` if an answer changed. Verify that the feature-docs check passes.
 
 ## 3. Backup copies one a day for 30 days (9.7)
 
