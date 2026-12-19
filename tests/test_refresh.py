@@ -576,10 +576,6 @@ def test_plaid_is_contacted_only_on_request(started, store, double):
     assert double.paths() == asked, "nothing is sent after the refresh ends"
 
 
-# Planned by the refresh-on-sign-in change (#35); each is written when it is built.
-PLANNED = "planned in openspec/changes/refresh-on-sign-in, written when it is built"
-
-
 # -- requirement 10.29 -----------------------------------------------------------
 
 
