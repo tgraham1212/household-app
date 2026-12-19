@@ -109,15 +109,20 @@ The app SHALL copy a profile's file to the backup folder at each sign-in at whic
 - **WHEN** `home` is opened and its file is identical to the newest copy
 - **THEN** the backup folder gains 0 copies
 
-### Requirement: 9.7 The 30 newest backup copies are kept
-The app SHALL keep the 30 newest backup copies of each profile.
+### Requirement: 9.7 One backup copy a day is kept for 30 days
+The app SHALL keep, for each profile, only the newest backup copy of each day, for the 30 newest days on which copies were made, so a later copy on the same day replaces the earlier one.
 
+**Rationale:** A refresh now starts at every sign-in and unlock (10.30), so the file changes before nearly every sign-in. Keeping the 30 newest copies would then reach back only a few days; one a day keeps a month.
 **Traces to:** 9
-**Verified by:** Test: `tests/test_backup.py::test_thirty_backup_copies_are_kept`
+**Verified by:** Test: `tests/test_backup.py::test_one_backup_copy_a_day_is_kept`
+
+#### Scenario: A second sign-in on the same day
+- **WHEN** a profile has a backup copy made this morning and a copy is made this afternoon
+- **THEN** the folder holds this afternoon's copy and not this morning's
 
 #### Scenario: A thirty-first backup copy is made
-- **WHEN** a profile has 30 backup copies and another is made
-- **THEN** the folder holds 30 copies and the oldest of the earlier 30 is gone
+- **WHEN** a profile has copies from 30 different days and a copy is made on a new day
+- **THEN** the folder holds 30 copies, one for each of the 30 newest days, and the oldest day's copy is gone
 
 ### Requirement: 9.8 A missed backup is reported
 The app SHALL report, on the screen of the open profile, each sign-in at which no backup copy could be made.

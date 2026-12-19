@@ -35,14 +35,14 @@ Each request to Tiingo SHALL carry only a symbol, a range of dates and the app's
 - **THEN** each is a GET to `https://api.tiingo.com/tiingo/daily/<symbol>/prices` with a start date and an end date, the key is in a header, and no account name, quantity or amount appears in any of them
 
 ### Requirement: 12.3 Tiingo is contacted only when the owner asks
-The app SHALL send requests to Tiingo only while carrying out a refresh that the owner asked for, of a profile with 1 or more connections.
+The app SHALL send requests to Tiingo only while carrying out a refresh of a profile with 1 or more connections that the owner asked for, or that the owner's signing in or unlocking started (10.30).
 
-**Rationale:** The owner decides when data moves; opening a view sends nothing.
+**Rationale:** The owner decides when data moves: by asking, or by opening the profile. Opening a view sends nothing.
 **Traces to:** 12, 2
 **Verified by:** Test: `tests/test_market_prices.py::test_tiingo_is_contacted_only_on_request`
 
 #### Scenario: Starting, signing in and opening the views
-- **WHEN** the app is started, a profile is signed in to, and Holdings, Performance and Trades are opened
+- **WHEN** the app is started, a profile with no connections is signed in to, and Holdings, Performance and Trades are opened
 - **THEN** 0 requests have been sent to Tiingo
 
 #### Scenario: The demo profile
