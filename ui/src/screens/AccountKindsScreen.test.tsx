@@ -47,3 +47,7 @@ test("sets retirement or brokerage", () => {
   fireEvent.change(rollover, { target: { value: "" } });
   expect(onSetType).toHaveBeenLastCalledWith(6, null);
 });
+
+// Planned by the fund-kinds change (#77); written when it is built.
+test.todo("sets each fund's kind");
+test.todo("sends a split only when it adds up to 100");
