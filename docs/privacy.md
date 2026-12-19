@@ -43,7 +43,7 @@ independent safeguards each block a leak on their own, so one mistake is not eno
 |---|---|
 | Profiles (one encrypted file each, `<name>.household`) | `%APPDATA%\HouseholdApp\profiles\` |
 | Safety copies of profiles (encrypted, the 10 newest of each) | `%APPDATA%\HouseholdApp\safety-copies\` |
-| Backup copies of profiles (encrypted, the 30 newest of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
+| Backup copies of profiles (encrypted, one a day for the 30 newest days of each) | The backup folder you set, for example `D:\Household backups\`. See `docs/backups.md`. |
 | Which profile was used last, where the backup folder is, and how many requests were sent to RentCast this month | `%APPDATA%\HouseholdApp\settings.json` |
 | How many wrong passwords were typed in a row for each profile, and when | `%APPDATA%\HouseholdApp\attempts.json` |
 | The app's keys at Plaid (`plaid-client-id`, `plaid-secret`), a random label Plaid requires (`plaid-user-id`), the list of logins held on this PC (`plaid-items`) and one access token per login (`plaid-access:<login id>`) | Windows Credential Manager, under the name `HouseholdApp`. See `docs/connected-accounts.md`. |
@@ -71,8 +71,9 @@ safety copy. See `docs/statement-import.md`.
 ## What leaves your PC
 
 Four outside parties are contacted: Plaid, when you choose Take over, Connect, Renew or
-Refresh, and Tiingo, RentCast and Zillow, during a Refresh. Starting the app, signing in,
-opening a view or importing a bank's file sends nothing: `test_import_stays_local` fails if
+Refresh, and Tiingo, RentCast and Zillow, during a refresh. A refresh also starts by itself
+when you sign in or unlock a profile with at least one connection. Starting the app, signing
+in to a profile with no connections, opening a view or importing a bank's file sends nothing: `test_import_stays_local` fails if
 an import tries to contact anything.
 
 | Sent to Plaid | Why |

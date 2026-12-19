@@ -493,6 +493,26 @@ export const refreshResult: RefreshResult = {
 };
 
 
+/** The connections as the engine answers them once the app is opened again: no refresh in
+ * memory, so the result kept in the profile from before (requirement 10.29). */
+export const connectionsReopened: Connections = {
+  ...connections,
+  refresh: {
+    state: "finished",
+    result: {
+      at: "2026-12-15T08:05:00Z",
+      stored: true,
+      connections: [
+        { institution: "Harbor Credit Union", ok: true, message: "Nothing new.", notes: [] },
+        { institution: "Lakeshore Bank", ok: true, message: "2 new transactions.", notes: [] },
+      ],
+      message: "All connections were read.",
+      prices: "Market prices: 11 symbols read.",
+      home_values: "RentCast refused the key.",
+    },
+  },
+};
+
 // -- cash flow (docs/cash-flow.md) -----------------------------------------------
 
 /** The sample's today: the demo's last day. */

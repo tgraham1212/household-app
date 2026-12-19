@@ -2,8 +2,9 @@
 
 The app reads your accounts from the institutions that hold them: balances, transactions,
 investment positions and activity, and card and loan details. It reads them through Plaid, a
-service that holds the connection to each bank and broker. It reads only when you ask, and
-it has no way to change anything at an institution (`docs/read-only.md`).
+service that holds the connection to each bank and broker. It reads when you ask, and when
+you sign in or unlock, and it has no way to change anything at an institution
+(`docs/read-only.md`).
 
 - **Code:** `engine/household/sources/plaid.py` (reads one login at Plaid),
   `engine/household/connections/convert.py` (turns Plaid's answers into the app's records),
@@ -142,6 +143,11 @@ reinstall of Windows loses the tokens too: Credential Manager is not backed up b
 
 ## The refresh
 
+A refresh starts when you choose Refresh, and by itself each time you sign in, unlock or set
+a new password, if the profile has at least one connection (requirement 10.30). A profile
+with none, such as the demo, starts none. If the app was locked during a refresh and is
+unlocked straight away, the new refresh waits for that one to stop, then starts.
+
 One refresh runs at a time, in the background. For each connection in turn:
 
 1. The login's state and products (`/item/get`). A login that is no longer read-only, or
@@ -168,6 +174,14 @@ Everything read is held in memory until then. Then:
 - If Plaid could not be reached for any connection, or the profile was locked during the
   refresh, nothing at all is written, and no prices or home values are asked for.
 
+**The result is kept.** When a refresh ends, what it said is kept in the profile, in place of
+the one before: when it ran, the overall line, the prices and home-values lines, and one line
+for each connection (requirement 10.29). Settings › Connections › Last refresh shows it, also
+after the app is closed or locked and opened again. This is a small save of its own, with no
+safety copy. Every result is kept, including "There are no connections to refresh.", Plaid
+not being reached and an unexpected error. A refresh stopped by the profile locking is not
+kept, since a locked profile cannot be written, so the result before it stays.
+
 Step 4 or 5 may be refused on its own: the institution does not offer it, or Plaid is still
 collecting it. That part is then noted in the result and the rest of the connection is
 stored.
@@ -191,6 +205,7 @@ In the profile's database (`docs/profiles.md`), converted by Calc 3:
 | `positions` | Quantity, price and its date, value, cost basis | One set per account per day, replaced as a whole by a second refresh that day |
 | `investment_activity` | Date, kind, quantity, price, amount, fees | Once each; never removed |
 | `card_details`, `loan_details` | Statement balance, minimum payment, due dates, interest rate; for a loan, also its maturity date, original amount and term | The latest only |
+| `last_refresh` | What the latest refresh said: when it ran, its lines, and each connection's line, as JSON | One row; each finished refresh replaces it |
 
 ## From a terminal
 

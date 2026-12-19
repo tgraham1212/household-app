@@ -7,6 +7,7 @@ through a stand-in for `household.imports.ofx.read`.
 """
 
 import base64
+import time
 from datetime import date
 
 import pytest
@@ -602,6 +603,13 @@ def test_file_not_kept(store, home):
         assert data not in held and b"OFXHEADER" not in held, f"{path} holds the file"
 
 
+def _refresh_finished(client) -> None:
+    deadline = time.monotonic() + 20
+    while client.get("/api/connections").json()["refresh"]["state"] != "finished":
+        assert time.monotonic() < deadline, "the refresh started at sign-in did not finish"
+        time.sleep(0.05)
+
+
 def test_import_stays_local(app, store, home, data_dir, monkeypatch):
     """10.26: an import contacts nothing outside the PC and writes no file but the profile
     and its safety copy."""
@@ -616,6 +624,10 @@ def test_import_stays_local(app, store, home, data_dir, monkeypatch):
     home.close()
     web = enter(app)
     assert sign_in(web, "home").status_code == 200
+    # Signing in starts a refresh (10.30), which saves its result. Let it finish first: this
+    # test is about the import alone.
+    _refresh_finished(web)
+    tried.clear()
     before = _held(data_dir)
 
     sent = web.post("/api/accounts/history/imports",

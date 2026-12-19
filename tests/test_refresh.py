@@ -526,26 +526,30 @@ def test_plaid_is_contacted_only_on_request(started, store, double):
         card_and_mortgage(),
     )
     profile.close()
+    store.create("empty", PASSWORD)[0].close()
     double.requests.clear()
 
-    # Starting the app and signing in to a profile with 5 connections sends nothing.
+    def finished() -> None:
+        deadline = time.monotonic() + 20
+        while client.get("/api/connections").json()["refresh"]["state"] != "finished":
+            assert time.monotonic() < deadline, "the refresh did not finish"
+            time.sleep(0.05)
+
+    # Starting the app and signing in to a profile with no connections sends nothing.
     launcher.main(["--no-browser", "--port", "8399"])
     engine = started["app"]
     client = enter(engine)
     assert client.get("/api/profiles").status_code == 200
-    assert sign_in(client, "home").status_code == 200
+    assert sign_in(client, "empty").status_code == 200
     for path in VIEWS:
         assert client.get(path).status_code == 200
-    assert len(client.get("/api/connections").json()["connections"]) == 5
     assert double.requests == []
     assert started["opened"] == [], "and no browser was opened"
 
-    # The owner asks for a refresh: requests are sent until it ends, and none after.
-    assert client.post("/api/connections/refresh").status_code == 202
-    deadline = time.monotonic() + 20
-    while client.get("/api/connections").json()["refresh"]["state"] != "finished":
-        assert time.monotonic() < deadline, "the refresh did not finish"
-        time.sleep(0.05)
+    # Signing in to a profile with 5 connections: requests are sent until the refresh it
+    # started ends (requirement 10.30), and none after.
+    assert sign_in(client, "home").status_code == 200
+    finished()
     sent = double.paths()
     assert sent.count("/item/get") == 5 and sent.count("/accounts/get") == 5
     assert set(sent) == {
@@ -553,25 +557,159 @@ def test_plaid_is_contacted_only_on_request(started, store, double):
         "/investments/transactions/get", "/liabilities/get",
     }, "every request sent outside the PC is a read"
     assert double.linking_requests() == []
-
     for path in VIEWS:
         assert client.get(path).status_code == 200
     accounts = client.get("/api/accounts").json()["accounts"]
     assert len(accounts) == 10
     assert client.get(f"/api/accounts/{accounts[0]['id']}/transactions").status_code == 200
-    assert client.delete("/api/profiles/open").status_code == 200
-    assert sign_in(client, "home").status_code == 200
     time.sleep(0.2)
-    assert double.paths() == sent, "nothing is sent after the refresh ends"
+    assert double.paths() == sent, "nothing is sent after the sign-in's refresh ends"
+
+    # The owner asks for a refresh: requests are sent until it ends, and none after.
+    assert client.post("/api/connections/refresh").status_code == 202
+    finished()
+    asked = double.paths()
+    assert len(asked) > len(sent) and set(asked) == set(sent)
+    for path in VIEWS:
+        assert client.get(path).status_code == 200
+    time.sleep(0.2)
+    assert double.paths() == asked, "nothing is sent after the refresh ends"
 
 
-# Planned by the refresh-on-sign-in change (#35); each is written when it is built.
-PLANNED = "planned in openspec/changes/refresh-on-sign-in, written when it is built"
+# -- requirement 10.29 -----------------------------------------------------------
 
 
-def test_last_result_is_kept():
-    pytest.skip(PLANNED)
+def _kept_rows(profile) -> int:
+    return count(profile, "last_refresh")
 
 
-def test_refresh_starts_at_sign_in():
-    pytest.skip(PLANNED)
+def test_last_result_is_kept(store, double):
+    from household.connections.refresh import kept_result
+
+    profile, _ = store.create("home", PASSWORD)
+    _, second = connected(
+        profile, double, bank("First Example Bank", "b1"), bank("Second Example Bank", "b2")
+    )
+    second.error = "INSTITUTION_DOWN"
+    times = iter([NOW, LATER, "2027-01-10T21:00:00Z", "2027-01-10T22:00:00Z"])
+    refresher = Refresher(
+        store, today=lambda: DAY, now=lambda: next(times), run=lambda work: work()
+    )
+
+    refresher.start(profile)
+    first = refresher.state()["result"]
+    assert first["message"] == "1 of 2 connections were read." and first["at"] == NOW
+    assert [one["ok"] for one in first["connections"]] == [True, False]
+
+    # Locked and signed in to again: the same result comes back from the profile.
+    profile.close()
+    profile = store.open("home", PASSWORD)
+    assert kept_result(profile) == first
+
+    # Only the latest is kept.
+    second.error = None
+    refresher.start(profile)
+    latest = refresher.state()["result"]
+    assert latest["at"] == LATER and latest["message"] == "All connections were read."
+    assert kept_result(profile) == latest and _kept_rows(profile) == 1
+
+    # Plaid cannot be reached: kept too, as it is worth reading later.
+    double.offline = True
+    refresher.start(profile)
+    offline = refresher.state()["result"]
+    assert offline["message"] == UNREACHABLE and kept_result(profile) == offline
+    double.offline = False
+
+    # A refresh stopped by locking leaves the result before it.
+    real_set = refresher._set
+
+    def lock_midway(**state):
+        real_set(**state)
+        if state.get("institution") == "Second Example Bank":
+            profile.close()
+
+    refresher._set = lock_midway
+    refresher.start(profile)
+    assert refresher.state()["result"]["message"] == LOCKED
+    profile = store.open("home", PASSWORD)
+    assert kept_result(profile) == offline
+    profile.close()
+
+
+def test_a_profile_with_no_connections_keeps_its_result(store):
+    from household.connections.refresh import kept_result
+
+    profile, _ = store.create("empty", PASSWORD)
+    assert kept_result(profile) is None
+    refresher = Refresher(store, today=lambda: DAY, now=lambda: NOW, run=lambda work: work())
+    refresher.start(profile)
+    assert kept_result(profile) == {
+        "at": NOW, "stored": False, "connections": [],
+        "message": "There are no connections to refresh.",
+    }
+    profile.close()
+
+
+# -- requirement 10.30 -----------------------------------------------------------
+
+
+def test_refresh_starts_at_sign_in(store, double):
+    from conftest import enter
+    from household.api import create_app
+    from protection_tools import OTHER_PASSWORD, sign_in
+
+    held = []
+    engine = create_app(
+        store=store,
+        refresher=Refresher(store, today=lambda: DAY, now=lambda: NOW, run=held.append),
+    )
+    profile, recovery_key = store.create("home", PASSWORD)
+    connected(profile, double, bank(), broker())
+    profile.close()
+    store.create("empty", PASSWORD)[0].close()
+    client = enter(engine)
+
+    def refresh_state():
+        return client.get("/api/connections").json()["refresh"]
+
+    try:
+        # A profile with no connections starts none, and nothing is sent.
+        double.requests.clear()
+        assert sign_in(client, "empty").status_code == 200
+        assert held == [] and refresh_state() == {"state": "idle"}
+        assert double.requests == []
+
+        # Signing in to one with connections starts a refresh of it at once.
+        assert sign_in(client, "home").status_code == 200
+        assert len(held) == 1
+        assert refresh_state() == {"state": "running", "institution": None}
+        held.pop()()
+        assert refresh_state()["state"] == "finished"
+
+        # Unlocking starts another.
+        assert client.delete("/api/profiles/open").status_code == 200
+        assert sign_in(client, "home").status_code == 200
+        assert len(held) == 1
+
+        # Locked while that one is still under way and unlocked at once: the new refresh
+        # waits for the old one to end, then starts.
+        assert client.delete("/api/profiles/open").status_code == 200
+        assert sign_in(client, "home").status_code == 200
+        assert len(held) == 1, "it waits for the refresh still running"
+        held.pop()()  # the old one ends: its profile was locked
+        assert len(held) == 1, "then the new one starts"
+        held.pop()()
+        ended = refresh_state()
+        assert ended["state"] == "finished" and ended["result"]["message"] != LOCKED
+
+        # A new password, set with the recovery key, opens the profile and starts one too.
+        assert client.delete("/api/profiles/open").status_code == 200
+        answer = client.post(
+            "/api/profiles/home/password",
+            json={"new_password": OTHER_PASSWORD, "recovery_key": recovery_key},
+        )
+        assert answer.status_code == 200
+        assert len(held) == 1
+        held.pop()()
+    finally:
+        engine.state.sign_in.lock()

@@ -1,4 +1,4 @@
-"""The database layout: layout 8 (statement import), and the steps up from layouts 1 to 7."""
+"""The database layout: layout 9 (the last refresh), and the steps up from layouts 1 to 8."""
 
 from household import backup, storage
 from household.protection import format, locks, saving
@@ -30,9 +30,10 @@ LAYOUT_5_TABLES = LAYOUT_4_TABLES | {"properties", "home_estimates", "home_index
 # Layouts 6 and 7 add only columns and settings rows: each loan's original amount and term
 # (docs/assets.md), and each category's two flags and the assumptions (docs/projections.md).
 # Layout 8 adds the imports of a bank's file, and each transaction's import
-# (docs/statement-import.md).
-LATEST_TABLES = LAYOUT_5_TABLES | {"imports"}
-LATEST = 8
+# (docs/statement-import.md). Layout 9 adds the last refresh's result
+# (docs/connected-accounts.md).
+LATEST_TABLES = LAYOUT_5_TABLES | {"imports", "last_refresh"}
+LATEST = 9
 STARTING_RATES = {"tax.income": "22", "tax.long_term": "15", "tax.state": "5"}
 # The demo profile as layout 1 held it: three accounts and their transactions.
 ACCOUNTS = [
@@ -438,12 +439,12 @@ def test_a_new_profile_starts_with_the_written_list(store):
     profile.close()
 
 
-def _layout_7_file(store, name: str) -> None:
-    """Write a profile file whose database stopped at layout 7, with one account and two of
-    its transactions."""
+def _layout_7_file(store, name: str, layout: int = 7) -> None:
+    """Write a profile file whose database stopped at layout 7 (or the layout given), with one
+    account and two of its transactions."""
     older = storage.open_profile()
     for number, script in storage.migrations():
-        if number <= 7:
+        if number <= layout:
             older.executescript(script.read_text(encoding="utf-8"))
             older.execute(f"PRAGMA user_version = {number}")
     older.executemany(
@@ -490,4 +491,24 @@ def test_a_layout_7_profile_gains_the_imports(store):
         assert [tuple(row)[:6] for row in rows] == TRANSACTIONS[:2]
         assert [row["import_id"] for row in rows] == [None, None]
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    profile.close()
+
+
+def test_a_layout_8_profile_gains_the_last_refresh(store):
+    _layout_7_file(store, "older", layout=8)
+
+    profile = store.open("older", PASSWORD)
+
+    assert len(backup.copies(store, "older")) == 1, "a safety copy came first"
+    with profile.read() as connection:
+        assert storage.schema_version(connection) == LATEST
+        assert _tables(connection) == LATEST_TABLES
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(last_refresh)")}
+        assert columns == {"id", "at", "result"}
+        assert connection.execute("SELECT COUNT(*) FROM last_refresh").fetchone()[0] == 0
+        rows = connection.execute(
+            "SELECT id, account_id, posted_on, description, amount_minor, currency"
+            " FROM transactions ORDER BY id"
+        ).fetchall()
+        assert [tuple(row) for row in rows] == TRANSACTIONS[:2]
     profile.close()

@@ -25,6 +25,7 @@ import {
   overviewMtd,
   RECOVERY_KEY,
   recurring,
+  refreshResult,
   transactionPage,
   vendorHistory,
   yearGrid,
@@ -556,4 +557,30 @@ test("Refresh in the header starts a refresh and is switched off until it ends",
   engine.listConnections.mockResolvedValue({ ...connections, refresh: { state: "idle" } });
   await pass(2000);
   expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+test("a refresh started by signing in shows in the header, and the view is asked again when it ends", async () => {
+  // Requirement 10.30: the engine starts the refresh itself; the screen only follows it.
+  vi.useFakeTimers();
+  engine.getStatus.mockResolvedValue(OPEN);
+  engine.listConnections.mockResolvedValue({
+    ...connections,
+    refresh: { state: "running", institution: "Lakeshore Bank" },
+  });
+  render(<App />);
+  await pass();
+
+  expect(screen.getByText("Refreshing Lakeshore Bank")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(true);
+  const asked = engine.getOverview.mock.calls.length;
+  expect(asked).toBeGreaterThan(0);
+
+  engine.listConnections.mockResolvedValue({
+    ...connections,
+    refresh: { state: "finished", result: refreshResult },
+  });
+  await pass(2000);
+  expect(screen.queryByText("Refreshing Lakeshore Bank")).toBeNull();
+  expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(engine.getOverview.mock.calls.length).toBeGreaterThan(asked);
 });

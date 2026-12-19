@@ -28,6 +28,7 @@ One refresh runs at a time, in a background worker (`Refresher`).
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -510,6 +511,31 @@ def refresh(
     return result
 
 
+# -- the last result (requirement 10.29) -----------------------------------------
+
+
+def kept_result(profile: OpenProfile) -> dict | None:
+    """The latest finished refresh's result, as it was kept in the profile; None before any."""
+    with profile.read() as connection:
+        row = connection.execute("SELECT result FROM last_refresh WHERE id = 1").fetchone()
+    return json.loads(row["result"]) if row is not None else None
+
+
+def _keep(profile: OpenProfile, result: dict) -> None:
+    """Keep `result` in the profile in place of the one before. Not a bulk rewrite, so no
+    safety copy is made. A profile locked in the meantime keeps its earlier result."""
+    try:
+        with profile.change() as connection:
+            connection.execute(
+                "INSERT INTO last_refresh (id, at, result) VALUES (1, ?, ?)"
+                " ON CONFLICT (id) DO UPDATE SET at = excluded.at, result = excluded.result",
+                (result.get("at"), json.dumps(result)),
+            )
+    except (NotOpen, ProtectionError):
+        # The result is still shown from memory; nothing else changes.
+        pass
+
+
 # -- the background worker ------------------------------------------------------
 
 
@@ -531,6 +557,8 @@ class Refresher:
         self._today, self._now, self._run = today, now, run
         self._lock = threading.Lock()
         self._state: dict = {"state": "idle"}
+        # The profile whose refresh starts when the running one ends (requirement 10.30).
+        self._waiting: OpenProfile | None = None
         # Tiingo requests sent in the last hour, across this app's refreshes (12.5).
         self._budget = market.Budget()
 
@@ -556,13 +584,33 @@ class Refresher:
             self._state = {"state": "running", "institution": None}
         self._run(lambda: self._work(profile))
 
+    def start_after(self, profile: OpenProfile) -> None:
+        """Start a refresh of `profile`, or, while one is running, as soon as it ends.
+
+        For the refresh at sign-in and unlock (requirement 10.30): a refresh of a profile
+        that has just locked may still be ending. Only one waits; a newer one replaces it.
+        """
+        with self._lock:
+            if self._state.get("state") == "running":
+                self._waiting = profile
+                return
+        self.start(profile)
+
+    def _next(self) -> None:
+        """Start the refresh that was waiting, if its profile is still open."""
+        with self._lock:
+            waiting, self._waiting = self._waiting, None
+        if waiting is not None and not waiting.closed:
+            self.start(waiting)
+
     def _work(self, profile: OpenProfile) -> None:
+        at = self._now()
         try:
             result = refresh(
                 profile,
                 self._profiles,
                 self._today(),
-                self._now(),
+                at,
                 progress=lambda institution: self._set(state="running", institution=institution),
                 budget=self._budget,
                 step=lambda text: self._set(state="running", institution=None, step=text),
@@ -577,4 +625,9 @@ class Refresher:
                 "connections": [],
                 "message": "The refresh stopped on an unexpected error. Nothing was stored.",
             }
+        # Kept in the profile, unless the profile has closed: a lock keeps the one before.
+        if result["message"] != LOCKED and not profile.closed:
+            result.setdefault("at", at)
+            _keep(profile, result)
         self._set(state="finished", result=result)
+        self._next()

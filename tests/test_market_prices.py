@@ -256,6 +256,14 @@ def test_tiingo_is_contacted_only_on_request(engine, store, double, tiingo):
     assert refreshed["prices"] == "Market prices: 3 symbols read."
     assert len(tiingo.requests) == 3
 
+    # Signing in again starts a refresh (requirement 10.30): Tiingo is asked only during it,
+    # and only for days not yet priced, so nothing more today; views opened after send nothing.
+    assert client.delete("/api/profiles/open").status_code == 200
+    assert sign_in(client, "home").status_code == 200
+    assert client.get("/api/connections").json()["refresh"]["state"] == "finished"
+    assert client.get("/api/holdings").status_code == 200
+    assert len(tiingo.requests) == 3
+
     # The demo profile holds no connection: its refresh sends nothing, its prices stay.
     tiingo.requests.clear()
     engine.state.sign_in.lock()

@@ -8,9 +8,10 @@ copy was made.
                     that rewrites a profile in bulk; the 10 newest are kept.
                     If one cannot be made, the operation is refused.
     backup copies   in the backup folder the owner has set, made at sign-in
-                    when the file differs from the newest copy there; the 30
-                    newest are kept. If one cannot be made, sign-in goes
-                    ahead and the screen says the backup was missed.
+                    when the file differs from the newest copy there; the
+                    newest copy of each day is kept, for the 30 newest days.
+                    If one cannot be made, sign-in goes ahead and the screen
+                    says the backup was missed.
 
 A copy is named `<profile>-<date>-<time>.household`, the time in UTC so that
 names sort in the order they were made through a clock change. It is written
@@ -31,8 +32,8 @@ from household import config, storage
 from household.protection import SaveFailed, WrongSecret, format, guard, opened, saving
 
 EXTENSION = ".household"
-SAFETY_KEPT = 10
-BACKUP_KEPT = 30
+SAFETY_KEPT = 10  # copies
+BACKUP_DAYS_KEPT = 30  # days, one copy each (requirement 9.7)
 SAFETY_FOLDER = "safety-copies"
 BACKUP_FOLDER_SETTING = "backup_folder"
 NO_FOLDER_SET = "No backup folder is set."
@@ -90,8 +91,28 @@ def _free_name(folder: Path, profile: str, now: float) -> Path:
     raise SaveFailed(f"Too many copies of {profile} were asked for within one second.")
 
 
-def _copy_into(folder: Path, kind: str, store, stored: str, keep: int, blob: bytes) -> Copy:
-    """Write `blob` as the newest copy in `folder`, check it, and drop the oldest."""
+def _day(copy: Copy):
+    """The PC's own date of a copy, so a day is the owner's day."""
+    return copy.made.astimezone().date()
+
+
+def _dropped(copies: list[Copy], keep: int, by_day: bool) -> list[Copy]:
+    """The copies to remove: beyond the `keep` newest; or, by day, every copy but the newest
+    of its day, and every day beyond the `keep` newest days."""
+    if not by_day:
+        return copies[:-keep]
+    newest_of_day: dict = {}
+    for copy in copies:  # oldest first, so each day ends with its newest
+        newest_of_day[_day(copy)] = copy
+    kept = set(sorted(newest_of_day)[-keep:])
+    return [copy for copy in copies if _day(copy) not in kept or newest_of_day[_day(copy)] != copy]
+
+
+def _copy_into(
+    folder: Path, kind: str, store, stored: str, keep: int, blob: bytes, by_day: bool = False
+) -> Copy:
+    """Write `blob` as the newest copy in `folder`, check it, and drop the oldest: beyond
+    `keep` copies, or with `by_day`, beyond one a day for `keep` days."""
     target = _free_name(folder, stored, store.clock())
     saving.save(target, blob)
     try:
@@ -102,7 +123,7 @@ def _copy_into(folder: Path, kind: str, store, stored: str, keep: int, blob: byt
         target.unlink(missing_ok=True)
         raise SaveFailed(f"The copy written to {target} did not read back as it was written.")
     copies = _copies(folder, kind)
-    for old in copies[:-keep]:
+    for old in _dropped(copies, keep, by_day):
         try:
             old.path.unlink()
         except OSError:
@@ -192,7 +213,7 @@ def backup_copy(store, stored: str) -> Copy:
         earlier = _copies(folder, "backup")
         if earlier and saving.read(earlier[-1].path) == blob:
             return earlier[-1]
-        return _copy_into(folder, "backup", store, stored, BACKUP_KEPT, blob)
+        return _copy_into(folder, "backup", store, stored, BACKUP_DAYS_KEPT, blob, by_day=True)
     except (SaveFailed, OSError) as error:
         raise BackupError(f"The backup was not made in {base}: {error}") from error
 

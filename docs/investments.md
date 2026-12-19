@@ -61,8 +61,8 @@ refresh says that market prices were not read, and values use your broker's own 
 
 ### Prices in a refresh
 
-Prices are asked for only during a refresh you start, and only when the profile has at least
-one connection: opening a view sends nothing, and the demo profile never asks.
+Prices are asked for only during a refresh, which you start or which starts when you sign in
+or unlock, and only when the profile has at least one connection: opening a view sends nothing, and the demo profile never asks.
 
 Each refresh already brings your broker's price for every holding, dated as the broker
 dates it. So Tiingo fills only the days no one priced.

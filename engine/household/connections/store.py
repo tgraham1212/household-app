@@ -168,6 +168,12 @@ def listed(profile: OpenProfile, today: date) -> list[dict]:
     return rows
 
 
+def has_connections(profile: OpenProfile) -> bool:
+    """Whether the profile has a connection to refresh. Asks nothing of Credential Manager."""
+    with profile.read() as connection:
+        return connection.execute("SELECT 1 FROM connections LIMIT 1").fetchone() is not None
+
+
 def waiting(profile: OpenProfile) -> list[str]:
     """Logins held on this PC that the open profile does not have yet."""
     if profile.name.lower() == DEMO_NAME:

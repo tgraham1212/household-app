@@ -32,9 +32,13 @@ class SignIn:
         store: ProfileStore,
         copy_to_clipboard: Callable[[str], None] | None = None,
         confirm_windows: Callable[[str], bool] | None = None,
+        on_open: Callable[[OpenProfile], None] | None = None,
     ) -> None:
         self.store = store
         self._copy_to_clipboard = copy_to_clipboard
+        # Told of each profile opened by a sign-in, an unlock, a new profile or a new
+        # password, once the sign-in is over (the refresh at sign-in, requirement 10.30).
+        self._on_open = on_open
         # Asks Windows to confirm the person; given the profile's name for the prompt.
         self._confirm_windows = confirm_windows
         # Held for the whole of a sign-in, so that Argon2id's memory is set aside
@@ -74,7 +78,11 @@ class SignIn:
 
     # -- changing state ---------------------------------------------------------
 
-    def _hold(self, profile: OpenProfile, recovery_key: str | None = None) -> None:
+    def _opened(self, profile: OpenProfile) -> None:
+        if self._on_open is not None and not profile.closed:
+            self._on_open(profile)
+
+    def _hold(self, profile: OpenProfile, recovery_key: str | None = None) -> OpenProfile:
         # The file has just opened, so it is known to be good: the moment to copy it
         # to the backup folder (requirement 9.6). A missed backup does not stop sign-in.
         self._backup = backup.at_sign_in(self.store, profile.name)
@@ -84,6 +92,7 @@ class SignIn:
         self._recovery_key = recovery_key
         if earlier is not None and earlier is not profile:
             earlier.close()
+        return profile
 
     def _let_go_of(self, name: str) -> None:
         """Close the open profile if it is `name`, so that its file can be opened afresh."""
@@ -99,7 +108,8 @@ class SignIn:
         with self._signing:
             stored = self.store.stored_name(name)
             self._let_go_of(stored)
-            self._hold(self.store.open(stored, password))
+            profile = self._hold(self.store.open(stored, password))
+        self._opened(profile)
 
     def lock(self) -> None:
         """Close the open profile and remember its name. Asked for by the owner
@@ -121,7 +131,8 @@ class SignIn:
             profile, recovery_key = self.store.create(name, password)
             self.store.remember(profile.name)
             self._hold(profile, recovery_key)
-            return recovery_key
+        self._opened(profile)
+        return recovery_key
 
     def reset(
         self,
@@ -150,7 +161,7 @@ class SignIn:
                         "Windows did not confirm that it is you, so the password was not changed."
                     )
             self._let_go_of(stored)
-            self._hold(
+            profile = self._hold(
                 self.store.reset_password(
                     stored,
                     new_password,
@@ -158,6 +169,7 @@ class SignIn:
                     windows_account=recovery_key is None,
                 )
             )
+        self._opened(profile)
 
     # -- the recovery key that was just issued ----------------------------------
 

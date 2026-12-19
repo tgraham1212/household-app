@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Connections } from "../api/client";
-import { connections, connectionsWaiting, refreshResult } from "../fixtures/sample";
+import { connections, connectionsReopened, connectionsWaiting, refreshResult } from "../fixtures/sample";
 import { formatMoment } from "../format/dates";
 import { ConnectionsScreen, type ConnectionsScreenProps } from "./ConnectionsScreen";
 
@@ -56,6 +56,16 @@ test("shows each connection with its last refresh and what needs attention", () 
   expect(screen.getByText("Summit Card Services asks you to sign in again.")).toBeTruthy();
   expect(screen.getByText("Market prices: 11 symbols read, 1 not known to Tiingo (NFSCV).")).toBeTruthy();
   expect(screen.getByText("1 home value was read. Zillow could not be reached.")).toBeTruthy();
+});
+
+test("shows the last refresh kept from before the app was closed", () => {
+  // Requirement 10.29: the engine answers the result kept in the profile.
+  show(connectionsReopened);
+  const last = screen.getByRole("region", { name: "Last refresh" });
+  expect(last.textContent).toContain(formatMoment("2026-12-15T08:05:00Z"));
+  expect(screen.getByRole("status").textContent).toBe("All connections were read.");
+  expect(screen.getByText("RentCast refused the key.")).toBeTruthy();
+  expect(screen.getByText("2 new transactions.")).toBeTruthy();
 });
 
 test("offers to add the logins already on this PC, and reports what was added", () => {
