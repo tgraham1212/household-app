@@ -528,3 +528,8 @@ def test_restore_from_a_copy(store, clock, backups):
     moved.close()
     with pytest.raises(ProfileError):
         backup.restore(store, "not a name!", copy, password=PASSWORD)
+
+
+def test_one_backup_copy_a_day_is_kept():
+    # Planned by the refresh-on-sign-in change (#35); written when it is built.
+    pytest.skip("planned in openspec/changes/refresh-on-sign-in, written when it is built")
