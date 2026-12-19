@@ -45,6 +45,7 @@ import {
   ruleReach,
   setTransactionCategory,
   listAccounts,
+  listFunds,
   listConnections,
   getAccountMonths,
   listHoldings,
@@ -54,12 +55,14 @@ import {
   refreshConnections,
   renewConnection,
   setAccountKind,
+  setFundKind,
   setInvestmentType,
   setAssumptions,
   setCategorySettings,
   setTaxRates,
   takeOverConnections,
   type Account,
+  type Fund,
   type AccountMonths,
   type Assumptions,
   type LongTerm,
@@ -290,6 +293,8 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     failed,
   );
   const debts = useEngine<Debts>(shown === "assets/debts" ? getDebts : null, [asked], failed);
+  // The funds are asked for only while Settings › Account kinds is shown, and again after a change.
+  const funds = useEngine<Fund[]>(shown === "settings/account-kinds" ? listFunds : null, [asked], failed);
   const properties = useEngine<Properties>(shown === "settings/real-estate" ? getProperties : null, [asked], failed);
   const taxRates = useEngine<TaxRates>(shown === "settings/assumptions" ? getTaxRates : null, [asked], failed);
   const assumptions = useEngine<Assumptions>(shown === "settings/assumptions" ? getAssumptions : null, [asked], failed);
@@ -508,6 +513,11 @@ export function SignedIn({ status, onLock }: SignedInProps) {
     view = (
       <AccountKindsScreen
         accounts={accounts}
+        funds={funds ?? []}
+        onSetFundKind={(securityId, choice) => {
+          setProblem(null);
+          setFundKind(securityId, choice).then(changed, failed);
+        }}
         onSetKind={(id, kind: AccountKind | null) => {
           setProblem(null);
           setAccountKind(id, kind).then(loadAccounts, failed);

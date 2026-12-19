@@ -8,6 +8,7 @@ import * as client from "./api/client";
 import type { Status } from "./api/client";
 import {
   accounts,
+  funds,
   byGroup,
   calendarMonth,
   categoryChoices,
@@ -25,6 +26,8 @@ import { SignedIn } from "./SignedIn";
 vi.mock("./api/client", async (original) => ({
   ...(await original<typeof client>()),
   listAccounts: vi.fn(),
+  listFunds: vi.fn(),
+  setFundKind: vi.fn(),
   listConnections: vi.fn(),
   listTransactions: vi.fn(),
   getOverview: vi.fn(),
@@ -54,6 +57,8 @@ const OPEN: Status = {
 
 beforeEach(() => {
   engine.listAccounts.mockResolvedValue(accounts);
+  engine.listFunds.mockResolvedValue(funds);
+  engine.setFundKind.mockResolvedValue(undefined);
   engine.listConnections.mockResolvedValue(connections);
   engine.listTransactions.mockResolvedValue(transactionPage);
   engine.getOverview.mockResolvedValue(overviewMtd);
@@ -300,4 +305,16 @@ test("keeps the trades search until the app locks", { timeout: 30000 }, async ()
   visitView("Trades");
   expect(await screen.findByRole("button", { name: "Gain" })).toBeTruthy();
   expect(engine.getTrades).toHaveBeenLastCalledWith("all", "any", "last-2-years", expect.objectContaining({ gain: "any" }));
+});
+
+test("Settings, Account kinds lists the funds, and a chosen kind is saved and the funds asked for again", { timeout: 30000 }, async () => {
+  await openApp();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Views" })).getByRole("link", { name: "Account kinds" }));
+  expect(await screen.findByText("5 funds")).toBeTruthy();
+  const before = engine.listFunds.mock.calls.length;
+
+  fireEvent.change(screen.getByRole("combobox", { name: "Kind of NFSCV" }), { target: { value: "bonds" } });
+  await waitFor(() => expect(engine.setFundKind).toHaveBeenCalledWith(8, { kind: "bonds" }));
+  await waitFor(() => expect(engine.listFunds.mock.calls.length).toBeGreaterThan(before));
 });

@@ -34,6 +34,7 @@ from household.connections.store import ConnectionProblem
 from household.imports import ImportProblem, file_bytes
 from household.imports import history as import_history
 from household.investments import accounts as investment_accounts
+from household.investments import fund_kinds
 from household.investments import views as investment_views
 from household.investments.views import InvestmentProblem
 from household.profiles import ProfileError, ProfileStore
@@ -143,6 +144,13 @@ class NewKind(BaseModel):
 class NewInvestmentType(BaseModel):
     # retirement, brokerage, or nothing: follow the account's reported subtype.
     type: StrictStr | None
+
+
+class NewFundKind(BaseModel):
+    # One kind, or nothing: follow the bank's kind. Or a split: whole-number shares of US
+    # stocks, International stocks, Bonds and Cash adding up to 100 (requirements 12.60-12.62).
+    kind: StrictStr | None = None
+    split: dict[StrictStr, StrictInt | StrictFloat] | None = None
 
 
 class NewTaxRates(BaseModel):
@@ -440,6 +448,24 @@ def create_app(
     @app.put("/api/accounts/{account_id}/investment-type", status_code=204)
     def set_investment_type(account_id: int, body: NewInvestmentType) -> None:
         investment_accounts.set_type(sign_in.opened(), account_id, body.type)
+
+    # -- each fund's kind, set by the owner (docs/investments.md) --------------------
+
+    @app.get("/api/funds")
+    def list_funds() -> dict:
+        profile = sign_in.opened()
+        return {"funds": fund_kinds.funds(profile, day_for(profile))}
+
+    @app.put("/api/funds/{security_id}/kind", status_code=204)
+    def set_fund_kind(security_id: int, body: NewFundKind) -> None:
+        profile = sign_in.opened()
+        given = body.model_fields_set
+        if given == {"kind"}:
+            fund_kinds.set_kind(profile, security_id, body.kind)
+        elif given == {"split"} and body.split is not None:
+            fund_kinds.set_split(profile, security_id, body.split)
+        else:
+            raise InvestmentProblem("invalid", "Send a kind or a split, not both.")
 
     def day_for(profile) -> date:
         """Today, or for the demo profile its own last day (design Decision 6)."""

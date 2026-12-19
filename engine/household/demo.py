@@ -96,6 +96,13 @@ _SECURITIES = [
     ("GRNS", "Granite Software", "equity", 0, "70.00", "0.40", 160),
 ]
 _SECURITY_ID = {ticker: number for number, (ticker, *_) in enumerate(_SECURITIES, start=1)}
+# What the owner has set each fund to be in, so Holdings shows the finer kinds (12.60).
+_FUND_KINDS = {
+    "NFTSX": "us_stocks",
+    "NFINX": "international_stocks",
+    "NFBND": "bonds",
+    "NFSCV": "us_stocks",
+}
 _CASH_FUND = _SECURITY_ID["NFMMX"]
 # The S&P 500 fund: priced, for the comparison, but not held.
 _MARKET_FUND = ("SPY", "470.00", "0.11", 90)
@@ -621,6 +628,7 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, list]:
             (number, f"demo-{ticker}", ticker, name, kind, "USD", cash_like)
             for number, (ticker, name, kind, cash_like, *_) in enumerate(_SECURITIES, start=1)
         ],
+        "fund_kinds": [(_SECURITY_ID[ticker], kind, 100) for ticker, kind in _FUND_KINDS.items()],
         "positions": invested["positions"],
         "investment_activity": invested["activity"],
         "prices": invested["prices"],
@@ -749,6 +757,10 @@ def build(store: ProfileStore, seed: int = DEFAULT_SEED) -> None:
                 "INSERT INTO securities (id, source_id, ticker, name, kind, currency, cash_like)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
                 rows["securities"],
+            )
+            connection.executemany(
+                "INSERT INTO fund_kinds (security_id, kind, share) VALUES (?, ?, ?)",
+                rows["fund_kinds"],
             )
             connection.executemany(
                 "INSERT INTO positions (account_id, security_id, on_date, quantity, price,"

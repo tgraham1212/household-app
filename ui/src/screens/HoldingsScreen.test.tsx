@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { HoldingRow, Holdings } from "../api/client";
+import type { HoldingKind, HoldingRow, Holdings } from "../api/client";
 import { brokerage, holdingOpened, holdingsView, investmentHoldings, rollover } from "../fixtures/sample";
 import { addDecimals, HoldingsChoice, HoldingsScreen } from "./HoldingsScreen";
 
@@ -264,7 +264,7 @@ test("charts the gain by holding", () => {
   // The loss is drawn the other way: it ends at the zero line the gains start from.
   const zero = Number(bars[0].getAttribute("x"));
   expect(Number(bars[3].getAttribute("x")) + Number(bars[3].getAttribute("width"))).toBeCloseTo(zero, 5);
-  expect(chart.closest("[data-chart-box]")!.getAttribute("data-chart-grow")).toBe("row");
+  expect(chart.closest("[data-chart-box]")!.getAttribute("data-chart-grow")).toBe("window");
   cleanup();
 
   // Brokerage only: the chart holds only the holdings in Brokerage accounts.
@@ -278,40 +278,71 @@ test("charts the gain by holding", () => {
 });
 
 test("shows what the money is in", () => {
-  // A mutual fund worth $31,229, an exchange-traded fund worth $4,185 and $54,961 of cash.
-  const fund = { ...holding(1, "NFTSX", "Northfield Total Stock Index", "10", 3122900, 2800000), kind: "funds" as const };
-  const etf = { ...holding(2, "NFSCV", "Northfield Small Cap Value ETF", "10", 418500, 320000), kind: "funds" as const };
-  const base = holdingsOf([fund, etf]);
-  const holdings: Holdings = {
+  // Retirement holds $60,000 of US stocks and $20,000 of bonds; Brokerage holds $30,000 of US stocks and $10,000 of cash.
+  const column = (type: "all" | "retirement" | "brokerage", value: number, kinds: [HoldingKind, number, number | null][]) => ({
+    type,
+    value: usd(value),
+    kinds: kinds.map(([kind, minor, share]) => ({ kind, value: usd(minor), share })),
+  });
+  const base = holdingsOf([holding(1, "NFTSX", "Northfield Total Stock Index", "10", 3122900, 2800000)]);
+  const three: Holdings = {
     ...base,
     figures: {
       ...base.figures,
-      value: usd(9037500),
-      cash: usd(5496100),
-      kinds: [
-        { kind: "cash", value: usd(5496100), share: 60.8 },
-        { kind: "funds", value: usd(3541400), share: 39.2 },
+      what_it_is_in: [
+        column("all", 12000000, [
+          ["us_stocks", 9000000, 75],
+          ["bonds", 2000000, 16.7],
+          ["cash", 1000000, 8.3],
+        ]),
+        column("retirement", 8000000, [
+          ["us_stocks", 6000000, 75],
+          ["bonds", 2000000, 25],
+        ]),
+        column("brokerage", 4000000, [
+          ["us_stocks", 3000000, 75],
+          ["cash", 1000000, 25],
+        ]),
       ],
     },
   };
-  render(<HoldingsScreen holdings={holdings} />);
+  render(<HoldingsScreen holdings={three} />);
 
   const panel = screen.getByRole("region", { name: "What it is in" });
   const table = within(panel).getByRole("table", { name: "What it is in" });
-  expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
-    "Cash$54,96161%",
-    "Funds$35,41439%",
+  const rows = within(table).getAllByRole("row");
+  // Each column's heading carries its name and value, with Value and Share beneath.
+  expect(rows[0].textContent).toBe("KindAll $120,000Retirement $80,000Brokerage $40,000");
+  expect(rows[1].textContent).toBe("ValueShareValueShareValueShare");
+  // One row per kind in the order given, an empty cell where a column has none of it, and the Total row.
+  expect(rows.slice(2).map((row) => row.textContent)).toEqual([
+    "US stocks$90,00075%$60,00075%$30,00075%",
+    "Bonds$20,00017%$20,00025%",
+    "Cash$10,0008%$10,00025%",
+    "Total$120,000100%$80,000100%$40,000100%",
   ]);
-  // A kind with nothing in it, such as Bonds, is left out of the bar and the table.
-  expect(within(panel).queryByText("Bonds")).toBeNull();
-  expect(panel.querySelectorAll("[data-kind]")).toHaveLength(2);
+  const bonds = within(rows[3]).getAllByRole("cell");
+  expect(bonds.map((cell) => cell.textContent)).toEqual(["$20,000", "17%", "$20,000", "25%", "", ""]);
+
+  // Each bar has a name that lists its kinds with their shares.
+  expect(within(panel).getByRole("img", { name: "All: US stocks 75%, Bonds 17%, Cash 8%" })).toBeTruthy();
+  expect(within(panel).getByRole("img", { name: "Retirement: US stocks 75%, Bonds 25%" })).toBeTruthy();
+  expect(within(panel).getByRole("img", { name: "Brokerage: US stocks 75%, Cash 25%" })).toBeTruthy();
   cleanup();
 
-  // The demo's kinds, in the order cash, funds, single stocks, bonds, other.
+  // Retirement chosen: one column.
+  const one: Holdings = {
+    ...three,
+    figures: { ...three.figures, what_it_is_in: [three.figures.what_it_is_in[1]] },
+  };
+  render(<HoldingsScreen holdings={one} />);
+  const only = within(screen.getByRole("table", { name: "What it is in" })).getAllByRole("row");
+  expect(only[0].textContent).toBe("KindRetirement $80,000");
+  expect(only.slice(2).map((row) => row.textContent)).toEqual(["US stocks$60,00075%", "Bonds$20,00025%", "Total$80,000100%"]);
+  cleanup();
+
+  // The demo: all, retirement and brokerage columns.
   render(<HoldingsScreen holdings={investmentHoldings("all", "holding", 339900)} />);
-  const kinds = within(screen.getByRole("table", { name: "What it is in" }))
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => row.querySelector("th")?.textContent);
-  expect(kinds).toEqual(["Cash", "Funds", "Single stocks"]);
+  const heads = within(screen.getByRole("table", { name: "What it is in" })).getAllByRole("row")[0];
+  expect([...heads.querySelectorAll("th")].map((th) => th.textContent?.replace(/ \$.*/, ""))).toEqual(["Kind", "All", "Retirement", "Brokerage"]);
 });

@@ -747,15 +747,43 @@ Every split cost adds up exactly to the lot's cost, and every split of a sale's 
 adds up exactly to the proceeds: a third of 1,000.00 sold leaves 333.33 on the trade and
 666.67 in the lot.
 
-What the money is in (Investments › Holdings, requirement 12.49) sorts each holding by
-the kind the bank connection gives its security: a mutual fund or an ETF is Funds, an
-equity is Single stocks, a fixed income security is Bonds, cash or a cash-like security is
-Cash, and anything else is Other. The cash held in the accounts is counted under Cash once:
-a cash-like fund is already cash, never a holding as well. Each kind's value is the sum of
-its holdings' values, and its share is the value over the total value shown, to 0.1 percent.
-Kinds with nothing in them are left out, and the rest come in the order Cash, Funds, Single
-stocks, Bonds, Other. For example, a fund worth 31,229.00, an ETF worth 4,185.00 and
-54,961.00 of cash make Funds 35,414.00 (39.2%) and Cash 54,961.00 (60.8%).
+What the money is in (Investments › Holdings, requirements 12.49 and 12.60 to 12.62) sorts
+each holding by kind:
+
+- A fund the owner has set (`docs/investments.md`) counts as the kind set: US stocks,
+  International stocks, Bonds, Cash or Other.
+- A fund the owner has split counts under each of its kinds by its share. In each account,
+  the holding's value is divided by the shares, each part rounded down to the cent, and the
+  cents left over go one at a time to the parts with the largest remainders, in the order
+  US stocks, International stocks, Bonds, Cash on a tie. The parts add up to the holding's
+  value exactly.
+- Every other security counts by the kind the bank connection gives it: a mutual fund or
+  an ETF is Funds, an equity is Single stocks, a fixed income security is Bonds, cash or a
+  cash-like security is Cash, and anything else is Other.
+
+The cash held in the accounts is counted under Cash once: a cash-like fund is already cash,
+never a holding as well. Each holding's value is its value in each account, rounded to the
+cent (Calc 11), as in its row.
+
+The sums are made for each account, then added up for each column:
+
+- with All chosen and accounts of both types, three columns: All, Retirement and Brokerage;
+- with All chosen and every account of one type, All alone;
+- with Retirement or Brokerage chosen, that one.
+
+All is therefore the sum of Retirement and Brokerage, kind by kind, to the cent. A column's
+value is the sum of its kinds, the same as the value shown above it. Each share is a kind's
+value over its column's value, to 0.1 percent. The kinds are listed largest first by the
+first column, with ties in the order Cash, US stocks, International stocks, Single stocks,
+Bonds, Funds, Other, and every column lists them in that order. A kind with nothing in a
+column is left out of that column; a kind with nothing in the first column is left out of
+all of them.
+
+For example, a fund set to US stocks worth 31,229.00, an ETF not set worth 4,185.00 and
+54,961.00 of cash make Cash 54,961.00 (60.8%), US stocks 31,229.00 (34.6%) and Funds
+4,185.00 (4.6%). A target-date fund worth 14,240.00 split 54% US stocks, 36% International
+stocks and 10% Bonds adds 7,689.60, 5,126.40 and 1,424.00. A fund worth 10.01 split 50%
+US stocks and 50% Bonds adds 5.01 and 5.00: the cent left over goes to US stocks on the tie.
 
 **Assumptions:**
 

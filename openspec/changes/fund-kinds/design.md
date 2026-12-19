@@ -124,9 +124,10 @@ Both routes are local and send nothing outside the PC.
 
 The five category colours of the everyday kinds (blue, coral, ochre, teal, magenta) pass the palette check against the dark surface: every pair is apart by 15 or more for normal vision, and 7.8 for colour-blind readers.
 
-Two pairs are weak:
+Three pairs are weak (measured again when built, 2026-12-18):
 - Cash's grey beside US stocks' blue, a pairing today's screen already has (grey beside the blue of Funds);
-- Other's olive beside Single stocks' ochre.
+- Other's olive beside Single stocks' ochre, for everyone;
+- Funds' magenta beside Cash's grey, for red-green colour-blind readers. Funds lasts only until each fund is set; giving it olive instead would put it beside Single stocks' ochre, weak for everyone.
 
 The table names every kind beside its swatch, and the bars keep a 2-pixel gap between segments. Other is rare: derivatives, crypto and loans held in an investment account.
 

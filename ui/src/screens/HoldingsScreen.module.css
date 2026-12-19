@@ -1,0 +1,36 @@
+/* Gain by holding, then What it is in, each the full width. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* What the money is in: one thin bar for each column, named on the left, above the table. */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-5);
+}
+
+.barName {
+  color: var(--color-text-quiet);
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 2px;
+}

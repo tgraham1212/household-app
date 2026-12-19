@@ -138,18 +138,6 @@
 }
 
 /* What the money is in: one bar split by kind, above the table. */
-.kindBar {
-  display: flex;
-  gap: 2px;
-  height: 22px;
-  margin: var(--space-4) 0 var(--space-5);
-}
-
-.kindSegment {
-  flex-basis: 0;
-  min-width: 2px;
-}
-
 .swatch {
   display: inline-block;
   width: 10px;
