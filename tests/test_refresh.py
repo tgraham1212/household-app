@@ -563,3 +563,15 @@ def test_plaid_is_contacted_only_on_request(started, store, double):
     assert sign_in(client, "home").status_code == 200
     time.sleep(0.2)
     assert double.paths() == sent, "nothing is sent after the refresh ends"
+
+
+# Planned by the refresh-on-sign-in change (#35); each is written when it is built.
+PLANNED = "planned in openspec/changes/refresh-on-sign-in, written when it is built"
+
+
+def test_last_result_is_kept():
+    pytest.skip(PLANNED)
+
+
+def test_refresh_starts_at_sign_in():
+    pytest.skip(PLANNED)
